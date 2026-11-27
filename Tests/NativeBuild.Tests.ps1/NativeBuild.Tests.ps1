@@ -60,15 +60,14 @@ try {
     # 旧的逐行响应文件必须被识别为错误：/OUT 和 /DEF 不会继承上一行的 /link。
     $old = Read-ClResponse "/LD`n/link`n/OUT:wrong.dll`n/DEF:wrong.def"
     Assert-NativeBuild ($old.Compile -contains '/OUT:wrong.dll' -and $old.Link.Count -eq 0) '按 MSVC 物理行规则识别旧失败场景'
-    $builds = @(Get-ChildItem -LiteralPath $repository -Directory | Where-Object { $_.Name -like 'Jobs*' } | ForEach-Object {
+    $builds = @(Get-ChildItem -LiteralPath $repository -Directory | Where-Object { $_.Name -like '【WindowsOS】Jobs*' } | ForEach-Object {
         $path = Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Build.ps1')
-        if ([IO.File]::Exists($path)) { Get-Item -LiteralPath $path }
+        if ([IO.File]::Exists($path)) { [pscustomobject]@{ Path = $path; Package = $_ } }
     })
     Assert-NativeBuild ($builds.Count -gt 0) '发现独立原生构建入口'
     foreach ($build in $builds) {
-        $package = Split-Path -Parent $build.DirectoryName
-        $packageName = Split-Path -Leaf $package
-        $source = [IO.File]::ReadAllText($build.FullName)
+        $packageName = $build.Package.Name
+        $source = [IO.File]::ReadAllText($build.Path)
         $block = [regex]::Match($source, '(?s)\$response = Join-Path \$output ''native\.rsp''.*?(?=\$buildStart =)')
         Assert-NativeBuild $block.Success ($packageName + ' 可隔离响应文件生成阶段')
         $output = Join-Path $temporary ($packageName + ' output')
@@ -78,7 +77,7 @@ try {
         $response = Join-Path $output 'native.rsp'
         Assert-NativeBuild ([IO.File]::Exists($response)) ($packageName + ' 实际生成响应文件')
         $options = Read-ClResponse ([IO.File]::ReadAllText($response))
-        $definition = [IO.File]::ReadAllText((Join-Path $build.DirectoryName 'ContextMenu.def'))
+        $definition = [IO.File]::ReadAllText((Join-Path $build.Package.FullName 'Scripts/ContextMenu.def'))
         $library = [regex]::Match($definition, '(?m)^LIBRARY\s+(\S+)').Groups[1].Value
         Assert-NativeBuild (-not [string]::IsNullOrWhiteSpace($library)) ($packageName + ' 导出定义声明本包 DLL')
         Assert-NativeBuild ($options.Link -contains ('/OUT:' + (Join-Path $output ($library + '.dll')))) ($packageName + ' 链接器接收准确输出路径')

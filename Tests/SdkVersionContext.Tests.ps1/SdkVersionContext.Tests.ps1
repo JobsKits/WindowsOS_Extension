@@ -10,7 +10,7 @@ function Write-Fixture([string]$Path,[string]$Text){[void][IO.Directory]::Create
 $savedEngine=$env:FLUTTER_PREBUILT_ENGINE_VERSION
 try {
     $env:FLUTTER_PREBUILT_ENGINE_VERSION=$null
-    foreach($relative in @('JobsFlutterRunner/Scripts/Action.psm1','JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')){
+    foreach($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')){
         $scope=Join-Path $temporary ([guid]::NewGuid().ToString('N'))
         $project=Join-Path $scope 'Project 中文';$sdk=Join-Path $scope 'sdk';$flutter=Join-Path $sdk 'bin/flutter.exe'
         Write-Fixture $flutter 'must never execute this file'

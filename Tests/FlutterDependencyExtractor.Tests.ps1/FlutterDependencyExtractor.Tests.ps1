@@ -322,7 +322,7 @@ $module = $null
 try {
     $env:LOCALAPPDATA = Join-Path $temporary 'State'
     $standalone = Join-Path $temporary 'JobsFlutterDependencyExtractor'
-    Copy-Item -LiteralPath (Join-Path $root 'JobsFlutterDependencyExtractor') -Destination $standalone -Recurse
+    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterDependencyExtractor') -Destination $standalone -Recurse
     $module = Import-Module (Join-Path $standalone 'Scripts/Action.psm1') -PassThru -DisableNameChecking
     $project = Join-Path $temporary "Flutter 工程 & 100% ! '"
     [void][IO.Directory]::CreateDirectory($project)

@@ -335,9 +335,9 @@ function Open-ManagementSelection {
             'flutter-sdk-inspector' = 'sdk-version'; 'flutter-dependency-extract' = 'extract'
         }
         if ($Choice.Mode -eq 'Install' -and $legacy.ContainsKey($manifest.Id)) {
-            $target = Join-Path (Split-Path -Parent $package) 'JobsFlutterTools'
+            $target = Join-Path (Split-Path -Parent $package) '【WindowsOS】JobsFlutterTools'
             $modulePath = Join-Path $target 'Scripts/PackageInstaller.psm1'
-            if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { throw '旧 Flutter 安装入口需要同级完整 JobsFlutterTools。' }
+            if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { throw '旧 Flutter 安装入口需要同级完整 【WindowsOS】JobsFlutterTools。' }
             $unified = Import-Module $modulePath -PassThru -DisableNameChecking
             $current = & $unified { param($Path, $Route) Get-JobsPackageState -PackagePath $Path -DeploymentMode $Route } $target $Choice.DeploymentMode
             $ids = @($legacy[$manifest.Id])
@@ -347,7 +347,7 @@ function Open-ManagementSelection {
         }
         $operation
     }.GetNewClosure()
-    Show-JobsFeatureSelection -Packages $features -Selected @() -Installed $installed -Mode $Mode -Preview:$Preview -BuildPlan $buildPlan -WorkerPath (Resolve-JobsScriptLayoutPath (Join-Path ${script:JobsLayoutManageRoot} 'ManagementWorker.ps1')) | Out-Null
+    Show-JobsFeatureSelection -Packages $features -Selected @() -Installed $installed -Mode $Mode -Preview:$Preview -BuildPlan $buildPlan -PanelId $manifest.Id -WorkerPath (Resolve-JobsScriptLayoutPath (Join-Path ${script:JobsLayoutManageRoot} 'ManagementWorker.ps1')) | Out-Null
 }
 # dot-source 保持原 Main 局部变量和 GetNewClosure 的捕获范围。
 function Main {

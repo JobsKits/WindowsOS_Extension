@@ -284,6 +284,6 @@ Assert-Log ($completion.Stop.Logs[0].Text.Contains('退出码：130。') -and $c
 Assert-Log ($completion.Pump.Disposed -and $null -eq $completion.Stop.Pump -and -not $completion.Stop.Running) '停止收尾仍正确释放原后台句柄'
 
 $canonical = [IO.File]::ReadAllBytes($path)
-$copies = @((Join-Path $root 'Scripts/SelectionPanel.psm1'), (Join-Path $root 'Infrastructure/SelectionPanel.psm1')) + @(Get-ChildItem -LiteralPath $root -Directory -Filter 'Jobs*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { [IO.File]::Exists($_) })
+$copies = @((Join-Path $root 'Scripts/SelectionPanel.psm1'), (Join-Path $root 'Infrastructure/SelectionPanel.psm1')) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】Jobs*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { [IO.File]::Exists($_) })
 foreach ($copy in $copies) { Assert-Log ([Convert]::ToBase64String([IO.File]::ReadAllBytes($copy)) -ceq [Convert]::ToBase64String($canonical)) '独立副本与公共面板一致' }
 Write-Host ('PASS: PanelLog.Tests.ps1 (' + $script:checks + ' assertions; native Windows GUI: ' + $windows + ')')

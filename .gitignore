@@ -5,7 +5,7 @@ Desktop.ini
 /TestResults/
 *.log
 
-/JobsFlutterRunner/build/
-/JobsFlutterRunner/bin/
+/【WindowsOS】JobsFlutterRunner/build/
+/【WindowsOS】JobsFlutterRunner/bin/
 
 **/work/

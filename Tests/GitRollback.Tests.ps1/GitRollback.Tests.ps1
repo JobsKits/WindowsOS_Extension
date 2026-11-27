@@ -282,7 +282,7 @@ $env:GIT_CONFIG_NOSYSTEM = '1'
 Import-Module (Join-Path $root 'Infrastructure/Common.psm1') -DisableNameChecking
 $git = Find-JobsExecutable 'git.exe' @('git')
 if (-not $git) { throw 'Test requires Git.' }
-$module = Import-Module (Join-Path $root 'JobsGitRollback/Scripts/Action.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】JobsGitRollback/Scripts/Action.psm1') -PassThru -DisableNameChecking
 $script:assertions = 0
 function Assert-Rollback { param([bool]$Condition,[string]$Message) $script:assertions++; if (-not $Condition) { throw ('FAIL: ' + $Message) } }
 function Run-Git {

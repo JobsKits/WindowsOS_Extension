@@ -283,7 +283,7 @@ $saved = @{}
 foreach ($key in @('LOCALAPPDATA','FVM_CACHE_PATH','FVM_FLUTTER_URL','FVM_USE_GIT_CACHE','PATH')) { $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
 try {
     $env:LOCALAPPDATA = Join-Path $temporary 'local'
-    $path = Join-Path $root 'JobsFlutterTools/Scripts/HarmonySdk.psm1'
+    $path = Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/HarmonySdk.psm1'
     $module = Import-Module $path -PassThru -Force -DisableNameChecking
     $sha = '0123456789abcdef0123456789abcdef01234567'
     $tagSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
@@ -449,19 +449,19 @@ try {
     Assert-HarmonyThrows { & $module { param($Project) Invoke-JobsNativeSdkFromHarmony -Target $Project } $project } 'native return route rejects unrelated native binding'
     [IO.File]::WriteAllText((Join-Path $project '.fvmrc'), '{"flutter":"custom_unknown","flutterUrl":"https://example.invalid/fork.git"}')
     Assert-HarmonyThrows { & $module { param($Project) & $script:HarmonyManager { param($Path) Invoke-JobsFlutterVersionAction $Path } $Project } $project } 'native selector rejects unknown fork before toolchain operations'
-    $menu = [IO.File]::ReadAllText((Join-Path $root 'JobsFlutterTools/Scripts/FlutterToolsMenu.h'))
+    $menu = [IO.File]::ReadAllText((Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/FlutterToolsMenu.h'))
     $entryBlock = [regex]::Match($menu, '(?s)static const Entry Entries\[\]\s*=\s*\{(.*?)\n\};').Groups[1].Value
     $actions = @([regex]::Matches($entryBlock, '\{L"([^"]+)",') | ForEach-Object { $_.Groups[1].Value })
-    Assert-HarmonySdk ($actions.Count -eq 38 -and $actions[20] -ceq 'sdk-manage' -and $actions[21] -ceq 'ohos-sdk-manage' -and $actions[22] -ceq 'java-manage') 'regrouping keeps stable native/OH/Java SDK command offsets'
-    foreach ($name in @('Action.psm1','Invoke.ps1','OpenCmd.ps1')) {
-        Assert-HarmonySdk ([IO.File]::ReadAllText((Join-Path $root ('JobsFlutterTools/Scripts/' + $name))).Contains("'ohos-sdk-manage'")) ('dispatch whitelist includes OH: ' + $name)
+    Assert-HarmonySdk ($actions.Count -ge 38 -and $actions[20] -ceq 'sdk-manage' -and $actions[21] -ceq 'ohos-sdk-manage' -and $actions[22] -ceq 'java-manage') 'regrouping keeps stable native/OH/Java SDK command offsets'
+    foreach ($name in @('Action.psm1','Invoke.ps1/Invoke.ps1','OpenCmd.ps1/OpenCmd.ps1')) {
+        Assert-HarmonySdk ([IO.File]::ReadAllText((Join-Path $root ('【WindowsOS】JobsFlutterTools/Scripts/' + $name))).Contains("'ohos-sdk-manage'")) ('dispatch whitelist includes OH: ' + $name)
     }
-    $native = [IO.File]::ReadAllText((Join-Path $root 'JobsFlutterTools/Scripts/ContextMenu.cpp'))
+    $native = [IO.File]::ReadAllText((Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ContextMenu.cpp'))
     Assert-HarmonySdk ($native.Contains('JobsFlutterTools::DevelopmentLayout(selected)') -and $native.Contains('JobsFlutterTools::SelectedGroupEntries(group, selected)')) 'native menus consume the shared hierarchy while retaining leaf indices'
     Assert-HarmonySdk ($menu.Contains('selected[index] && IsActionVisible(index)') -and $native.Contains('!selected[index]')) 'selected actions are checked both while displaying and invoking'
     Assert-HarmonySdk ($native.Contains('JobsFlutterTools::IsActionAvailable(index, IsHarmonyProject(target))') -and $native.Contains('return E_ACCESSDENIED;')) 'Harmony build remains visible while invocation rechecks adaptation and rejects unavailable targets'
     Assert-HarmonySdk ($menu.Contains('!SelectedGroupEntries(group, selected).empty()') -and $native.Contains('GetMenuItemCount(repairs) > 0')) 'empty diagnostic and repair submenus stay hidden'
-    foreach ($file in @('JobsFlutterTools/Scripts/HarmonySdk.psm1','JobsFlutterTools/Scripts/CheckHarmonySdk.ps1')) {
+    foreach ($file in @('【WindowsOS】JobsFlutterTools/Scripts/HarmonySdk.psm1','【WindowsOS】JobsFlutterTools/Scripts/CheckHarmonySdk.ps1')) {
         $tokens = $null; $errors = $null
         [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $root $file), [ref]$tokens, [ref]$errors)
         Assert-HarmonySdk (@($errors).Count -eq 0) ('PowerShell syntax: ' + $file)

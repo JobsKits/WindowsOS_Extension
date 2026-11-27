@@ -302,9 +302,9 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $script:Assertions = 0
 $scripts = Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) 'Scripts'
-Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) 'JobsPathCopier/Scripts/Common.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) '【WindowsOS】JobsPathCopier/Scripts/Common.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $scripts 'Catalog.psm1') -Force -DisableNameChecking
-$packageInstaller = Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) 'JobsPathCopier/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+$packageInstaller = Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) '【WindowsOS】JobsPathCopier/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 function Get-JobsRegistryPlan {
     param([string[]]$Features, [string]$ReleasePath, [string]$PowerShellPath)
     $known = @(Get-JobsFeaturePackages)
@@ -354,7 +354,10 @@ foreach ($feature in $features) {
     }
     if ($feature.Id -eq 'flutter-tools') {
         $native = @($all | Where-Object { $_.Enabled -and ($_.Key.EndsWith('Jobs.WindowsExtension.flutter-tools') -or $_.Key.EndsWith('CLSID\{55C8C7A9-8625-4AF0-8598-DFA975064F0C}')) })
-        Assert-JobsTest ($native.Count -eq 4) '统一 Flutter 只启用三个项目 handler 和 CLSID'
+        Assert-JobsTest ($native.Count -eq 5) '统一 Flutter 启用文件、目录、背景、驱动器 handler 和独立 CLSID'
+        Assert-JobsTest (@($native | Where-Object { $_.Key.StartsWith('Software\Classes\*\shellex\') }).Count -eq 1) '统一 Flutter 用文件 handler 同时处理 Dart 文件和快捷方式'
+        $legacyShortcut = @($all | Where-Object { -not $_.Enabled -and $_.Key.StartsWith('Software\Classes\lnkfile\') -and $_.Key.EndsWith('\Jobs.WindowsExtension.flutter-pub-get') })
+        Assert-JobsTest ($legacyShortcut.Count -eq 2) '迁移统一 Flutter 时移除旧快捷方式静态和原生入口'
         Assert-JobsTest (@($native | Where-Object { $_.Key -match '\\shell\\' }).Count -eq 0) '统一 Flutter 不启用始终可见的静态菜单'
         continue
     }
@@ -369,7 +372,8 @@ foreach ($feature in $features) {
         $clsid = '{9D337A22-B981-4C26-B586-9CC8CE7B3292}'
         if ($feature.Id -eq 'open-vscode') { $clsid = '{5B0C107E-53D8-4787-AE32-13D11CC5A07A}' }
         $native = @($all | Where-Object { $_.Enabled -and ($_.Key.EndsWith('Jobs.WindowsExtension.' + $feature.Id) -or $_.Key.EndsWith('CLSID\' + $clsid)) })
-        Assert-JobsTest ($native.Count -eq 4) 'IDE 只启用三个目录 handler 和独立 CLSID'
+        Assert-JobsTest ($native.Count -eq 5) 'IDE 启用目录、背景、驱动器、快捷方式 handler 和独立 CLSID'
+        Assert-JobsTest (@($native | Where-Object { $_.Key.StartsWith('Software\Classes\lnkfile\shellex\') }).Count -eq 1) 'IDE 快捷方式使用原生筛选'
         Assert-JobsTest (@($native | Where-Object { $_.Key.Contains('\shell\') }).Count -eq 0) 'IDE 不启用旧静态入口'
         $legacy = @($all | Where-Object { -not $_.Enabled -and $_.Key.EndsWith('\shell\Jobs.WindowsExtension.' + $feature.Id) })
         Assert-JobsTest ($legacy.Count -eq 4) 'IDE 精确停用四个旧静态入口'
@@ -391,9 +395,9 @@ foreach ($feature in $features) {
     if ($feature.Id -eq 'git-rollback') {
         $clsid = '{E58D6868-A650-42EB-9629-E97338918229}'
         $native = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.git-rollback') -or $_.Key.EndsWith('CLSID\' + $clsid) })
-        Assert-JobsTest ($native.Count -eq 4) 'Git 回退只注册三个动态处理器和独立 CLSID'
+        Assert-JobsTest ($native.Count -eq 5) 'Git 回退注册目录、背景、驱动器、快捷方式 handler 和独立 CLSID'
         Assert-JobsTest (@($native | Where-Object { $_.Key -match '\\shell\\' }).Count -eq 0) 'Git 回退不注册始终可见的静态菜单'
-        foreach ($class in @('Directory', 'Directory\Background', 'Drive')) {
+        foreach ($class in @('Directory', 'Directory\Background', 'Drive', 'lnkfile')) {
             $key='Software\Classes\' + $class + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.git-rollback'
             Assert-JobsTest (@($native | Where-Object { $_.Key -ceq $key -and $_.Values[''] -ceq $clsid }).Count -eq 1) ('Git 回退精确上下文：' + $class)
         }
@@ -424,7 +428,9 @@ foreach ($feature in $features) {
         if ($feature.Id -eq 'flutter-doctor') { $clsid = '{A41E939F-64E7-49DD-85FA-81F9B8CFD5E2}' }
         if ($feature.Id -eq 'flutter-codegen') { $clsid = '{DD71AE09-8A16-4B08-9868-5A40A9F39F63}' }
         $native = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.' + $feature.Id) -or $_.Key.EndsWith('CLSID\' + $clsid) })
-        Assert-JobsTest ($native.Count -eq 4) 'Flutter 运行包只注册三个动态处理器和独立 CLSID'
+        $hasShortcutHandler = $feature.Id -ne 'flutter-run'
+        Assert-JobsTest ($native.Count -eq (4 + [int]$hasShortcutHandler)) 'Flutter 动态处理器和独立 CLSID 数量正确'
+        Assert-JobsTest (@($native | Where-Object { $_.Key.StartsWith('Software\Classes\lnkfile\shellex\') }).Count -eq [int]$hasShortcutHandler) '目录专用 Flutter 处理器为快捷方式单独登记'
         Assert-JobsTest (@($native | Where-Object { $_.Key -match '\\shell\\' }).Count -eq 0) 'Flutter 运行包不残留始终可见的静态菜单'
         continue
     }
@@ -434,10 +440,21 @@ foreach ($feature in $features) {
         Assert-JobsTest (@($native | Where-Object { $_.Key -match '\\shell\\|DesktopBackground|\\Drive|\\Directory\\Background' }).Count -eq 0) '所选项目属性没有背景或驱动器菜单'
         continue
     }
+    if ($feature.Id -eq 'permanent-delete') {
+        $clsid = '{79022A9C-59CF-485A-90D8-67C67EE7CE33}'
+        $native = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.permanent-delete') -or $_.Key.EndsWith('CLSID\' + $clsid) })
+        Assert-JobsTest ($native.Count -eq 3) '永久删除使用两个选中项原生 handler 和独立 CLSID'
+        foreach ($class in @('*', 'Directory')) {
+            $key = 'Software\Classes\' + $class + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.permanent-delete'
+            Assert-JobsTest (@($native | Where-Object { $_.Key -ceq $key -and $_.Values[''] -ceq $clsid }).Count -eq 1) ('永久删除选中项上下文：' + $class)
+        }
+        continue
+    }
     if ($feature.Id -eq 'command-shortcut-create') {
         $clsid = '{A29030C5-2C96-48BF-BBF2-75D80CC8AF80}'
         $native = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.' + $feature.Id) -or $_.Key.EndsWith('CLSID\' + $clsid) })
-        Assert-JobsTest ($native.Count -eq 2) '快捷入口包仅目录 handler 和本包 CLSID'
+        Assert-JobsTest ($native.Count -eq 3) '快捷入口包登记目录、快捷方式 handler 和本包 CLSID'
+        Assert-JobsTest (@($native | Where-Object { $_.Key.StartsWith('Software\Classes\lnkfile\shellex\') }).Count -eq 1) '快捷入口根据原生目录校验筛选快捷方式'
         Assert-JobsTest (@($native | Where-Object { $_.Key -match '\\shell\\|DesktopBackground|\\Drive|\\Directory\\Background' }).Count -eq 0) '快捷入口不注册始终可见的静态或背景菜单'
         continue
     }
@@ -453,15 +470,15 @@ foreach ($feature in $features) {
         continue
     }
     $items = @($all | Where-Object { $_.Key.EndsWith('\Jobs.WindowsExtension.' + $feature.Id) })
-    $expectedCount = 4
-    if ($feature.DirectoryOnly) { $expectedCount = 3 }
-    Assert-JobsTest ($items.Count -eq $expectedCount) ('上下文数量：' + $feature.Id)
+    Assert-JobsTest ($items.Count -eq 4) ('上下文数量：' + $feature.Id)
     foreach ($class in @('Directory', 'Directory\Background', 'Drive')) {
         $key = 'Software\Classes\' + $class + '\shell\Jobs.WindowsExtension.' + $feature.Id
         Assert-JobsTest (@($items | Where-Object { $_.Key -eq $key }).Count -eq 1) ('目录/背景/磁盘：' + $class + '/' + $feature.Id)
     }
     $fileCount = @($items | Where-Object { $_.Key.StartsWith('Software\Classes\*\') }).Count
     Assert-JobsTest ($fileCount -eq [int](-not $feature.DirectoryOnly)) ('文件上下文遵守适用条件：' + $feature.Id)
+    $linkCount = @($items | Where-Object { $_.Key.StartsWith('Software\Classes\lnkfile\shell\') }).Count
+    Assert-JobsTest ($linkCount -eq [int]$feature.DirectoryOnly) ('仅目录专用静态功能为快捷方式单独登记：' + $feature.Id)
     foreach ($item in $items) {
         $placeholder = '%1'
         if ($item.Key.Contains('\Directory\Background\')) { $placeholder = '%V' }

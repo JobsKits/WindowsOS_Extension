@@ -301,7 +301,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $script:Assertions=0
 $root=Split-Path -Parent ${script:JobsLayoutGitProxyConfiguratorTestsRoot}
-$package=Join-Path $root 'JobsGitProxyConfigurator'
+$package=Join-Path $root '【WindowsOS】JobsGitProxyConfigurator'
 $temporary=Join-Path ([IO.Path]::GetTempPath()) ('JobsGitProxy-'+[guid]::NewGuid().ToString('N'))
 $savedLocal=$env:LOCALAPPDATA
 $savedPriority=$env:JOBS_GIT_ROUTE_PRIORITY

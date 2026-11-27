@@ -304,8 +304,8 @@ $tempBase=if([Environment]::OSVersion.Platform-eq[PlatformID]::Win32NT){[IO.Path
 $temp=Join-Path $tempBase ('jobs-setup-dashboard-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temp)
 $oldSession=$env:JOBS_SETUP_SESSION;$env:JOBS_SETUP_SESSION=$temp
-$module=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
-$progress=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupProgress.psm1') -PassThru -DisableNameChecking
+$module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+$progress=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupProgress.psm1') -PassThru -DisableNameChecking
 try{
  if([Environment]::OSVersion.Platform-eq[PlatformID]::Win32NT){
   # Windows CI 直接走系统 Framework csc，防止只经 pwsh Roslyn 验证产生假兼容。
@@ -313,7 +313,7 @@ try{
   if(-not[IO.File]::Exists($csc)){$csc=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'}
   Assert ([IO.File]::Exists($csc)) 'Windows Framework csc 编译器必须可用'
   $compiled=Join-Path $temp 'FrameworkSetupProcess.dll'
-  &$csc /nologo /noconfig /target:library /langversion:5 /reference:System.dll /reference:System.Core.dll ('/out:'+$compiled) (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupProcess.cs')
+  &$csc /nologo /noconfig /target:library /langversion:5 /reference:System.dll /reference:System.Core.dll ('/out:'+$compiled) (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupProcess.cs')
   Assert ($LASTEXITCODE-eq0-and[IO.File]::Exists($compiled)) '日志采集器必须通过系统 Framework C#5 编译'
  }
  Set-JobsSetupProgress sdk.flutter running '正在执行'
@@ -384,7 +384,7 @@ try{
  $start=&$module{param($a)New-JobsSetupBatchStart 'cmd.exe' 'C:\SDK % & 中文\flutter.bat' $a 'C:\工程 空格'}$arguments
  Assert ($start.Arguments-notmatch'main_test|device-safe') '用户参数不拼接进 CMD 源码'
  Assert ($start.EnvironmentVariables['JOBS_SETUP_ARGUMENT_0']-ceq'run') '真实 argv 通过独立环境载体传入'
- $dashboard=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupDashboard.ps1')))
+ $dashboard=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupDashboard.ps1')))
  # 直接执行仪表盘的状态/布局函数和活动回调，临时对象不创建窗口或启动业务。
  $parseErrors=$null
  $dashboardAst=[Management.Automation.Language.Parser]::ParseInput($dashboard,[ref]$null,[ref]$parseErrors)

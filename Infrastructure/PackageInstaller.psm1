@@ -385,7 +385,7 @@ function Get-JobsPackageRegistryPlan {
 
     if ($Manifest.Id -cnotmatch '^[a-z][a-z0-9-]+$' -or $Manifest.Name -cnotmatch '^Jobs[A-Za-z0-9]+$') { throw '功能清单标识不合法。' }
     $classes = @('Directory', 'Directory\Background', 'Drive')
-    if (-not $Manifest.DirectoryOnly) { $classes += '*' }
+    if ($Manifest.DirectoryOnly) { $classes += 'lnkfile' } else { $classes += '*' }
     $windowStyle = 'Hidden'
     if ($Manifest.Console) { $windowStyle = 'Normal' }
     foreach ($class in $classes) {

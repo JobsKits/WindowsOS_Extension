@@ -276,10 +276,10 @@ foreach($name in @('PUB_CACHE','GRADLE_USER_HOME','MAVEN_REPO_LOCAL')){$saved[$n
 $module=$null
 try{
     $package=Join-Path $temp 'copied-release'
-    $installer=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
-    &$installer {param($p,$d)New-JobsPackageRelease -PackagePath $p -Destination $d} (Join-Path $root 'JobsFlutterTools') $package | Out-Null
+    $installer=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+    &$installer {param($p,$d)New-JobsPackageRelease -PackagePath $p -Destination $d} (Join-Path $root '【WindowsOS】JobsFlutterTools') $package | Out-Null
     foreach($path in @('Scripts/FlutterDependencyMigration.psm1/FlutterDependencyMigration.psm1','Scripts/FlutterDependencyMigration.dart','Scripts/ExtractFlutterDependencies.dart','Scripts/ImportFlutterDependencies.dart')){
-        Assert ((Get-FileHash -LiteralPath (Join-Path $package $path)).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root ('JobsFlutterTools/'+$path))).Hash) ('独立发布完整性：'+$path)
+        Assert ((Get-FileHash -LiteralPath (Join-Path $package $path)).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root ('【WindowsOS】JobsFlutterTools/'+$path))).Hash) ('独立发布完整性：'+$path)
     }
     $module=Import-Module (Join-Path $package 'Scripts/FlutterDependencyMigration.psm1/FlutterDependencyMigration.psm1') -PassThru -DisableNameChecking
     $project=Join-Path $temp 'source 工程'

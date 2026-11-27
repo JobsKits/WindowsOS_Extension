@@ -299,8 +299,8 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFileVolumesTestsRoot}
-. (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFileVolumes/Scripts/FileVolumes.ps1'))
-. (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFileVolumes/Scripts/SelectionRequest.ps1'))
+. (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFileVolumes/Scripts/FileVolumes.ps1'))
+. (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFileVolumes/Scripts/SelectionRequest.ps1'))
 . (Resolve-JobsScriptLayoutPath (Join-Path ${script:JobsLayoutFileVolumesTestsRoot} 'NativeFixtures.ps1'))
 $script:assertions = 0
 function Assert-Volumes {
@@ -376,8 +376,8 @@ try {
     finally { ${function:Add-JobsVolumeStream} = $functionBody }
     Assert-Volumes (-not [IO.File]::Exists((Join-Path $temporary 'bad.bin'))) '失败候选不会发布为完整文件'
     Assert-Volumes (@(Get-ChildItem -LiteralPath $temporary -Force -Filter '.JobsMerge-*.partial').Count -eq 1) '失败候选保留供排查'
-    $module = Import-Module (Join-Path $root 'JobsFileVolumes/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
-    $manifest = Get-Content -LiteralPath (Join-Path $root 'JobsFileVolumes/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $module = Import-Module (Join-Path $root '【WindowsOS】JobsFileVolumes/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+    $manifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsFileVolumes/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $plan = @(Get-JobsPackageRegistryPlan -Manifest $manifest -ReleasePath $temporary -PowerShellPath 'C:\Windows\powershell.exe')
     Assert-Volumes ($plan.Count -eq 2 -and $plan[0].Key -ceq 'Software\Classes\*\shellex\ContextMenuHandlers\Jobs.WindowsExtension.file-volumes') '只注册文件动态handler和本包CLSID'
     Assert-Volumes ($plan[1].InProcServer -ceq (Join-Path $temporary 'bin/JobsFileVolumesContextMenu.dll')) '原生DLL归本包且无静态菜单降级'

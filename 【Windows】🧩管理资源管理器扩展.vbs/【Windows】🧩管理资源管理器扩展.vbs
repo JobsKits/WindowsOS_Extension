@@ -4,13 +4,17 @@ Dim shell, files, folder, script, host, command, argument, index
 Set shell = CreateObject("WScript.Shell")
 Set files = CreateObject("Scripting.FileSystemObject")
 folder = files.GetParentFolderName(WScript.ScriptFullName)
-' JOBS_SOURCE_LAYOUT_ROOT_V1: source package and flat release use the same feature directory.
+' JOBS_SOURCE_LAYOUT_ROOT_V1: resolve the checkout root from the wrapped or flat entry.
 If LCase(files.GetFileName(folder)) = LCase(files.GetFileName(WScript.ScriptFullName)) Then folder = files.GetParentFolderName(folder)
 script = files.BuildPath(folder, "Scripts\Manage.ps1")
 If files.FolderExists(script) Then script = files.BuildPath(script, files.GetFileName(script))
 host = shell.ExpandEnvironmentStrings("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")
 If Not files.FileExists(script) Then
     MsgBox "Missing Scripts\Manage.ps1. Please copy the complete package.", vbCritical, "Jobs Management"
+    WScript.Quit 1
+End If
+If Not files.FileExists(host) Then
+    MsgBox "Windows PowerShell was not found at the system location.", vbCritical, "Jobs Management"
     WScript.Quit 1
 End If
 command = Quote(host) & " -NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File " & Quote(script)

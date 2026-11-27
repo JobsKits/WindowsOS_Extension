@@ -292,10 +292,10 @@ try {
     $harmonyEntries = @($entries | Where-Object { $_.Id -ceq 'harmony-simulator-create' })
     Assert-True ($harmonyEntries.Count -eq 1 -and $harmonyEntries[0].Name -ceq 'JobsHarmonySimulatorCreator') '鸿蒙模拟器以唯一独立身份接入总清单'
     foreach ($entry in $entries) {
-        $package = Join-Path $testRoot $entry.Name
+        $package = Join-Path $testRoot ('【WindowsOS】' + $entry.Name)
         $scripts = Join-Path $package 'Scripts'
         [void][IO.Directory]::CreateDirectory($scripts)
-        Copy-Item -LiteralPath (Join-Path $sourceRoot ($entry.Name + '/Extension.json')) -Destination $package
+        Copy-Item -LiteralPath (Join-Path $sourceRoot ('【WindowsOS】' + $entry.Name + '/Extension.json')) -Destination $package
         foreach ($name in @('Manage.ps1', 'Common.psm1', 'Invoke.ps1', 'Action.psm1')) {
             [IO.File]::WriteAllText((Join-Path $scripts $name), '# Fixture only')
         }
@@ -318,7 +318,7 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     Assert-True ($harmonyPlan.Count -eq 1 -and $harmonyPlan[0].Id -ceq 'harmony-simulator-create') '仅勾选鸿蒙时只编排本包'
     $harmonyResult = Invoke-JobsPackageOperations -Plan $harmonyPlan
     Assert-True ($harmonyResult.Success -and @($harmonyResult.Completed).Count -eq 1 -and $harmonyResult.Completed[0] -ceq 'Install:harmony-simulator-create') '鸿蒙组合安装只调用本包隔离生命周期'
-    $incompletePath = Join-Path $testRoot $entries[1].Name
+    $incompletePath = Join-Path $testRoot ('【WindowsOS】' + $entries[1].Name)
     Remove-Item -LiteralPath (Join-Path $incompletePath 'Scripts/Action.psm1') -Force
     $incomplete = @(Get-JobsFeaturePackages -Root $testRoot)
     Assert-True ($incomplete.Count -eq $entries.Count) '未选包缺少业务源码不阻止枚举其它功能'
@@ -343,7 +343,7 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     Assert-True ($legacyPackages.Count -eq $entries.Count) '模拟 PowerShell 5.1 JSON 非枚举输出仍加载清单登记的包'
     for ($index = 0; $index -lt $entries.Count; $index++) {
         Assert-True ($legacyPackages[$index].Id -ceq $entries[$index].Id) ('5.1 包身份保持：' + $entries[$index].Id)
-        Assert-True ($legacyPackages[$index].PackagePath -eq (Join-Path $testRoot $entries[$index].Name)) ('5.1 包路径保持：' + $entries[$index].Id)
+        Assert-True ($legacyPackages[$index].PackagePath -eq (Join-Path $testRoot ('【WindowsOS】' + $entries[$index].Name))) ('5.1 包路径保持：' + $entries[$index].Id)
     }
     Assert-True ((Get-Command ConvertFrom-Json).CommandType -eq [Management.Automation.CommandTypes]::Cmdlet) '模拟 JSON helper 只留在 Catalog 模块内'
     $selected = @($entries[0].Id, $entries[3].Id)
@@ -354,7 +354,7 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     Assert-True ($resultItems.Count -eq 1) '逐包编排只返回一份结果'
     Assert-True ($resultItems[0].Success -and @($resultItems[0].Completed).Count -eq 2) '两个本包生命周期均执行完成'
     Assert-True (@($resultItems | Where-Object { $_ -is [Management.Automation.PSModuleInfo] }).Count -eq 0) '安装器模块对象不泄漏到编排结果'
-    Assert-True (@(Get-Module | Where-Object { $_.Path -eq (Join-Path $testRoot ($entries[1].Name + '/Scripts/PackageInstaller.psm1')) }).Count -eq 0) '未勾选功能安装器不参与执行'
+    Assert-True (@(Get-Module | Where-Object { $_.Path -eq (Join-Path $testRoot ('【WindowsOS】' + $entries[1].Name + '/Scripts/PackageInstaller.psm1')) }).Count -eq 0) '未勾选功能安装器不参与执行'
     Write-Host ("Catalog tests passed: {0} assertions." -f $script:assertions)
 }
 finally {

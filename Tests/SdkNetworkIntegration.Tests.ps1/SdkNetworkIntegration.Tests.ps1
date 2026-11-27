@@ -8,9 +8,9 @@ function Assert-Integration([bool]$Ok,[string]$Text){$script:checks++;if(-not$Ok
 $temporary=Join-Path ([IO.Path]::GetTempPath()) ('JobsSdkRouteIntegration-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temporary)
 try {
-    $canonical=Join-Path $root 'JobsFlutterTools/Scripts'
+    $canonical=Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts'
     $directories=@()
-    foreach($area in @($root,(Join-Path $genesis 'JobsCommand@Flutter/WindowsOS'),(Join-Path $genesis 'SourceTree.command/WindowsOS'))){
+    foreach($area in @($root,(Join-Path $genesis 'JobsCommand@Flutter/Flutter@WindowsOS'),(Join-Path $genesis 'JobsCommand@SourceTree/Flutter'))){
         if(Test-Path -LiteralPath $area){$directories+=@(Get-ChildItem -LiteralPath $area -Filter SdkDownloadOutput.ps1 -File -Recurse|ForEach-Object{$_.Directory.FullName})}
     }
     foreach($directory in $directories){
@@ -20,13 +20,13 @@ try {
     }
     Assert-Integration ($directories.Count-ge34) '三个仓的独立随包SDK网络资源全部纳入'
     foreach($name in @('JobsFlutterRunner','JobsFlutterTools')){
-        $module=Import-Module (Join-Path $root ($name+'/Scripts/PackageInstaller.psm1')) -Force -PassThru -DisableNameChecking
-        $release=New-JobsPackageRelease -PackagePath (Join-Path $root $name) -Destination (Join-Path $temporary $name)
+        $module=Import-Module (Join-Path $root ('【WindowsOS】'+$name+'/Scripts/PackageInstaller.psm1')) -Force -PassThru -DisableNameChecking
+        $release=New-JobsPackageRelease -PackagePath (Join-Path $root ('【WindowsOS】' + $name)) -Destination (Join-Path $temporary $name)
         Assert-Integration ([IO.File]::Exists((Join-Path $release 'Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1'))-and[IO.File]::Exists((Join-Path $release 'Scripts/SdkDownloadRoute.ps1/README.md'))) 'release必须携带网络核心和同名说明'
         if($name-ceq'JobsFlutterTools'){Assert-Integration ([IO.File]::Exists((Join-Path $release 'Scripts/Actions/run/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1'))) '聚合子菜单运行资源也可独立解析'}
         Remove-Module $module
     }
-    $libraryPath=Join-Path $genesis 'JobsCommand@Flutter/WindowsOS/Scripts/FlutterTools.psm1'
+    $libraryPath=Join-Path $genesis 'JobsCommand@Flutter/Flutter@WindowsOS/Scripts/FlutterTools.psm1'
     $library=Import-Module $libraryPath -Force -PassThru -DisableNameChecking
     $installed=& $library {
         param($Destination)
@@ -56,7 +56,7 @@ try {
         if($script:FixtureArchiveRequests.Count-ne1){throw 'SDK安装必须只获取一次当前架构的精确归档'}
         return $result
     } (Join-Path $temporary 'install')
-    Assert-Integration ([IO.File]::Exists((Join-Path $installed 'bin/flutter.bat'))) 'JobsCommand稳定版获取使用精确新归档且只在完整后发布'
+    Assert-Integration ([IO.File]::Exists((Join-Path $installed 'bin/flutter.bat'))) 'JobsCommand@SourceTree稳定版获取使用精确新归档且只在完整后发布'
     Remove-Module $library
     if([Environment]::OSVersion.Platform-ne[PlatformID]::Win32NT){
         $fake=Join-Path $temporary 'flutter.exe'

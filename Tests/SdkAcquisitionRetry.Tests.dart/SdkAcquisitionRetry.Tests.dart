@@ -2,7 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import '../../JobsFlutterTools/Scripts/FlutterProjectTools.dart' as tools;
+import '../../【WindowsOS】JobsFlutterTools/Scripts/FlutterProjectTools.dart' as tools;
 
 Future<void> main(List<String> args) async {
   // 导入型测试的主文件不在生产模块目录：私有stage提供无网络桥接假件。
@@ -10,10 +10,10 @@ Future<void> main(List<String> args) async {
     final stage = Directory.systemTemp.createTempSync('jobs-dart-route-adapter-');
     try {
       final source = File.fromUri(Platform.script);
-      final library = source.parent.uri.resolve('../../JobsFlutterTools/Scripts/FlutterProjectTools.dart');
+      final library = source.parent.uri.resolve('../../【WindowsOS】JobsFlutterTools/Scripts/FlutterProjectTools.dart');
       final staged = File('${stage.path}/retry.dart');
       staged.writeAsStringSync(source.readAsStringSync().replaceFirst(
-          "import '../../JobsFlutterTools/Scripts/FlutterProjectTools.dart' as tools;",
+          "import '../../【WindowsOS】JobsFlutterTools/Scripts/FlutterProjectTools.dart' as tools;",
           "import '$library' as tools;"));
       final route = File('${stage.path}/【MacOS】FlutterSDK网络选路.zsh/【MacOS】FlutterSDK网络选路.zsh');
       route.parent.createSync(recursive: true);

@@ -21,7 +21,7 @@ function Invoke-PrepareTests {
     [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'),"name: fixture`nenvironment:`n  sdk: '>=3.10.0 <4.0.0'`n  flutter: '>=3.38.0'`ndependencies:`n  flutter:`n    sdk: flutter`n")
     [IO.File]::WriteAllText((Join-Path $project 'ohos/hvigorw.bat'),'fixture')
     try{
-        foreach($relative in @('JobsFlutterRunner/Scripts','JobsFlutterTools/Scripts/Actions/run/Scripts')){
+        foreach($relative in @('【WindowsOS】JobsFlutterRunner/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts')){
             $scripts=Join-Path $root $relative
             $entry=Join-Path $scripts 'RunPreflight.ps1/PrepareHarmonyRun.ps1/PrepareHarmonyRun.ps1'
             $core=Import-Module (Join-Path (Split-Path -Parent $entry) 'Core/HarmonySdk.psm1') -PassThru -DisableNameChecking
@@ -165,7 +165,7 @@ function Invoke-PrepareTests {
             Remove-Module $module
         }
         if($Dart-and$Packages){
-            $checker=Join-Path $root 'JobsFlutterRunner/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/SdkCompatibility.dart'
+            $checker=Join-Path $root '【WindowsOS】JobsFlutterRunner/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/SdkCompatibility.dart'
             $output=&$Dart '--disable-dart-dev' ('--packages='+$Packages) $checker $project sdk '3.41.9' '3.11.0'
             Assert-Prepare ($LASTEXITCODE-eq0-and($output|ConvertFrom-Json).compatible) '真实pub_semver/YAML接受兼容正式版本'
             $output=&$Dart '--disable-dart-dev' ('--packages='+$Packages) $checker $project sdk '3.35.7' '3.9.0'

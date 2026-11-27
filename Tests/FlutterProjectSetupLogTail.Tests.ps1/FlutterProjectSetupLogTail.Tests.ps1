@@ -298,7 +298,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent ${script:JobsLayoutFlutterProjectSetupLogTailTestsRoot}
-Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupLogTail.psm1') -DisableNameChecking
+Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupLogTail.psm1') -DisableNameChecking
 $count=0
 function Assert($Value,[string]$Message){$script:count++;if(-not$Value){throw $Message}}
 $temp=Join-Path ([IO.Path]::GetTempPath()) ('jobs-setup-log-tail-'+[guid]::NewGuid().ToString('N'))
@@ -351,7 +351,7 @@ try{
  Assert ($state.Tail.EndsWith('最终尾部😀')-and-not$state.Tail.Contains([char]0xFFFD)) '大日志跳转对齐UTF8码点，尾部内容完整'
  Assert (-not[char]::IsLowSurrogate($state.Tail[0])) '显示裁剪不从emoji低代理项开始'
  Assert ((Get-FileHash -LiteralPath $file).Hash-ceq$hash-and(Get-Item -LiteralPath $file).Length-eq$length) '界面裁剪不会截断原始完整日志'
- $source=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupDashboard.ps1')))
+ $source=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupDashboard.ps1')))
  Assert ($source.Contains('IsWindowVisible')-and$source.Contains('GetClientRect')-and$source.Contains('IsIconic')) '原生控制台检查可见性、客户区和最小化状态'
  $guard=$source.IndexOf('if([JobsEmbeddedConsole]::HasDrawableClient($handle))')
  $reparent=$source.IndexOf('::SetParent($handle,$console.Handle)')

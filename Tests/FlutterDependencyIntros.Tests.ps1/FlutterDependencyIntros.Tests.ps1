@@ -276,7 +276,7 @@ $temp = Join-Path $base ('jobs-flutter-intros-' + [guid]::NewGuid().ToString('N'
 $project = Join-Path $temp '工程 空格'
 [void][IO.Directory]::CreateDirectory((Join-Path $project 'lib'))
 [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'),"name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n")
-$module = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
 $savedColor = [Environment]::GetEnvironmentVariable('NO_COLOR','Process')
 try {
     $env:NO_COLOR = '1'

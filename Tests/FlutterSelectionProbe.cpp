@@ -1,11 +1,11 @@
 // FlutterSelectionProbe.cpp | 纯动作白名单回归，不依赖 Windows API。
 // Created by Jobs on 2026年10月24日，星期六.
-#include "../JobsFlutterTools/Scripts/FlutterToolsMenu.h"
+#include "../【WindowsOS】JobsFlutterTools/Scripts/FlutterToolsMenu.h"
 #include <cassert>
 int main() {
     using namespace JobsFlutterTools;
-    assert(Count == 38);
-    const auto emoji = [](wchar_t c) { return (c >= 0x2300 && c <= 0x27ff) || (c >= 0x1f000 && c <= 0x1ffff) || (c >= 0xd800 && c <= 0xdbff); };
+    assert(Count == 45);
+    const auto emoji = [](wchar_t c) { return (c >= 0x2300 && c <= 0x27ff) || c == 0x2b06 || (c >= 0x1f000 && c <= 0x1ffff) || (c >= 0xd800 && c <= 0xdbff); };
     for (const auto& entry : Entries) assert(emoji(entry.label[0]));
     for (unsigned group = 0; group < GroupCount; ++group) assert(emoji(GroupLabel(group)[0]));
     auto indexOf = [](const wchar_t* wanted) {
@@ -50,6 +50,12 @@ int main() {
     assert(!IsActionVisible(Count));
     assert(ActionGroup(Count) == GroupCount);
     assert(std::wstring(GroupLabel(FetchDependencies)) == L"📥 拉取Flutter项目工程相关依赖");
+    assert(std::wstring(GroupLabel(UpgradeDependencies)) == L"⬆️ 升级 Flutter 项目依赖");
+    for (const auto action : {L"upgrade-dependencies", L"upgrade-pub", L"upgrade-android", L"upgrade-harmony",
+                              L"upgrade-web", L"upgrade-windows", L"upgrade-native"}) {
+        assert(ActionGroup(indexOf(action)) == UpgradeDependencies);
+    }
+    for (const auto action : {L"upgrade-ios", L"upgrade-macos", L"upgrade-linux"}) assert(indexOf(action) == Count);
     assert(std::wstring(GroupLabel(ExportDependencies)) == L"🧩 提取Flutter项目工程依赖");
     assert(std::wstring(GroupLabel(ImportDependencies)) == L"📤 导入Flutter项目工程依赖");
     assert(std::wstring(GroupLabel(Runtime)) == L"🔀 安装/切换Flutter运行环境");
@@ -85,7 +91,7 @@ int main() {
     }
     selected.fill(true);
     const auto layout = DevelopmentLayout(selected);
-    const std::vector<unsigned> expectedParents = {FetchDependencies, ExportDependencies, ImportDependencies, Runtime, Resources, Doctors};
+    const std::vector<unsigned> expectedParents = {FetchDependencies, UpgradeDependencies, ExportDependencies, ImportDependencies, Runtime, Resources, Doctors};
     std::vector<unsigned> parents;
     std::array<unsigned, Count> seen{};
     for (const auto& node : layout) {
@@ -99,6 +105,7 @@ int main() {
     for (const auto count : seen) assert(count == 1);
     assert(SelectedGroupEntries(ExportDependencies, selected).front() == indexOf(L"export-all-dependencies"));
     assert(SelectedGroupEntries(ImportDependencies, selected).front() == indexOf(L"import-all-dependencies"));
+    assert(SelectedGroupEntries(UpgradeDependencies, selected).front() == indexOf(L"upgrade-dependencies"));
     const auto resources = SelectedGroupEntries(Resources, selected);
     assert(resources.size() == 3 && resources[0] == indexOf(L"gradle-download") && resources[1] == indexOf(L"flutter-precache") && resources[2] == indexOf(L"native-dependencies"));
     selected.fill(false); selected[indexOf(L"build-harmony")] = true;

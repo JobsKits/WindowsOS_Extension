@@ -303,14 +303,14 @@ $ErrorActionPreference = 'Stop'
 . (Resolve-JobsScriptLayoutPath (Join-Path ${script:JobsLayoutCoreTestsRoot} 'NativeFixtures.ps1'))
 Set-StrictMode -Version Latest
 $project = Split-Path -Parent ${script:JobsLayoutCoreTestsRoot}
-Import-Module (Join-Path $project 'JobsPathCopier/Scripts/Common.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $project '【WindowsOS】JobsPathCopier/Scripts/Common.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $project 'Scripts/Catalog.psm1') -Force -DisableNameChecking
 $tokens = $null
 $errors = $null
-$gitAction = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project 'JobsGitRemoteOpener/Scripts/Action.psm1'), [ref]$tokens, [ref]$errors)
+$gitAction = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project '【WindowsOS】JobsGitRemoteOpener/Scripts/Action.psm1'), [ref]$tokens, [ref]$errors)
 if ($errors) { throw ($errors | Out-String) }
 # 复制沿用分支/origin 优先级；打开多远端的选择由专项夹具验证。
-$copyGitAction = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project 'JobsGitRemoteCopier/Scripts/Action.psm1'), [ref]$tokens, [ref]$errors)
+$copyGitAction = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project '【WindowsOS】JobsGitRemoteCopier/Scripts/Action.psm1'), [ref]$tokens, [ref]$errors)
 if ($errors) { throw ($errors | Out-String) }
 foreach ($definition in @($copyGitAction.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-JobsGitRemote' }, $false)) + @($gitAction.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'ConvertTo-JobsWebUrl' }, $false))) {
     . ([scriptblock]::Create($definition.Extent.Text))
@@ -530,7 +530,7 @@ Start-Sleep -Seconds 30
     Assert-Throws { Get-JobsGitRemote -Directory $bare } '裸仓库没有工作树不提供菜单动作'
 
     # 打开功能单独验证；浏览器和控制台调度均被拦截，不触碰桌面。
-    $openerModule = Import-Module (Join-Path $project 'JobsGitRemoteOpener/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $openerModule = Import-Module (Join-Path $project '【WindowsOS】JobsGitRemoteOpener/Scripts/Action.psm1') -PassThru -DisableNameChecking
     try {
         & $openerModule {
             $script:OpenedUrl = $null

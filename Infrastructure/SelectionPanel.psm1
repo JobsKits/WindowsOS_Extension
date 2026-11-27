@@ -4763,7 +4763,11 @@ function Show-JobsPanelFromTray {
     if ($State.Form.IsDisposed) { return }
     $State.Form.ShowInTaskbar = $true
     $State.Form.Show()
-    $State.Form.WindowState = $(if ($State.TrayWindowState -eq 'Maximized') { 'Maximized' } else { 'Normal' })
+    if ($State.TrayHidden) {
+        $State.Form.WindowState = $(if ($State.TrayWindowState -eq 'Maximized') { 'Maximized' } else { 'Normal' })
+    } elseif ($State.Form.WindowState -eq 'Minimized') {
+        $State.Form.WindowState = 'Normal'
+    }
     $State.Form.Activate()
     $State.Form.BringToFront()
     $State.TrayHidden = $false
@@ -5320,16 +5324,19 @@ function New-JobsFeatureSelectionForm {
         $logTitle.Font = $font
         $logTitle.Text = '实时日志（拖动上方分隔条调节高度）'
         $logTitle.AutoSize = $true
+        $logTitle.Anchor = 'None'
         $logTitle.TextAlign = 'MiddleLeft'
         $copyLog = New-Object System.Windows.Forms.Button
         $copyLog.Font = $font
         $copyLog.Text = '复制全部日志'
         $copyLog.AutoSize = $true
+        $copyLog.Anchor = 'None'
         $followLog = New-Object System.Windows.Forms.CheckBox
         $followLog.Font = $font
         $followLog.Text = '自动滚动'
         $followLog.Checked = $true
         $followLog.AutoSize = $true
+        $followLog.Anchor = 'None'
         $logToolbar.Controls.AddRange(@($logTitle, $copyLog, $followLog))
         $logToolbar.Size = $logToolbar.GetPreferredSize((New-Object Drawing.Size($layout.ClientWidth, 0)))
         $logPanel.Height = [int][Math]::Max($logPanel.Height, $logToolbar.Height + 80 * $scale)
@@ -5592,22 +5599,61 @@ function Show-JobsFeatureSelection {
         [switch]$Preview,
         [scriptblock]$BuildPlan,
         [string]$WorkerPath,
-        [string]$PreferencesPath
+        [string]$PreferencesPath,
+        [ValidatePattern('^[a-zA-Z0-9._-]+$')][string]$PanelId
     )
-    $state = New-JobsFeatureSelectionForm -Packages $Packages -Selected $Selected -Installed $Installed -Mode $Mode -Preview:$Preview -BuildPlan $BuildPlan -WorkerPath $WorkerPath -PreferencesPath $PreferencesPath
+    $instance = $null
+    $activationRequest = $null
+    $activationTimer = $null
+    $ownsInstance = $false
     try {
-        [System.Windows.Forms.Application]::Run($state.Form)
-        if ($state.SelectionAccepted) { return $state.Form.Tag }
-        return $null
+        if ($PanelId) {
+            # 先创建激活信号；在主窗口尚未构建时收到的请求仍会保留。
+            $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+            $instanceName = "Local\Jobs.WindowsOS.Extension.Panel.$userSid.$PanelId"
+            $activationRequest = [Threading.EventWaitHandle]::new($false, [Threading.EventResetMode]::AutoReset, "$instanceName.Activate")
+            $instance = [Threading.Mutex]::new($false, $instanceName)
+            try { $ownsInstance = $instance.WaitOne(0) }
+            catch [Threading.AbandonedMutexException] { $ownsInstance = $true }
+            if (-not $ownsInstance) {
+                [void]$activationRequest.Set()
+                return $null
+            }
+        }
+
+        $state = New-JobsFeatureSelectionForm -Packages $Packages -Selected $Selected -Installed $Installed -Mode $Mode -Preview:$Preview -BuildPlan $BuildPlan -WorkerPath $WorkerPath -PreferencesPath $PreferencesPath
+        try {
+            if ($null -ne $activationRequest) {
+                $panelModule = $ExecutionContext.SessionState.Module
+                $activationTimer = [System.Windows.Forms.Timer]::new()
+                $activationTimer.Interval = 150
+                $activationTimer.Add_Tick({
+                    if ($activationRequest.WaitOne(0)) {
+                        & $panelModule { param($s) Show-JobsPanelFromTray $s } $state
+                    }
+                }.GetNewClosure())
+                $activationTimer.Start()
+            }
+            [System.Windows.Forms.Application]::Run($state.Form)
+            if ($state.SelectionAccepted) { return $state.Form.Tag }
+            return $null
+        } finally {
+            if ($null -ne $activationTimer) { $activationTimer.Dispose() }
+            Stop-JobsPanelTray $state
+            if ($null -ne $state.Pump) { $state.Pump.Dispose(); $state.Pump = $null }
+            $state.Timer.Dispose()
+            $state.LogView.Font.Dispose()
+            $state.LogMenu.Dispose()
+            $state.Form.Dispose()
+            $state.ToolTip.Dispose()
+            $state.Font.Dispose()
+        }
     } finally {
-        Stop-JobsPanelTray $state
-        if ($null -ne $state.Pump) { $state.Pump.Dispose(); $state.Pump = $null }
-        $state.Timer.Dispose()
-        $state.LogView.Font.Dispose()
-        $state.LogMenu.Dispose()
-        $state.Form.Dispose()
-        $state.ToolTip.Dispose()
-        $state.Font.Dispose()
+        if ($null -ne $instance) {
+            if ($ownsInstance) { $instance.ReleaseMutex() }
+            $instance.Dispose()
+        }
+        if ($null -ne $activationRequest) { $activationRequest.Dispose() }
     }
 }
 

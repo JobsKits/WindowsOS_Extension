@@ -27,6 +27,8 @@
 
 **日志配色与滚动：** 日志使用独立的白天／黑夜背景、正文和错误／警告／成功／信息配色，ANSI 前景色按当前底色提高对比度；跟随系统采用对应一套。切换主题重配已有日志颜色，保留正文、选区和阅读位置。 Windows 高对比度开启、关闭或系统色变化时，已有日志和新输出同步采用对应底色与正文色，现有外观轮询同步面板。鼠标滚轮、触摸板、滚动条、方向／翻页键及选择正文暂停“自动滚动”，重新勾选才恢复追尾；后台继续接收日志。右键复制与 Ctrl+C 仅复制纯文本，可见区超过 100 万字符保留最后 70 万，原“复制全部日志”读取本次完整纯文本文件。追尾开关和阅读位置只保留当前窗口，不另存偏好。 日志文件仍为 `%TEMP%\JobsExtensionManager-<运行编号>.log`；过滤 ANSI 控制码，不执行 OSC、超链接或剪贴板控制。格式与追加隔离验证见[日志回归](../Tests/PanelLog.Tests.ps1/README.md)，Windows 原生控件、硬件滚动及系统主题实机仍需验收。
 
+**重复打开管理面板**　CMD、VBS 和 PowerShell 使用当前用户的同一面板身份，总面板与独立包可各自打开一份。重复启动会恢复原窗口，保留勾选、任务和日志。
+
 **关闭与系统托盘：** 安装／卸载／构建清理进行中，点击窗口关闭、按 Esc 或使用底部关闭入口都直接退到系统托盘，后台任务和日志继续运行，不弹询问。任务完成后仍驻留，双击通知图标或选择“显示管理面板”恢复同一窗口、勾选与日志；托盘菜单显示当前状态。只有空闲关闭才询问“退到系统托盘／完全退出”，回车默认托盘，Esc 或“保留窗口”取消关闭选择；托盘的“完全退出”在任务中禁用并说明原因，执行出口再次检查任务，不能中途终止工作进程。真正退出才释放通知图标、菜单及计时器；托盘不可用时保留可见窗口。关闭选择不记忆，下次空闲关闭仍询问；托盘和隐藏状态仅属于本次进程。图标复用当前管理窗口的应用图标，无额外下载。 隔离验证见[托盘生命周期回归](../Tests/PanelTray.Tests.ps1/README.md)。
 
 **整行选择：** 点击复选框、图标、功能文字、普通状态区或该功能行空白，仅切换该项一次，保留原 Tab／Space 复选框操作及勾选事件。任务执行中及不可用项禁止切换；失败日志链接和独立按钮优先执行自身动作，不连带勾选。组标题拖动、分组按钮和组尾空白不算功能行；移动、离开、滚动或触控滑动会取消本次点击候选，不接管原生滚动。选择本身不执行安装、卸载或清理，原默认空选、主题／语言切换保留勾选及持久化规则不变。 验证及原生边界见[整行选择回归](../Tests/PanelRowSelection.Tests.ps1/README.md)。
@@ -47,28 +49,28 @@
 | --- | --- | --- |
 | [Manage.ps1](./Manage.ps1/Manage.ps1) | 读取清单和安装状态，打开组合面板，按默认 `Manage` 面板选择的安装 / 卸载操作编排各独立包。 | 优先通过根目录 `.vbs` 无控制台启动；需要 Windows 图形桌面和 `STA` 进程，`-Preview` 只在面板日志显示选择而不部署。 |
 | [ManagementWorker.ps1](./ManagementWorker.ps1/ManagementWorker.ps1) | 执行面板形成的逐包计划，流式输出日志和逐叶状态事件；单包失败后继续其它所选包，最后汇总结果。 | 内部隐藏后台入口，不直接双击；只调用选中包自己的安装器。 |
-| [Catalog.psm1](./Catalog.psm1) | 校验总清单与各包身份、文件完整性，生成操作计划，再调用各包自己的安装模块。 | 内部模块，由 `Manage.ps1/Manage.ps1` 导入；不直接执行右键业务。 |
+| [Catalog.psm1](./Catalog.psm1) | 按 `【WindowsOS】<Name>` 定位独立源码目录，校验总清单与各包身份，生成操作计划，再调用各包自己的安装模块。 | 内部模块，由 `Manage.ps1/Manage.ps1` 导入；不直接执行右键业务。 |
 | [Installer.psm1](./Installer.psm1) | 按用途分组显示复选框，按字体与 DPI 测量全部计数、功能标题、状态及底部说明；宽度不足时减少列数或换行，保持文字完整且控件不重叠。功能内容可滚动，操作按钮始终可见，日志上沿可拖动调高；日志右键可复制 / 全选，支持 Ctrl+A / Ctrl+C。 | 界面与隐藏进程桥接模块；安装 / 卸载空选时禁用操作按钮与回车，点击后逐叶显示等待、执行中、成功、失败或未执行，实际注册仍由包安装器承担。 |
 | [Sync-PackageInfrastructure.ps1](./Sync-PackageInfrastructure.ps1/Sync-PackageInfrastructure.ps1) | 对照 `../Infrastructure/` 核对各包内嵌的六份通用模板，以及各管理目录的 `Manage.cmd` / `Manage.vbs` 启动模板。 | 默认只检查；显式传入 `-Write` 才覆盖对应模板副本。 |
 | [MarkdownToc.mjs](./MarkdownToc.mjs) | 提供目录过滤器的同源码兼容入口。 | 正式过滤器统一从 `../.jobs-markdown-toc/` 运行，按[目录维护说明](#toc-maintenance)操作。 |
 
-总清单位于 [Extensions.json](../Extensions.json)，登记 26 个现行安装包，面板展开为 63 项可选功能，其中 Flutter 含 38 项叶动作（依据 Extensions.json 与 FeatureActions.psm1，2026-11-15）；磁盘保留的八个旧 Flutter 包不再各占一项面板入口；[Flutter SDK 安装/切换包](../JobsFlutterVersionMgr/README.md) 同样只由面板编排，其工具链体检、fzf 选版与项目绑定在本包终端内进行。包内的 `Extension.json` 声明功能身份与菜单信息；`PackageInstaller.psm1` 承担本包部署、注册、备份和回滚；`Invoke.ps1` 是已安装菜单的运行入口。[Git 拉取包](../JobsGitPuller/README.md) 同样独立处理上游拉取、改动快照与冲突恢复。[Flutter 第三方依赖提取包](../JobsFlutterDependencyExtractor/README.md) 通过本包健康 Dart 读取锁文件与解析记录，输出父目录空行默认系统桌面，不安装工具或自动获取依赖。[Flutter打包 包](../JobsFlutterPackager/README.md) 也独立编译 Flutter 根目录专属菜单，在 CMD 用 fzf 选择 Android / iOS / HarmonyOS 及 APK / AAB / HAP / APP；OpenHarmony 核对已有 ohos 平台、适配 SDK 和 DevEco 工具链，不自动安装或创建平台，Windows 选择 iOS 时提前停止。统一包另外提供[打包鸿蒙（HAP + APP）](../JobsFlutterTools/README.md#鸿蒙-hap--app-打包)独立叶，只有鸿蒙工程显示，固定项目 FVM 与 release，一次生成并验证两种非空产物。组合面板保持打开，隐藏后台按清单逐包执行，底部实时追加标准输出 / 错误并支持复制；日志区上沿的分隔条可上下拖动，调节结果在当前窗口保留；上下限为功能行、操作按钮和日志工具栏留出空间。日志正文右键可“复制”或“全选”，也支持 Ctrl+A / Ctrl+C；全选仅针对当前可见缓冲区，完整输出使用“复制全部日志”。单包失败后继续其它所选包；已完成的包保持结果，失败包由自己的安装器回滚。
+总清单位于 [Extensions.json](../Extensions.json)，登记 28 个现行安装包，面板展开为 65 项可选功能，其中 Flutter 含 38 项叶动作（依据 Extensions.json 与 FeatureActions.psm1，2026-11-22）；磁盘保留的八个旧 Flutter 包不再各占一项面板入口；[Flutter SDK 安装/切换包](../【WindowsOS】JobsFlutterVersionMgr/README.md) 同样只由面板编排，其工具链体检、fzf 选版与项目绑定在本包终端内进行。包内的 `Extension.json` 声明功能身份与菜单信息；`PackageInstaller.psm1` 承担本包部署、注册、备份和回滚；`Invoke.ps1` 是已安装菜单的运行入口。[Git 拉取包](../【WindowsOS】JobsGitPuller/README.md) 同样独立处理上游拉取、改动快照与冲突恢复。[Flutter 第三方依赖提取包](../【WindowsOS】JobsFlutterDependencyExtractor/README.md) 通过本包健康 Dart 读取锁文件与解析记录，输出父目录空行默认系统桌面，不安装工具或自动获取依赖。[Flutter打包 包](../【WindowsOS】JobsFlutterPackager/README.md) 也独立编译 Flutter 根目录专属菜单，在 CMD 用 fzf 选择 Android / iOS / HarmonyOS 及 APK / AAB / HAP / APP；OpenHarmony 核对已有 ohos 平台、适配 SDK 和 DevEco 工具链，不自动安装或创建平台，Windows 选择 iOS 时提前停止。统一包另外提供[打包鸿蒙（HAP + APP）](../【WindowsOS】JobsFlutterTools/README.md#鸿蒙-hap--app-打包)独立叶，只有鸿蒙工程显示，固定项目 FVM 与 release，一次生成并验证两种非空产物。组合面板保持打开，隐藏后台按清单逐包执行，底部实时追加标准输出 / 错误并支持复制；日志区上沿的分隔条可上下拖动，调节结果在当前窗口保留；上下限为功能行、操作按钮和日志工具栏留出空间。日志正文右键可“复制”或“全选”，也支持 Ctrl+A / Ctrl+C；全选仅针对当前可见缓冲区，完整输出使用“复制全部日志”。单包失败后继续其它所选包；已完成的包保持结果，失败包由自己的安装器回滚。
 
-[磁盘空间描述包](../JobsDiskSpaceInfo/README.md) 从 `disk-space-info` 映射到 `JobsDiskSpaceInfo`，统一向文件、文件夹、磁盘、目录背景和桌面背景的经典菜单注册动态容量行。菜单打开时汇总本机可读写挂载卷，GUID 去重、百分比两位小数；点击才定位本包自包含 Clean.ps1，在独立终端先分组选择、复核范围并确认后执行；不注册静态 shell 命令。Windows 10 1809+ 的实际容量 API 失败时显示不可用。安装仍经总面板或独立包确认，缺少 MSVC / Windows SDK 时停止注册。
+[磁盘空间描述包](../【WindowsOS】JobsDiskSpaceInfo/README.md) 从 `disk-space-info` 映射到 `JobsDiskSpaceInfo`，统一向文件、文件夹、磁盘、目录背景和桌面背景的经典菜单注册动态容量行。菜单打开时汇总本机可读写挂载卷，GUID 去重、百分比两位小数；点击才定位本包自包含 Clean.ps1，在独立终端先分组选择、复核范围并确认后执行；不注册静态 shell 命令。Windows 10 1809+ 的实际容量 API 失败时显示不可用。安装仍经总面板或独立包确认，缺少 MSVC / Windows SDK 时停止注册。
 
-[Flutter 项目体检包](../JobsFlutterDoctor/README.md)与[Flutter 代码生成包](../JobsFlutterCodegen/README.md)同样独立构建根目录动态菜单；前者只运行版本与 doctor，后者经确认执行 pub get 和已配置的生成器。二者各自的 `Scripts/Check.ps1 -Target` 只读打印计划，不调用 SDK；FVM 已声明但项目 SDK 缺失时停止。
+[Flutter 项目体检包](../【WindowsOS】JobsFlutterDoctor/README.md)与[Flutter 代码生成包](../【WindowsOS】JobsFlutterCodegen/README.md)同样独立构建根目录动态菜单；前者只运行版本与 doctor，后者经确认执行 pub get 和已配置的生成器。二者各自的 `Scripts/Check.ps1 -Target` 只读打印计划，不调用 SDK；FVM 已声明但项目 SDK 缺失时停止。
 
-[Git 动态代理包](../JobsGitProxyConfigurator/README.md)采用独立 DesktopBackground 静态注册，仅系统桌面背景显示；其 PackageInstaller.psm1 是通用模板明确覆盖项。菜单安装与卸载不触发 Git 环境修改；用户点击后在本包终端确认安装、C 检查或 R 恢复，动态运行态与菜单发布目录分开保存。
+[Git 动态代理包](../【WindowsOS】JobsGitProxyConfigurator/README.md)采用独立 DesktopBackground 静态注册，仅系统桌面背景显示；其 PackageInstaller.psm1 是通用模板明确覆盖项。菜单安装与卸载不触发 Git 环境修改；用户点击后在本包终端确认安装、C 检查或 R 恢复，动态运行态与菜单发布目录分开保存。
 
-[新建 Harmony 模拟器包](../JobsHarmonySimulatorCreator/README.md) 是独立的 Windows x64 桌面空白原生 handler，复用已安装的 [**DevEco Studio / Command Line Tools**](https://developer.huawei.com/consumer/cn/deveco-studio/)；终端选择本机已下载镜像并创建新实例，创建后可选择启动。缺工具或镜像时给出官方准备方式后停止，不自动下载、安装或接受许可；独立 `Run.cmd` 与菜单使用相同新建流程。
+[新建 Harmony 模拟器包](../【WindowsOS】JobsHarmonySimulatorCreator/README.md) 是独立的 Windows x64 桌面空白原生 handler，复用已安装的 [**DevEco Studio / Command Line Tools**](https://developer.huawei.com/consumer/cn/deveco-studio/)；终端选择本机已下载镜像并创建新实例，创建后可选择启动。缺工具或镜像时给出官方准备方式后停止，不自动下载、安装或接受许可；独立 `Run.cmd` 与菜单使用相同新建流程。
 
-[Android 模拟器检测与修复包](../JobsAndroidSimulatorRepairer/README.md)同样采用独立桌面空白原生 handler；安装只注册菜单，点击后在可见终端诊断与修复已启动模拟器的安装空间。应用卸载和容量配置变更分别要求精确 `YES`；卸载会删除对应应用数据，不执行 Wipe Data；卸载菜单保留 AVD、备份与日志。
+[Android 模拟器检测与修复包](../【WindowsOS】JobsAndroidSimulatorRepairer/README.md)同样采用独立桌面空白原生 handler；安装只注册菜单，点击后在可见终端诊断与修复已启动模拟器的安装空间。应用卸载和容量配置变更分别要求精确 `YES`；卸载会删除对应应用数据，不执行 Wipe Data；卸载菜单保留 AVD、备份与日志。
 
-[单文件内容查看包](../JobsFileContentViewer/README.md) 从 `file-content-viewer` 映射到 `JobsFileContentViewer`，原生桥接严格单选普通文件，新可见 PowerShell 运行本包 `FileViewer.ps1`；默认超过 1 MiB 前询问精确 `YES`，环境变量 `JOBS_FILE_VIEWER_MAX_BYTES` 可调，正文只显示在终端。
+[单文件内容查看包](../【WindowsOS】JobsFileContentViewer/README.md) 从 `file-content-viewer` 映射到 `JobsFileContentViewer`，原生桥接严格单选普通文件，新可见 PowerShell 运行本包 `FileViewer.ps1`；默认超过 1 MiB 前询问精确 `YES`，环境变量 `JOBS_FILE_VIEWER_MAX_BYTES` 可调，正文只显示在终端。
 
-[脚本快捷入口包](../JobsCommandShortcutCreator/README.md) 从 `command-shortcut-create` 映射到 `JobsCommandShortcutCreator`。原生目录 handler 只对 `.cmd` / `.bat` / `.ps1` 同名普通脚本包显示菜单；GUI 确认名称后在同级排他写入相对路径转发脚本并定位，取消不写入，不执行源脚本或改写包内 README。包内 `PackageInstaller.psm1` 独立维护 Directory handler 与 CLSID 两项注册，总面板仅编排所选本包；标题和说明随全部面板镜像提供十语言，业务窗口提供三种主题。
+[脚本快捷入口包](../【WindowsOS】JobsCommandShortcutCreator/README.md) 从 `command-shortcut-create` 映射到 `JobsCommandShortcutCreator`。原生目录 handler 只对 `.cmd` / `.bat` / `.ps1` 同名普通脚本包显示菜单；GUI 确认名称后在同级排他写入相对路径转发脚本并定位，取消不写入，不执行源脚本或改写包内 README。包内 `PackageInstaller.psm1` 独立维护 Directory handler 与 CLSID 两项注册，总面板仅编排所选本包；标题和说明随全部面板镜像提供十语言，业务窗口提供三种主题。
 
-[文件指纹包](../JobsFileHasher/README.md) 从 `file-hash` 映射到 `JobsFileHasher`，只接受一个普通文件；新 STA PowerShell 控制台流式计算 SHA-256，显示后复制 64 位纯摘要。读取或目标验证失败不更新剪贴板，复制失败保留终端摘要。`➕ 授予执行权限` / `➖ 移除执行权限` 继续使用原独立权限包，放开任意普通 NTFS 单文件，明确修改当前用户 ExecuteFile ACL，不将 Windows 表述为 POSIX chmod。
+[文件指纹包](../【WindowsOS】JobsFileHasher/README.md) 从 `file-hash` 映射到 `JobsFileHasher`，只接受一个普通文件；新 STA PowerShell 控制台流式计算 SHA-256，显示后复制 64 位纯摘要。读取或目标验证失败不更新剪贴板，复制失败保留终端摘要。`➕ 授予执行权限` / `➖ 移除执行权限` 继续使用原独立权限包，放开任意普通 NTFS 单文件，明确修改当前用户 ExecuteFile ACL，不将 Windows 表述为 POSIX chmod。
 
 ## 二、<span id="menu-entry">菜单安装、配置与卸载</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -97,7 +99,7 @@ powershell.exe `
 
 ## 三、<span id="template-sync">通用模板检查与同步</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-维护模板位于 `../Infrastructure/`。六份 PowerShell 同步范围为 `Common.psm1`、`Invoke.ps1`、`Manage.ps1/Manage.ps1`、`PackageInstaller.psm1`、`SelectionPanel.psm1`、`ManagementWorker.ps1/ManagementWorker.ps1`，目标为总清单登记的各包 `Scripts/` 副本；同时核对所有管理目录（包括旧 Flutter 包）根层的 `Manage.cmd` / `Manage.vbs` 启动模板，不会覆盖 `Action.psm1`、`Extension.json` 或功能业务配置。“用 Sourcetree 打开”已从 `Extensions.json` 移除；`JobsSourcetreeOpener/` 只保留旧安装卸载与兼容源码，其原生菜单不再插入叶子。原生 Flutter、Android / Harmony 模拟器、单文件权限 / 内容查看和 Sourcetree 打开包声明仅覆盖 `PackageInstaller.psm1`，同步器对这项明确白名单跳过；本包原生构建与 COM 安装事务独立维护。各包运行时使用自己内嵌的副本，不依赖模板目录。
+维护模板位于 `../Infrastructure/`。六份 PowerShell 同步范围为 `Common.psm1`、`Invoke.ps1`、`Manage.ps1/Manage.ps1`、`PackageInstaller.psm1`、`SelectionPanel.psm1`、`ManagementWorker.ps1/ManagementWorker.ps1`，目标为总清单登记的各包 `Scripts/` 副本；同时核对所有管理目录（包括旧 Flutter 包）根层的 `Manage.cmd` / `Manage.vbs` 启动模板，不会覆盖 `Action.psm1`、`Extension.json` 或功能业务配置。“用 Sourcetree 打开”已从 `Extensions.json` 移除；`【WindowsOS】JobsSourcetreeOpener/` 只保留旧安装卸载与兼容源码，其原生菜单不再插入叶子。原生 Flutter、Android / Harmony 模拟器、单文件权限 / 内容查看和 Sourcetree 打开包声明仅覆盖 `PackageInstaller.psm1`，同步器对这项明确白名单跳过；本包原生构建与 COM 安装事务独立维护。各包运行时使用自己内嵌的副本，不依赖模板目录。
 
 在本目录只读检查，一致时输出成功信息，发现差异时返回失败：
 
@@ -118,7 +120,7 @@ powershell.exe `
   -Write
 ```
 
-`-Write` 会覆盖上述六类中未声明合法白名单的副本，执行前先保存包内需要保留的修改。[Git 远程地址包](../JobsGitRemoteOpener/README.md)仅将 `Invoke.ps1` 登记为专用入口，保留 `-SelectRemote` 的多远端选择；同步器同时核对包 ID、名称及精确覆盖名单，其它模板仍须一致。同步完成后运行[仓库回归](../README.md#verification)，检查模板一致性及各包行为。
+`-Write` 会覆盖上述六类中未声明合法白名单的副本，执行前先保存包内需要保留的修改。[Git 远程地址包](../【WindowsOS】JobsGitRemoteOpener/README.md)仅将 `Invoke.ps1` 登记为专用入口，保留 `-SelectRemote` 的多远端选择；同步器同时核对包 ID、名称及精确覆盖名单，其它模板仍须一致。同步完成后运行[仓库回归](../README.md#verification)，检查模板一致性及各包行为。
 
 ## 四、<span id="toc-maintenance">本地动态目录与远端折叠目录</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -184,6 +186,6 @@ node ../.jobs-markdown-toc/MarkdownToc.mjs uninstall
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>
 
-[构建产物清理包](../JobsBuildArtifactCleaner/README.md)以 `clean-build-artifacts` 登记，沿用单功能安装器和文件夹菜单；运行时仅识别 Flutter / Android。总面板安装或卸载该包均不会执行清理。
+[构建产物清理包](../【WindowsOS】JobsBuildArtifactCleaner/README.md)以 `clean-build-artifacts` 登记，沿用单功能安装器和文件夹菜单；运行时仅识别 Flutter / Android。总面板安装或卸载该包均不会执行清理。
 
-[Harmony 模拟器检测与修复](../JobsHarmonySimulatorRepairer/README.md)、[运行授权](../JobsRunAuthorizer/README.md)与[解除运行授权](../JobsRunAuthorizationRevoker/README.md)同样按独立包编排；前者仅桌面空白，后两者仅普通单文件。安装和卸载不会重启实例或修改目标权限。
+[Harmony 模拟器检测与修复](../【WindowsOS】JobsHarmonySimulatorRepairer/README.md)、[运行授权](../【WindowsOS】JobsRunAuthorizer/README.md)与[解除运行授权](../【WindowsOS】JobsRunAuthorizationRevoker/README.md)同样按独立包编排；前者仅桌面空白，后两者仅普通单文件。安装和卸载不会重启实例或修改目标权限。

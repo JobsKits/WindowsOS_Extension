@@ -299,7 +299,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFileContentViewerTestsRoot}
-. (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFileContentViewer/Scripts/FileViewer.ps1'))
+. (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFileContentViewer/Scripts/FileViewer.ps1'))
 . (Resolve-JobsScriptLayoutPath (Join-Path ${script:JobsLayoutFileContentViewerTestsRoot} 'NativeFixtures.ps1'))
 $script:assertions = 0
 function Assert-Viewer {
@@ -399,8 +399,8 @@ try {
     [IO.File]::WriteAllText($file, $largeText, (New-Object Text.UTF8Encoding($false)))
     $result = Invoke-ViewerFixture -Path $file -Answers @('YES')
     Assert-Viewer ($result -ceq $largeText -and $script:prompts.Count -eq 1) '超过默认阈值的大型无换行文本可流式完整查看'
-    $installer = Import-Module (Join-Path $root 'JobsFileContentViewer/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
-    $manifest = Get-Content -LiteralPath (Join-Path $root 'JobsFileContentViewer/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $installer = Import-Module (Join-Path $root '【WindowsOS】JobsFileContentViewer/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+    $manifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsFileContentViewer/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $plan = @(Get-JobsPackageRegistryPlan -Manifest $manifest -ReleasePath $temporary -PowerShellPath 'C:\Windows\powershell.exe')
     Assert-Viewer ($plan.Count -eq 2) '本包只注册文件 handler 与本包 CLSID'
     Assert-Viewer ($plan[0].Key -ceq 'Software\Classes\*\shellex\ContextMenuHandlers\Jobs.WindowsExtension.file-content-viewer') '无目录或背景菜单'
@@ -408,12 +408,12 @@ try {
     # 真实子进程经过生产 Action，验证输出编码，不使用内存 StringWriter 代替终端编码。
     [IO.File]::WriteAllText($file, ('a' * 4095 + '🙂中文'), (New-Object Text.UTF8Encoding($false)))
     $harness = Join-Path $temporary 'ViewerProcess.ps1'
-    $actionPath = (Join-Path $root 'JobsFileContentViewer/Scripts/Action.psm1').Replace("'", "''")
+    $actionPath = (Join-Path $root '【WindowsOS】JobsFileContentViewer/Scripts/Action.psm1').Replace("'", "''")
     $harnessBody = 'param([string]$Target)' + [Environment]::NewLine +
         "Import-Module '$actionPath' -DisableNameChecking" + [Environment]::NewLine +
         'Invoke-JobsFeature -Target $Target'
     [IO.File]::WriteAllText($harness, $harnessBody, (New-Object Text.UTF8Encoding($true)))
-    Import-Module (Join-Path $root 'JobsFileContentViewer/Scripts/Common.psm1') -DisableNameChecking
+    Import-Module (Join-Path $root '【WindowsOS】JobsFileContentViewer/Scripts/Common.psm1') -DisableNameChecking
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
     $start.Arguments = ((@('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $harness, '-Target', $file) | ForEach-Object { Quote-JobsArgument $_ }) -join ' ')

@@ -1,6 +1,6 @@
 // AndroidRepairDesktopProbe.cpp | WindowsOS@Extension
 // Created by Jobs on 2026年10月23日，星期五.
-#include "../JobsAndroidSimulatorRepairer/Scripts/DesktopScope.h"
+#include "../【WindowsOS】JobsAndroidSimulatorRepairer/Scripts/DesktopScope.h"
 #include <cassert>
 #include <iostream>
 int main() {

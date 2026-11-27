@@ -273,7 +273,7 @@ function Assert-Throws([scriptblock]$Body, [string]$Message) { $failed=$false; t
 $tempBase = if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { [IO.Path]::GetTempPath() } else { '/private/tmp' }
 $temp = Join-Path $tempBase ('jobs-flutter-setup-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temp)
-$module = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
 try {
     $caseName = 'Jobs_Setup_Env_' + [guid]::NewGuid().ToString('N')
     [Environment]::SetEnvironmentVariable($caseName, 'original', 'Process')

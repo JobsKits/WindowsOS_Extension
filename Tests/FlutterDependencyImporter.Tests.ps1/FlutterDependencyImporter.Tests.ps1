@@ -283,7 +283,7 @@ $module = $null
 try {
     [void][IO.Directory]::CreateDirectory($temporary)
     $env:LOCALAPPDATA = Join-Path $temporary 'state'
-    $worker = Join-Path $root 'JobsFlutterTools/Scripts/Actions/import-dependencies'
+    $worker = Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/import-dependencies'
     $module = Import-Module (Join-Path $worker 'Scripts/Action.psm1') -PassThru -DisableNameChecking
     $project = Join-Path $temporary '目标 工程'
     $source = Join-Path $temporary '依赖 $(whoami); & %PATH% !'
@@ -444,7 +444,7 @@ try {
         Assert ([IO.File]::Exists((Join-Path $worker ('Scripts/' + $name)))) ('worker 随包包含 ' + $name)
     }
     # 从真实 release 的聚合入口进入，避免只测 worker 而漏掉父调度器门禁。
-    $package = Join-Path $root 'JobsFlutterTools'
+    $package = Join-Path $root '【WindowsOS】JobsFlutterTools'
     $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
     $release = Join-Path $temporary 'standalone-release'
     & $installer { param($Package, $Release) New-JobsPackageRelease -PackagePath $Package -Destination $Release } $package $release | Out-Null

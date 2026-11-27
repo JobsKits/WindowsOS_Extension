@@ -325,7 +325,7 @@ $module = $null
 try {
     $env:LOCALAPPDATA = Join-Path $temporary 'UserData'
     $standalone = Join-Path $temporary 'JobsFlutterVersionMgr'
-    Copy-Item -LiteralPath (Join-Path $root 'JobsFlutterVersionMgr') -Destination $standalone -Recurse
+    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterVersionMgr') -Destination $standalone -Recurse
     $module = Import-Module (Join-Path $standalone 'Scripts/Action.psm1') -PassThru -DisableNameChecking
     $cases = @(
         @{ Text = "name: app`ndependencies:`n  flutter:`n    sdk: flutter`n"; Good = $true; Name = '常见 block 项目' },

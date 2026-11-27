@@ -3,7 +3,7 @@
 # JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
 $script:JobsLayoutHarmonySimulatorImagesTestsRoot = $(if ([IO.Path]::GetFileName($PSScriptRoot) -ceq 'HarmonySimulatorImages.Tests.ps1') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot })
 $ErrorActionPreference = 'Stop'
-$module = Import-Module (Join-Path ${script:JobsLayoutHarmonySimulatorImagesTestsRoot} '../JobsHarmonySimulatorCreator/Scripts/Action.psm1') -PassThru -Force -DisableNameChecking
+$module = Import-Module (Join-Path ${script:JobsLayoutHarmonySimulatorImagesTestsRoot} '../【WindowsOS】JobsHarmonySimulatorCreator/Scripts/Action.psm1') -PassThru -Force -DisableNameChecking
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('JobsHarmonyImages-' + [guid]::NewGuid().ToString('N'))
 $script:count = 0
 function Assert-Image { param($Value, $Message); if (-not $Value) { throw $Message }; $script:count++ }

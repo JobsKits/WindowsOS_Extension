@@ -269,7 +269,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutHarmonySimulatorRepairerTestsRoot}
-$module = Import-Module (Join-Path $root 'JobsHarmonySimulatorRepairer/Scripts/Action.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】JobsHarmonySimulatorRepairer/Scripts/Action.psm1') -PassThru -DisableNameChecking
 $script:count = 0
 function Assert { param([bool]$Value, [string]$Why); if (-not $Value) { throw ('FAIL: ' + $Why) }; $script:count++ }
 function Throws { param([scriptblock]$Body, [string]$Why); $caught = $false; try { & $Body | Out-Null } catch { $caught = $true }; Assert $caught $Why }
@@ -347,8 +347,8 @@ try {
     & $module { $script:NoTransition = $true }
     Throws { & $module { param($Identity) Invoke-JobsHarmonyRepairOperation 'Emulator.exe' $Identity } $identity } 'successful start without running readback fails'
     Assert (@(& $module { $script:Calls }).Count -eq 1) 'no automatic start retry'
-    $installer = Import-Module (Join-Path $root 'JobsHarmonySimulatorRepairer/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
-    $manifest = Get-Content -LiteralPath (Join-Path $root 'JobsHarmonySimulatorRepairer/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $installer = Import-Module (Join-Path $root '【WindowsOS】JobsHarmonySimulatorRepairer/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+    $manifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsHarmonySimulatorRepairer/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $plan = @(& $installer { param($Manifest) Get-JobsPackageRegistryPlan $Manifest '/temporary/release' 'powershell.exe' } $manifest)
     Assert ($plan.Count -eq 2 -and $plan[0].Key -ceq 'Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Jobs.WindowsExtension.harmony-simulator-repair') 'desktop only independent registration'
     Write-Host ('PASS: HarmonySimulatorRepairer (' + $script:count + ' assertions)')

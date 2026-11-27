@@ -276,7 +276,7 @@ $package=Join-Path $temp 'copied-package'
 $project=Join-Path $temp '工程 with spaces & literal'
 [void][IO.Directory]::CreateDirectory($project)
 [void][IO.Directory]::CreateDirectory($package)
-Copy-Item -LiteralPath (Join-Path $root 'JobsFlutterTools/Scripts') -Destination $package -Recurse
+Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts') -Destination $package -Recurse
 $scripts=Join-Path $package 'Scripts'
 # shell fixtures 只检查调用协议；真实引擎另有逐文件校验与冲突回归。
 [IO.File]::WriteAllText((Join-Path $scripts 'NativeDependencyArchive.dart'),'fixture-only placeholder, never executed')

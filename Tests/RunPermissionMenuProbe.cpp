@@ -32,19 +32,19 @@ static bool GetFileInformationByHandle(HANDLE, BY_HANDLE_FILE_INFORMATION* infor
 }
 static void CloseHandle(HANDLE) { ++closes; }
 #define _WIN32 1
-#include "../JobsRunAuthorizer/Scripts/RunPermissionTarget.h"
+#include "../【WindowsOS】JobsRunAuthorizer/Scripts/RunPermissionTarget.h"
 int main() {
     using namespace JobsRunPermission;
     unsigned count = 0;
     auto check = [&count](bool value) { assert(value); ++count; };
     for (const auto path : {L"C:\\dir\\README.md", L"C:\\dir\\notes.txt", L"C:\\dir\\app.exe.txt", L"C:\\dir\\README", L"C:\\dir\\archive.zip"}) check(IsEligibleFile(path));
     check(!IsEligibleFile(L""));
-    check(!IsActionEnabled(ExecutionState::Unknown, true));
-    check(!IsActionEnabled(ExecutionState::Unknown, false));
-    check(IsActionEnabled(ExecutionState::Denied, true));
-    check(!IsActionEnabled(ExecutionState::Denied, false));
-    check(!IsActionEnabled(ExecutionState::Allowed, true));
-    check(IsActionEnabled(ExecutionState::Allowed, false));
+    check(!IsActionAvailable(ExecutionState::Unknown, true));
+    check(!IsActionAvailable(ExecutionState::Unknown, false));
+    check(IsActionAvailable(ExecutionState::Denied, true));
+    check(!IsActionAvailable(ExecutionState::Denied, false));
+    check(!IsActionAvailable(ExecutionState::Allowed, true));
+    check(IsActionAvailable(ExecutionState::Allowed, false));
     check(ReadExecutionState(L"C:\\dir\\app.exe") == ExecutionState::Allowed);
     check(desiredAccess == FILE_EXECUTE && sharing == 7 && disposition == OPEN_EXISTING && openFlags == FILE_FLAG_OPEN_REPARSE_POINT);
     check(opens == closes);

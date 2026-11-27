@@ -1,7 +1,7 @@
 ﻿# SDL 工具依赖隔离回归；不联网、不注册、不运行真实 Emulator。
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
-$module = Import-Module (Join-Path $PSScriptRoot '../JobsHarmonySimulatorCreator/Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
+$module = Import-Module (Join-Path $PSScriptRoot '../【WindowsOS】JobsHarmonySimulatorCreator/Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
 $script:assertions = 0
 function Assert-Tools { param([bool]$Condition, [string]$Message); if (-not $Condition) { throw ('FAIL: ' + $Message) }; $script:assertions++ }
 function Assert-ToolsThrows { param([scriptblock]$Body, [string]$Pattern); $caught = ''; try { & $Body | Out-Null } catch { $caught = $_.Exception.Message }; Assert-Tools ($caught -match $Pattern) ('Expected ' + $Pattern + '; got ' + $caught) }
@@ -14,9 +14,28 @@ try {
     $env:PROCESSOR_ARCHITECTURE = 'AMD64'; $env:PROCESSOR_ARCHITEW6432 = $null
     $env:HARMONY_EMULATOR_BIN = $null; $env:DEVECO_STUDIO_HOME = $null; $env:TOOL_HOME = $null
     $env:HARMONY_CLT_ARCHIVE = $null; $env:ProgramFiles = $null; ${env:ProgramFiles(x86)} = $null
-    $realPackage = & $module { Get-JobsHarmonyToolPackage }
+    $realPackage = & $module {
+        function Invoke-WebRequest {
+            param([switch]$UseBasicParsing,[string]$Method,[string]$Uri,[int]$MaximumRedirection,[int]$TimeoutSec,[string]$ErrorAction)
+            if ($Method -eq 'Head') {
+                return [pscustomobject]@{Headers = @{'Content-Length' = '2601671927'}}
+            }
+            return [pscustomobject]@{Content = '<a href="commandline-tools-windows-x64-6.1.1.279.zip">old</a><a href="commandline-tools-windows-x64-6.1.1.280.zip">stable</a><a href="commandline-tools-windows-x64-6.1.1.999-beta.zip">preview</a>'}
+        }
+        Get-JobsHarmonyToolPackage
+    }
     Assert-Tools ($realPackage.Url -ceq 'https://libsdl.org/harmonyos-devtools/commandline-tools-windows-x64-6.1.1.280.zip') 'Windows x64 SDL source'
     Assert-Tools ($realPackage.Size -eq 2601671927) 'Package size uses Int64'
+    Assert-ToolsThrows {
+        & $module {
+            function Invoke-WebRequest {
+                param([switch]$UseBasicParsing,[string]$Method,[string]$Uri,[int]$MaximumRedirection,[int]$TimeoutSec,[string]$ErrorAction)
+                if ($Method -eq 'Head') { return [pscustomobject]@{Headers = @{'Content-Length' = '2601671928'}} }
+                return [pscustomobject]@{Content = '<a href="commandline-tools-windows-x64-6.1.1.281.zip">new stable</a>'}
+            }
+            Get-JobsHarmonyToolPackage
+        }
+    } '6\.1\.1\.281 未匹配已审阅制品'
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     function New-FixtureZip {

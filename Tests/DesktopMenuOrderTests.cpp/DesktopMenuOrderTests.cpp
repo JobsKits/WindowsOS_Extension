@@ -18,7 +18,7 @@
 #include <limits>
 #include <sstream>
 #include <iomanip>
-#include "../../JobsDiskSpaceInfo/Scripts/DesktopMenuOrder.h"
+#include "../../【WindowsOS】JobsDiskSpaceInfo/Scripts/DesktopMenuOrder.h"
 #ifndef _WIN32
 #define _WIN32 1
 #endif
@@ -26,42 +26,42 @@
 #define DllGetClassObject MenuOrderGetClass0
 #define DllCanUnloadNow MenuOrderCanUnload0
 namespace Handler0 {
-#include "../../JobsAndroidSimulatorCreator/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】JobsAndroidSimulatorCreator/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass1
 #define DllCanUnloadNow MenuOrderCanUnload1
 namespace Handler1 {
-#include "../../JobsHarmonySimulatorCreator/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】JobsHarmonySimulatorCreator/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass2
 #define DllCanUnloadNow MenuOrderCanUnload2
 namespace Handler2 {
-#include "../../JobsAndroidSimulatorRepairer/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】JobsAndroidSimulatorRepairer/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass3
 #define DllCanUnloadNow MenuOrderCanUnload3
 namespace Handler3 {
-#include "../../JobsHarmonySimulatorRepairer/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】JobsHarmonySimulatorRepairer/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass4
 #define DllCanUnloadNow MenuOrderCanUnload4
 namespace Handler4 {
-#include "../../JobsHiddenFilesToggler/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】JobsHiddenFilesToggler/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass5
 #define DllCanUnloadNow MenuOrderCanUnload5
 namespace Handler5 {
-#include "../../JobsDiskSpaceInfo/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】JobsDiskSpaceInfo/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow

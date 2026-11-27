@@ -268,7 +268,7 @@ function Assert-Throws([scriptblock]$Body,[string]$Message) { $failed=$false;try
 $tempBase = if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { [IO.Path]::GetTempPath() } else { '/private/tmp' }
 $temp = Join-Path $tempBase ('JobsMigrationTests-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temp)
-$module = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/FlutterDependencyMigration.psm1/FlutterDependencyMigration.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/FlutterDependencyMigration.psm1/FlutterDependencyMigration.psm1') -PassThru -DisableNameChecking
 try {
     $bundle = Join-Path $temp 'bundle with 空格'
     [void][IO.Directory]::CreateDirectory((Join-Path $bundle '.hidden'))
@@ -511,7 +511,7 @@ Start-Sleep -Seconds 120
         &$module { function script:Find-JobsExecutable { return $null } }
     }
     [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'), "name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n")
-    $router = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $router = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Action.psm1') -PassThru -DisableNameChecking
     &$router {
         param($Migration)
         $script:fixtureMigration=$Migration
@@ -531,7 +531,7 @@ Start-Sleep -Seconds 120
     &$module {$script:answers.Clear();$script:answers.Enqueue('cancel');$script:calls.Clear()}
     &$module {param($p)Invoke-JobsFlutterMigration $p export-all-dependencies} $project
     Assert ((&$module {$script:calls.Count})-eq0) '首屏取消无引擎调用'
-    $extract = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/Actions/extract/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $extract = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/extract/Scripts/Action.psm1') -PassThru -DisableNameChecking
     [void][IO.Directory]::CreateDirectory((Join-Path $project '.dart_tool'))
     [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'), "name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n")
     [IO.File]::WriteAllText((Join-Path $project 'pubspec.lock'),'fixture-lock')

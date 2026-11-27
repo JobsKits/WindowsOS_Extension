@@ -495,7 +495,7 @@ try {
     }
     $main = Join-Path $root 'Scripts/Installer.psm1'
     $hash = (Get-FileHash -LiteralPath $main).Hash
-    $copies = @((Join-Path $root 'Scripts/SelectionPanel.psm1'), (Join-Path $root 'Infrastructure/SelectionPanel.psm1')) + @(Get-ChildItem -LiteralPath $root -Directory -Filter 'Jobs*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { Test-Path -LiteralPath $_ })
+    $copies = @((Join-Path $root 'Scripts/SelectionPanel.psm1'), (Join-Path $root 'Infrastructure/SelectionPanel.psm1')) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】Jobs*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { Test-Path -LiteralPath $_ })
     foreach ($copy in $copies) {
         Assert-Panel ((Get-FileHash -LiteralPath $copy).Hash -ceq $hash) '总面板、模板与独立包同字节'
         $bytes = [IO.File]::ReadAllBytes($copy)

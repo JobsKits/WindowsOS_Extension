@@ -306,7 +306,7 @@ $temp = Join-Path $base ('jobs-dependency-layers-' + [guid]::NewGuid().ToString(
 $project = Join-Path $temp '项目 空格 & $literal'
 [void][IO.Directory]::CreateDirectory((Join-Path $project 'lib'))
 [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'),"name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n")
-$module = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
 try {
     & $module {
         param($base)
@@ -417,7 +417,7 @@ try {
     Assert ($calls[0] -match '\|build apk --help\|' -and $calls[1] -match '\|build apk --debug --target lib/main_custom.dart --flavor demo') '构建前先验证目标命令能力'
     Assert (-not (($calls -join ';') -match '\|run\b')) 'native 准备不会启动应用'
 
-    $packager = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/Actions/package/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $packager = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/package/Scripts/Action.psm1') -PassThru -DisableNameChecking
     $savedHarmonySdk=$env:DEVECO_SDK_HOME
     $env:DEVECO_SDK_HOME=Join-Path $temp 'harmony-sdk'
     [void][IO.Directory]::CreateDirectory($env:DEVECO_SDK_HOME)
@@ -446,14 +446,14 @@ try {
     $plan = & $module { param($p) Get-JobsSetupRunArguments $p 'fzf' '' 'Windows' -ForBuild } $project
     Assert (($plan -join '|') -ceq 'build|windows|--debug|--target|lib/main_custom.dart') '原生准备不强制不存在的 lib/main.dart'
     $release = Join-Path $temp 'release'
-    $installer = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
-    & $installer { param($p,$d) New-JobsPackageRelease -PackagePath $p -Destination $d } (Join-Path $root 'JobsFlutterTools') $release | Out-Null
+    $installer = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+    & $installer { param($p,$d) New-JobsPackageRelease -PackagePath $p -Destination $d } (Join-Path $root '【WindowsOS】JobsFlutterTools') $release | Out-Null
     Assert ([IO.File]::Exists((Resolve-JobsScriptLayoutPath (Join-Path $release 'Scripts/ProjectSetupToolchains.ps1')))) '发布目录包含完整平台工具链 helper，不依赖外部工作树'
-    Assert ((Get-FileHash (Resolve-JobsScriptLayoutPath (Join-Path $release 'Scripts/ProjectDependencies.ps1'))).Hash -ceq (Get-FileHash (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/ProjectDependencies.ps1'))).Hash) '独立发布携带同字节依赖内核'
-    Assert ((Get-FileHash (Join-Path $release 'Scripts/HarmonySdk.psm1')).Hash -ceq (Get-FileHash (Join-Path $root 'JobsFlutterTools/Scripts/HarmonySdk.psm1')).Hash) '独立发布携带同字节鸿蒙取消契约'
+    Assert ((Get-FileHash (Resolve-JobsScriptLayoutPath (Join-Path $release 'Scripts/ProjectDependencies.ps1'))).Hash -ceq (Get-FileHash (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectDependencies.ps1'))).Hash) '独立发布携带同字节依赖内核'
+    Assert ((Get-FileHash (Join-Path $release 'Scripts/HarmonySdk.psm1')).Hash -ceq (Get-FileHash (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/HarmonySdk.psm1')).Hash) '独立发布携带同字节鸿蒙取消契约'
 
     # SDK 缺失/损坏复用真实管理模块的完成契约，外部安装过程换成测试函数。
-    $fresh = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -Force -PassThru -DisableNameChecking
+    $fresh = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -Force -PassThru -DisableNameChecking
     $sdk = Join-Path $temp 'version-sdk'
     [void][IO.Directory]::CreateDirectory((Join-Path $sdk 'bin/cache/dart-sdk/bin'))
     foreach ($relative in @('bin/flutter.bat','bin/cache/dart-sdk/bin/dart.exe')) { [IO.File]::WriteAllText((Join-Path $sdk $relative),'fixture file, not executed') }
@@ -466,7 +466,7 @@ try {
     }
     $metadata = & $fresh { param($file,$p) Get-JobsSetupFlutter $file $p 'system' } (Join-Path $sdk 'bin/flutter.bat') $project
     Assert ($metadata.FrameworkVersion -ceq '3.29.3' -and $metadata.Architecture -ceq 'windows_x64') '从真实格式输出解析归档所需SDK版本与架构'
-    $manager = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $manager = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
     & $manager {
         $script:preparations=0
         $script:cancelPreparation=$false

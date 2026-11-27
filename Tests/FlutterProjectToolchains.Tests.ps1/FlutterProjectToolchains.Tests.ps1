@@ -274,7 +274,7 @@ function Assert($Value,[string]$Message) { $script:count++; if (-not $Value) { t
 function Assert-Throws([scriptblock]$Body,[string]$Message) { $threw=$false;try{& $Body|Out-Null}catch{$threw=$true};Assert $threw $Message }
 function Fixture-File([string]$Path) { [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path));[IO.File]::WriteAllText($Path,'fixture') }
 [void][IO.Directory]::CreateDirectory($temp)
-$module = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
 $saved = & $module { Get-JobsSetupEnvironmentSnapshot @('PATH','JAVA_HOME','GRADLE_OPTS','DEVECO_STUDIO_HOME','TOOL_HOME','DEVECO_SDK_HOME','LOCALAPPDATA','ProgramFiles(x86)') }
 try {
     $project = Join-Path $temp '项目 空格'
@@ -312,7 +312,7 @@ try {
         Assert ((& $module {$script:events -join ','}) -ceq 'platform,pub,target,run') ($platform+' 不要求或使用无关 Java，仍完成后续流程')
     }
     Remove-Module $module
-    $module=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     & $module {
         param($base)
         $script:fixture=$base;$script:managerVersion='4.5.0';$script:failEngine=$false;$script:failRepair=$false;$script:installs=0;$script:choices=0
@@ -363,7 +363,7 @@ try {
 
 
     Remove-Module $module
-    $module=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     & $module {
         param($base)
         $script:fixture=$base;$script:calls=New-Object 'System.Collections.Generic.List[string]';$script:installedVersion=''
@@ -392,7 +392,7 @@ try {
 
 
     Remove-Module $module
-    $module=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     & $module {
         param($base)
         $script:fixture=$base;$script:downloadCalls=0;$script:expands=0;$script:badHash=$false;$script:nodeAnswer='22.1.0';$script:nodeVersion='v22.1.0';$script:failNodeConstraint=$false
@@ -437,7 +437,7 @@ try {
     Assert ((& $module {$script:downloadCalls}) -eq 0) 'Node 选版取消不联网'
 
     Remove-Module $module
-    $module=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     ${env:ProgramFiles(x86)}=Join-Path $temp 'ProgramFiles'
     $vs=Join-Path ${env:ProgramFiles(x86)} 'VS'
     Fixture-File (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe')
@@ -474,7 +474,7 @@ try {
     Assert (-not $tools.Ready) 'SDK 仅有头文件和库、缺 rc.exe 也不能通过'
     Fixture-File (Join-Path $sdk ('bin/10.0.26100.0/'+$arch+'/rc.exe'))
     Fixture-File (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/setup.exe')
-    $worker=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $worker=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
     & $worker {function script:Update-JobsFvmSessionPath {}}
     & $module {
         $script:repairArguments=@()
@@ -487,7 +487,7 @@ try {
     Assert ($arguments -ccontains 'Microsoft.VisualStudio.Component.VC.CMake.Project' -and $arguments -ccontains 'Microsoft.VisualStudio.Component.Windows11SDK.26100') 'VS 修复命令明确补 CMake 与 Windows SDK'
 
     Remove-Module $module
-    $module=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     foreach($name in @('oh-package.json5','hvigor/hvigor-config.json5','hvigorw.bat')){Fixture-File (Join-Path $project ('ohos/'+$name))}
     & $module {
         param($base)

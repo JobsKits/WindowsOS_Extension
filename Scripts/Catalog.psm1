@@ -14,7 +14,8 @@ function Get-JobsFeaturePackages {
         if ($seen.ContainsKey($entry.Id) -or $seen.ContainsKey($entry.Name)) { throw '组合清单中的包名和标识必须唯一。' }
         $seen[$entry.Id] = $true
         $seen[$entry.Name] = $true
-        $packagePath = Join-Path $Root $entry.Name
+        # Name 继续标识安装包；平台前缀只用于检出目录。
+        $packagePath = Join-Path $Root ('【WindowsOS】' + $entry.Name)
         # 枚举只读显示元数据；坏包仍可见，只有选中执行时才校验其源码与安装器。
         try {
             $manifest = Get-Content -LiteralPath (Join-Path $packagePath 'Extension.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
@@ -39,7 +40,7 @@ function Get-JobsSelectableFeatures {
     foreach ($package in $Packages) {
         if ($package.Id -cne 'flutter-tools') { $package; continue }
         try {
-            $actionRoot = Join-Path $PSScriptRoot '../JobsFlutterTools'
+            $actionRoot = Join-Path $PSScriptRoot '../【WindowsOS】JobsFlutterTools'
             if ($null -ne $package.PSObject.Properties['PackagePath']) { $actionRoot = $package.PackagePath }
             $actions = Import-Module (Join-Path $actionRoot 'Scripts/FeatureActions.psm1') -PassThru -DisableNameChecking -ErrorAction Stop
             $catalog = @(& $actions { Get-JobsFlutterActionCatalog })
@@ -51,7 +52,7 @@ function Get-JobsSelectableFeatures {
         foreach ($entry in $catalog) {
             [pscustomobject]@{
                 Id = 'flutter-' + $entry.Id; Label = $entry.Label; Description = $package.Description
-                PackageId = $package.Id; ActionId = $entry.Id; Group = $entry.Group; PackagePath = $package.PackagePath
+                PackageId = $package.Id; ActionId = $entry.Id; Group = $entry.Group; PackagePath = $actionRoot
             }
         }
     }

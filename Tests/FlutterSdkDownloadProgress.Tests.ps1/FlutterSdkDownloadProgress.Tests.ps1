@@ -299,7 +299,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFlutterSdkDownloadProgressTestsRoot}
-$helper = Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/SdkDownloadOutput.ps1')
+$helper = Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadOutput.ps1')
 . $helper
 $engine = Join-Path $PSHOME $(if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { if ($PSVersionTable.PSVersion.Major -le 5) { 'powershell.exe' } else { 'pwsh.exe' } } else { 'pwsh' })
 function New-ProgressStart([string]$Script, [string]$Mode) {
@@ -454,7 +454,7 @@ public sealed class JobsSdkLocalServer : IDisposable {
         Assert-Progress ([IO.File]::ReadAllText($download, [Text.Encoding]::ASCII) -ceq ('Z' * 65536) -and (Get-Item -LiteralPath $download).Length -eq 65536) '回环下载字节保持完整'
     } finally { $server.Dispose() }
 
-    $copies = @('JobsFlutterSdkInspector/Scripts','JobsFlutterTools/Scripts/Actions/sdk-version/Scripts','JobsFlutterVersionMgr/Scripts','JobsFlutterRunner/Scripts','JobsFlutterPubGet/Scripts','JobsFlutterPackager/Scripts','JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts','JobsFlutterTools/Scripts/Actions/run/Scripts','JobsFlutterTools/Scripts/Actions/pub-get/Scripts','JobsFlutterTools/Scripts/Actions/package/Scripts')
+    $copies = @('【WindowsOS】JobsFlutterSdkInspector/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-version/Scripts','【WindowsOS】JobsFlutterVersionMgr/Scripts','【WindowsOS】JobsFlutterRunner/Scripts','【WindowsOS】JobsFlutterPubGet/Scripts','【WindowsOS】JobsFlutterPackager/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/pub-get/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/package/Scripts')
     $hash = (Get-FileHash -LiteralPath $helper -Algorithm SHA256).Hash
     foreach ($copy in $copies) { Assert-Progress ((Get-FileHash -LiteralPath (Join-Path $root ($copy + '/SdkDownloadOutput.ps1')) -Algorithm SHA256).Hash -ceq $hash) ('独立副本一致：' + $copy) }
     Write-Host ('PASS: FlutterSdkDownloadProgress.Tests.ps1 (' + $script:assertions + ' assertions)')

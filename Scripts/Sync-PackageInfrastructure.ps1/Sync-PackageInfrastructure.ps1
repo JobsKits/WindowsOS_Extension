@@ -1,6 +1,6 @@
 ﻿# Sync-PackageInfrastructure.ps1 | WindowsOS@Extension 基础设施副本检查
 # Created by Jobs on 2026年10月18日，星期日.
-# 默认只验证；-Write 更新包内六份通用机制及 GUI 转交入口，不覆盖 Action 或功能清单。
+# 默认只验证；-Write 同步通用脚本、快捷方式解析头文件及 GUI 转交入口，保留各包业务。
 [CmdletBinding()]
 param([switch]$Write)
 # 源包装与已发布 flat 布局共用路径，兼容旧收据且不跟随包装目录链接。
@@ -304,6 +304,8 @@ $parsed = Get-Content -LiteralPath (Join-Path $root 'Extensions.json') -Raw -Enc
 $packages = @($parsed)
 $different = @()
 $panelSource = Join-Path $root 'Scripts/Installer.psm1'
+$shortcutSource = Join-Path $root 'Infrastructure/ShortcutTarget.h'
+$shortcutHash = (Get-FileHash -LiteralPath $shortcutSource).Hash
 foreach ($relative in @('Scripts/SelectionPanel.psm1', 'Infrastructure/SelectionPanel.psm1')) {
     $destination = Join-Path $root $relative
     if ($Write) { Copy-Item -LiteralPath $panelSource -Destination $destination -Force }
@@ -314,7 +316,8 @@ foreach ($relative in @('Scripts/SelectionPanel.psm1', 'Infrastructure/Selection
 }
 foreach ($package in $packages) {
     if ($package.Name -notmatch '^Jobs[A-Za-z0-9]+$') { throw '包名不合法。' }
-    $manifest = Get-Content -LiteralPath (Join-Path $root ($package.Name + '/Extension.json')) -Raw -Encoding UTF8 | ConvertFrom-Json
+    $packageRoot = Join-Path $root ('【WindowsOS】' + $package.Name)
+    $manifest = Get-Content -LiteralPath (Join-Path $packageRoot 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $overrides = @()
     if ($null -ne $manifest.PSObject.Properties['InfrastructureOverrides']) {
         $overrides = @($manifest.InfrastructureOverrides)
@@ -324,6 +327,8 @@ foreach ($package in $packages) {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '隐藏文件菜单只允许独立安装器及显式 Show/Hide 传输入口。' }
         } elseif ($package.Id -ceq 'file-visibility' -and $package.Name -ceq 'JobsFileVisibility') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '所选项目隐藏属性包只覆盖独立安装器及显式 Hide/Show 入口。' }
+        } elseif ($package.Id -ceq 'permanent-delete' -and $package.Name -ceq 'JobsPermanentDeleter') {
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '永久删除包只覆盖原生安装器及确认入口。' }
         } elseif ($package.Id -ceq 'file-volumes' -and $package.Name -ceq 'JobsFileVolumes') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '分卷包只覆盖原生安装器及精确选择清单入口。' }
         } elseif ($package.Id -ceq 'open-git-remote' -and $package.Name -ceq 'JobsGitRemoteOpener') {
@@ -334,19 +339,31 @@ foreach ($package in $packages) {
         # 原生 COM 包有独立生命周期；明确白名单防止同步时覆盖其注册 / 构建事务。
         if ($name -cin $overrides) { continue }
         $source = Resolve-JobsScriptLayoutPath (Join-Path $root ('Infrastructure/' + $name))
-        $destination = Resolve-JobsScriptLayoutPath (Join-Path $root ($package.Name + '/Scripts/' + $name))
+        $destination = Resolve-JobsScriptLayoutPath (Join-Path $packageRoot ('Scripts/' + $name))
         if ($Write) { Copy-Item -LiteralPath $source -Destination $destination -Force }
         if (-not (Test-Path -LiteralPath $destination -PathType Leaf) -or
             (Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath $destination).Hash) {
-            $different += ($package.Name + '/' + $name)
+            $different += ('【WindowsOS】' + $package.Name + '/Scripts/' + $name)
         }
     }
 }
 # 管理脚本通过 WScript 唤起面板；旧 Flutter 目录也携带相同隐藏启动模板。
 $managementFolders = @(Get-ChildItem -LiteralPath $root -Directory | Where-Object {
-    $_.Name -like 'Jobs*' -and (Test-Path -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Manage.ps1')) -PathType Leaf)
+    $_.Name -like '【WindowsOS】Jobs*' -and (Test-Path -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Manage.ps1')) -PathType Leaf)
 })
 foreach ($folder in $managementFolders) {
+    $scripts = Join-Path $folder.FullName 'Scripts'
+    foreach ($menuSource in Get-ChildItem -LiteralPath $scripts -Recurse -File -Filter 'ContextMenu.cpp') {
+        if (-not (Select-String -LiteralPath $menuSource.FullName -SimpleMatch '#include "ShortcutTarget.h"' -Quiet)) {
+            continue
+        }
+        $destination = Join-Path $menuSource.DirectoryName 'ShortcutTarget.h'
+        if ($Write) { Copy-Item -LiteralPath $shortcutSource -Destination $destination -Force }
+        if (-not (Test-Path -LiteralPath $destination -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $destination).Hash -ne $shortcutHash) {
+            $different += $destination.Substring($root.Length + 1)
+        }
+    }
     # 旧 Flutter 管理目录也会独立使用面板，不让基础设施包清单漏掉它们。
     $panelDestination = Join-Path $folder.FullName 'Scripts/SelectionPanel.psm1'
     if ($Write) { Copy-Item -LiteralPath $panelSource -Destination $panelDestination -Force }

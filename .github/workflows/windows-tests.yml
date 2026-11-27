@@ -18,7 +18,7 @@ jobs:
       - name: Markdown TOC filter regression
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: node --test Tests/MarkdownToc.Tests.mjs
+        run: node --test Tests/MarkdownToc.Tests.mjs/MarkdownToc.Tests.mjs
       - name: Committed README table of contents matches its headings
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
@@ -39,39 +39,39 @@ jobs:
       - name: Core behavior
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\Core.Tests.ps1
+        run: .\Tests\Core.Tests.ps1\Core.Tests.ps1
       - name: Independent package contents and orchestration
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\Architecture.Tests.ps1
+        run: .\Tests\Architecture.Tests.ps1\Architecture.Tests.ps1
       - name: Selection panel layout, confirmation gates, and package plans
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\SelectionPanel.Tests.ps1
+        run: .\Tests\SelectionPanel.Tests.ps1\SelectionPanel.Tests.ps1
       - name: GUI worker streaming, transaction states, and hidden launchers
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\ManagementExecution.Tests.ps1
+        run: .\Tests\ManagementExecution.Tests.ps1\ManagementExecution.Tests.ps1
       - name: Failed status full log terminal data boundary
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\ManagementLogTerminal.Tests.ps1
+        run: .\Tests\ManagementLogTerminal.Tests.ps1\ManagementLogTerminal.Tests.ps1
       - name: Flutter leaf selection and legacy state compatibility
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FlutterFeatureSelection.Tests.ps1
+        run: .\Tests\FlutterFeatureSelection.Tests.ps1\FlutterFeatureSelection.Tests.ps1
       - name: Unified Flutter package and dispatch guards
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FlutterTools.Tests.ps1
+        run: .\Tests\FlutterTools.Tests.ps1\FlutterTools.Tests.ps1
       - name: Flutter setup compatibility, Wrapper cache and live milestone protocol
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
-          .\Tests\FlutterProjectSetup.Tests.ps1
-          .\Tests\FlutterProjectSetupDashboard.Tests.ps1
-          .\Tests\FlutterProjectSetupLogTail.Tests.ps1
-          .\Tests\FlutterProjectSetupVersion.Tests.ps1
+          .\Tests\FlutterProjectSetup.Tests.ps1\FlutterProjectSetup.Tests.ps1
+          .\Tests\FlutterProjectSetupDashboard.Tests.ps1\FlutterProjectSetupDashboard.Tests.ps1
+          .\Tests\FlutterProjectSetupLogTail.Tests.ps1\FlutterProjectSetupLogTail.Tests.ps1
+          .\Tests\FlutterProjectSetupVersion.Tests.ps1\FlutterProjectSetupVersion.Tests.ps1
       - name: Native build response files keep linker options together
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
@@ -80,49 +80,49 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
-          .\JobsFlutterTools\Scripts\Build.ps1 `
-            -SourceRoot (Join-Path $PWD 'JobsFlutterTools') `
+          & (Join-Path $PWD '【WindowsOS】JobsFlutterTools/Scripts/Build.ps1/Build.ps1') `
+            -SourceRoot (Join-Path $PWD '【WindowsOS】JobsFlutterTools') `
             -OutputRoot (Join-Path $env:RUNNER_TEMP 'JobsFlutterTools-native')
       - name: Infrastructure copies stay in sync
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Scripts\Sync-PackageInfrastructure.ps1
+        run: .\Scripts\Sync-PackageInfrastructure.ps1\Sync-PackageInfrastructure.ps1
       - name: Per-package registry commands
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\Installer.Tests.ps1
+        run: .\Tests\Installer.Tests.ps1\Installer.Tests.ps1
       - name: Isolated package registry transactions
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\PackageInstaller.Tests.ps1
+        run: .\Tests\PackageInstaller.Tests.ps1\PackageInstaller.Tests.ps1
       - name: Independent business module entry points
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\ActionModules.Tests.ps1
+        run: .\Tests\ActionModules.Tests.ps1\ActionModules.Tests.ps1
       - name: Windows PowerShell 5.1 catalog compatibility
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\Catalog.Tests.ps1
+        run: .\Tests\Catalog.Tests.ps1\Catalog.Tests.ps1
       - name: Terminal package guardrails and command transport
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\Worker.Tests.ps1
+        run: .\Tests\Worker.Tests.ps1\Worker.Tests.ps1
       - name: Flutter SDK inspection and version constraint guardrails
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FlutterSdkInspector.Tests.ps1
+        run: .\Tests\FlutterSdkInspector.Tests.ps1\FlutterSdkInspector.Tests.ps1
       - name: Flutter FVM project and offline selection guardrails
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FlutterVersionMgr.Tests.ps1
+        run: .\Tests\FlutterVersionMgr.Tests.ps1\FlutterVersionMgr.Tests.ps1
       - name: OpenHarmony Flutter SDK pinning and project-only publication
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\HarmonyFlutterSdk.Tests.ps1
+        run: .\Tests\HarmonyFlutterSdk.Tests.ps1\HarmonyFlutterSdk.Tests.ps1
       - name: Git pull snapshots and conflict choices against temporary bare remotes
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\GitPuller.Tests.ps1
+        run: .\Tests\GitPuller.Tests.ps1\GitPuller.Tests.ps1
       - name: Git rollback native menu, metadata gate, UTF8 transport and isolated resets
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
@@ -130,8 +130,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $nativeOutput = Join-Path $env:RUNNER_TEMP 'JobsGitRollback-native'
           # Dot-source retains the same discovered MSVC environment for the two test-only executables.
-          . .\JobsGitRollback\Scripts\Build.ps1 `
-            -SourceRoot (Join-Path $PWD 'JobsGitRollback') `
+          . (Join-Path $PWD '【WindowsOS】JobsGitRollback/Scripts/Build.ps1/Build.ps1') `
+            -SourceRoot (Join-Path $PWD '【WindowsOS】JobsGitRollback') `
             -OutputRoot $nativeOutput
           foreach ($probeName in @('GitRollbackMetadataProbe', 'GitRollbackFzfProbe', 'RunPermissionMenuProbe', 'HiddenFilesMenuProbe', 'IDEProjectMenuProbe', 'SourcetreeInstallationProbe', 'FileViewerMenuProbe', 'FileHashMenuProbe', 'FileVolumesMenuProbe')) {
             $probeSource = Join-Path $PWD ('Tests/' + $probeName + '.cpp')
@@ -165,98 +165,99 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'File viewer menu probe failed.' }
           & (Join-Path $nativeOutput 'FileHashMenuProbe.exe')
           if ($LASTEXITCODE -ne 0) { throw 'File hash menu probe failed.' }
-          .\Tests\GitRollback.Tests.ps1 -FzfProbeExecutable (Join-Path $nativeOutput 'GitRollbackFzfProbe.exe')
+          .\Tests\GitRollback.Tests.ps1\GitRollback.Tests.ps1 -FzfProbeExecutable (Join-Path $nativeOutput 'GitRollbackFzfProbe.exe')
       - name: Flutter dependency import validation and confirmation guards
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FlutterDependencyImporter.Tests.ps1
+        run: .\Tests\FlutterDependencyImporter.Tests.ps1\FlutterDependencyImporter.Tests.ps1
       - name: Flutter dependency extraction guards and native argument transport
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FlutterDependencyExtractor.Tests.ps1
+        run: .\Tests\FlutterDependencyExtractor.Tests.ps1\FlutterDependencyExtractor.Tests.ps1
       - name: Flutter packaging selection, SDK, failure, and artifact guards
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
-          .\Tests\FlutterPackager.Tests.ps1
-          .\Tests\FlutterHarmonyPackage.Tests.ps1
+          .\Tests\FlutterPackager.Tests.ps1\FlutterPackager.Tests.ps1
+          .\Tests\FlutterHarmonyPackage.Tests.ps1\FlutterHarmonyPackage.Tests.ps1
       - name: Flutter doctor and configured codegen guardrails
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FlutterDoctorCodegen.Tests.ps1
+        run: .\Tests\FlutterDoctorCodegen.Tests.ps1\FlutterDoctorCodegen.Tests.ps1
       - name: Android simulator desktop, SDK, and creation guardrails
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\AndroidSimulatorCreator.Tests.ps1
+        run: .\Tests\AndroidSimulatorCreator.Tests.ps1\AndroidSimulatorCreator.Tests.ps1
       - name: Android simulator SDK repair and same-volume staging
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\AndroidSimulatorRepair.Tests.ps1
+        run: .\Tests\AndroidSimulatorRepair.Tests.ps1\AndroidSimulatorRepair.Tests.ps1
       - name: Android emulator storage diagnosis and guarded repairs
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\AndroidSimulatorRepairer.Tests.ps1
+        run: .\Tests\AndroidSimulatorRepairer.Tests.ps1\AndroidSimulatorRepairer.Tests.ps1
       - name: Build standalone Android repair desktop handler with MSVC
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
-          .\JobsAndroidSimulatorRepairer\Scripts\Build.ps1 `
-            -SourceRoot (Join-Path $PWD 'JobsAndroidSimulatorRepairer') `
+          & (Join-Path $PWD '【WindowsOS】JobsAndroidSimulatorRepairer/Scripts/Build.ps1/Build.ps1') `
+            -SourceRoot (Join-Path $PWD '【WindowsOS】JobsAndroidSimulatorRepairer') `
             -OutputRoot (Join-Path $env:RUNNER_TEMP 'JobsAndroidSimulatorRepairer-native')
       - name: Git dynamic proxy desktop, routing and exact user restore
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\GitProxyConfigurator.Tests.ps1
+        run: .\Tests\GitProxyConfigurator.Tests.ps1\GitProxyConfigurator.Tests.ps1
       - name: Android simulator automatic Java and dependency bootstrap
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\AndroidSimulatorBootstrap.Tests.ps1
+        run: .\Tests\AndroidSimulatorBootstrap.Tests.ps1\AndroidSimulatorBootstrap.Tests.ps1
       - name: Harmony simulator desktop and installed-image creation guardrails
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\HarmonySimulatorCreator.Tests.ps1
+        run: .\Tests\HarmonySimulatorCreator.Tests.ps1\HarmonySimulatorCreator.Tests.ps1
       - name: Harmony emulator identity and coldboot repair
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\HarmonySimulatorRepairer.Tests.ps1
+        run: .\Tests\HarmonySimulatorRepairer.Tests.ps1\HarmonySimulatorRepairer.Tests.ps1
       - name: Current user single-file ExecuteFile grant and revoke
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\RunPermissions.Tests.ps1
+        run: .\Tests\RunPermissions.Tests.ps1\RunPermissions.Tests.ps1
       - name: Dynamic desktop hidden-file state and isolated preference toggles
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\HiddenFiles.Tests.ps1
+        run: .\Tests\HiddenFiles.Tests.ps1\HiddenFiles.Tests.ps1
       - name: IDE nonempty and project-type eligibility
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\IDEProject.Tests.ps1
+        run: .\Tests\IDEProject.Tests.ps1\IDEProject.Tests.ps1
       - name: Build dynamic handlers with MSVC
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
           foreach ($name in @('JobsHarmonySimulatorRepairer', 'JobsRunAuthorizer', 'JobsRunAuthorizationRevoker', 'JobsHiddenFilesToggler', 'JobsAndroidStudioOpener', 'JobsVSCodeOpener', 'JobsSourcetreeOpener', 'JobsFileContentViewer', 'JobsFileHasher', 'JobsFileVolumes')) {
-            & (Join-Path $PWD ($name + '/Scripts/Build.ps1')) -SourceRoot (Join-Path $PWD $name) -OutputRoot (Join-Path $env:RUNNER_TEMP ($name + '-native'))
+            $sourceRoot = Join-Path $PWD ('【WindowsOS】' + $name)
+            & (Join-Path $sourceRoot 'Scripts/Build.ps1/Build.ps1') -SourceRoot $sourceRoot -OutputRoot (Join-Path $env:RUNNER_TEMP ($name + '-native'))
           }
       - name: Sourcetree installation visibility and nearest Git repository
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\SourcetreeOpener.Tests.ps1
+        run: .\Tests\SourcetreeOpener.Tests.ps1\SourcetreeOpener.Tests.ps1
 
       - name: File viewer thresholds, Unicode and bounded terminal output
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FileContentViewer.Tests.ps1
+        run: .\Tests\FileContentViewer.Tests.ps1\FileContentViewer.Tests.ps1
 
       - name: File SHA-256 fingerprints and clipboard failure guards
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FileHash.Tests.ps1
+        run: .\Tests\FileHash.Tests.ps1\FileHash.Tests.ps1
 
       - name: Exact-selection file volumes and safe streaming roundtrip
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\FileVolumes.Tests.ps1
+        run: .\Tests\FileVolumes.Tests.ps1\FileVolumes.Tests.ps1
   runner-tests:
     runs-on: windows-latest
     steps:
@@ -267,7 +268,7 @@ jobs:
         shell: powershell
         run: |
           $powerShell = Join-Path $PSHOME 'powershell.exe'
-          foreach ($test in @('Tests/FlutterRunner.Tests.ps1', 'Tests/FlutterRunnerVirtualStart.Tests.ps1/FlutterRunnerVirtualStart.Tests.ps1')) {
+          foreach ($test in @('Tests/FlutterRunner.Tests.ps1/FlutterRunner.Tests.ps1', 'Tests/FlutterRunnerVirtualStart.Tests.ps1/FlutterRunnerVirtualStart.Tests.ps1')) {
             & $powerShell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PWD $test)
             if ($LASTEXITCODE -ne 0) { throw ('Runner test failed: ' + $test + '; exit=' + $LASTEXITCODE) }
           }

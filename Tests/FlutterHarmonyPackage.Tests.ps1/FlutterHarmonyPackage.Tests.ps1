@@ -305,8 +305,8 @@ try {
     $project = Join-Path $temporary '工程 中文 & 100%'
     [void][IO.Directory]::CreateDirectory((Join-Path $project 'lib'))
     [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'), "dependencies:`n  flutter:`n    sdk: flutter`n")
-    $original = Join-Path $root 'JobsFlutterPackager/Scripts/Action.psm1'
-    $bundled = Join-Path $root 'JobsFlutterTools/Scripts/Actions/package/Scripts/Action.psm1'
+    $original = Join-Path $root '【WindowsOS】JobsFlutterPackager/Scripts/Action.psm1'
+    $bundled = Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/package/Scripts/Action.psm1'
     $helperPattern = '(?s)function Invoke-JobsFlutterHarmonyAction \{.*?\n\}'
     $originalHelper = [regex]::Match([IO.File]::ReadAllText($original), $helperPattern).Value
     $bundledHelper = [regex]::Match([IO.File]::ReadAllText($bundled), $helperPattern).Value
@@ -327,12 +327,12 @@ try {
     Assert-HarmonyAdaptationError { & $worker { param($Path) Invoke-JobsFlutterHarmonyAction $Path } $project } '普通 Flutter 工程明确提示先适配，不开始鸿蒙打包'
     Assert-Harmony (@(& $worker { $script:Calls }).Count -eq 0) '缺 ohos 平台不调用构建'
     Assert-Harmony (-not [IO.Directory]::Exists((Join-Path $env:LOCALAPPDATA 'Jobs/WindowsExtension'))) '缺 ohos 时不创建日志或写入工程'
-    $native = [IO.File]::ReadAllText((Join-Path $root 'JobsFlutterTools/Scripts/ContextMenu.cpp'))
+    $native = [IO.File]::ReadAllText((Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ContextMenu.cpp'))
     $query = [regex]::Match($native, '(?s)HRESULT STDMETHODCALLTYPE QueryContextMenu\(.*?HRESULT STDMETHODCALLTYPE InvokeCommand').Value
     $invoke = [regex]::Match($native, '(?s)HRESULT STDMETHODCALLTYPE InvokeCommand\(.*?HRESULT STDMETHODCALLTYPE GetCommandString').Value
     Assert-Harmony (-not $query.Contains('IsHarmonyProject')) '菜单生成不因尚无 ohos 平台隐藏已选鸿蒙动作'
     Assert-Harmony ($invoke.Contains('IsActionAvailable(index, IsHarmonyProject(target))') -and $invoke.Contains('MessageBoxW') -and $invoke.Contains('本次未启动构建')) '原生点击仍拒绝未适配项目并显示明确错误'
-    $realRouter = Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
+    $realRouter = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
     Assert-HarmonyAdaptationError { & $realRouter { param($Path) Invoke-JobsFeature -Target $Path -Action 'build-harmony' } $project } '直接调用聚合分发器同样拒绝未适配项目并给出说明'
     Assert-Harmony (@(& $worker { $script:Calls }).Count -eq 0) '聚合分发未适配项目不调用构建工具'
     [void][IO.Directory]::CreateDirectory((Join-Path $project 'ohos'))
@@ -385,8 +385,8 @@ try {
     $scripts = Join-Path $dispatch 'Scripts'
     $packageScripts = Join-Path $scripts 'Actions/package/Scripts'
     [void][IO.Directory]::CreateDirectory($packageScripts)
-    foreach ($name in @('Action.psm1', 'Common.psm1')) { Copy-Item -LiteralPath (Join-Path $root ('JobsFlutterTools/Scripts/' + $name)) -Destination $scripts }
-    Copy-Item -LiteralPath (Join-Path $root 'JobsFlutterTools/Extension.json') -Destination $dispatch
+    foreach ($name in @('Action.psm1', 'Common.psm1')) { Copy-Item -LiteralPath (Join-Path $root ('【WindowsOS】JobsFlutterTools/Scripts/' + $name)) -Destination $scripts }
+    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Extension.json') -Destination $dispatch
     $stub = @'
 function Invoke-JobsFlutterHarmonyAction {
     param($Target)

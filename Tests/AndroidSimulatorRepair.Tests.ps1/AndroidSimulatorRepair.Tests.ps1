@@ -271,7 +271,7 @@ $root = Split-Path -Parent ${script:JobsLayoutAndroidSimulatorRepairTestsRoot}
 $script:assertions = 0
 function Assert-Repair { param([bool]$Condition, [string]$Why) $script:assertions++; if (-not $Condition) { throw ('FAIL: ' + $Why) } }
 function Assert-RepairThrows { param([scriptblock]$Action, [string]$Why) $threw = $false; try { & $Action | Out-Null } catch { $threw = $true }; Assert-Repair $threw $Why }
-$path = Join-Path $root 'JobsAndroidSimulatorCreator/Scripts/Action.psm1'
+$path = Join-Path $root '【WindowsOS】JobsAndroidSimulatorCreator/Scripts/Action.psm1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ("JobsAndroidRepair 中文 & 100% ' " + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temporary)
 $module = $null

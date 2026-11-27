@@ -242,6 +242,6 @@ namespace System.Windows.Forms {
     [Windows.Forms.Application]::RunAction=$null
 } else { Write-Host 'SKIP: Application.Run循环边界夹具只在非Windows替换；真实托盘/窗口循环须原生单独验收。' }
 $source=Join-Path $root 'Scripts/Installer.psm1';$hash=(Get-FileHash $source).Hash
-$copies=@((Join-Path $root 'Scripts/SelectionPanel.psm1'),(Join-Path $root 'Infrastructure/SelectionPanel.psm1'))+@(Get-ChildItem $root -Directory -Filter Jobs*|ForEach-Object{Join-Path $_.FullName 'Scripts/SelectionPanel.psm1'}|Where-Object{[IO.File]::Exists($_)})
+$copies=@((Join-Path $root 'Scripts/SelectionPanel.psm1'),(Join-Path $root 'Infrastructure/SelectionPanel.psm1'))+@(Get-ChildItem $root -Directory -Filter '【WindowsOS】Jobs*'|ForEach-Object{Join-Path $_.FullName 'Scripts/SelectionPanel.psm1'}|Where-Object{[IO.File]::Exists($_)})
 foreach($copy in $copies){Assert-Tray ((Get-FileHash $copy).Hash -ceq $hash) '38份托盘管理器一致'}
 Write-Host ('PASS: PanelTray.Tests.ps1 ('+$script:checks+' assertions; native Windows tray: False)')

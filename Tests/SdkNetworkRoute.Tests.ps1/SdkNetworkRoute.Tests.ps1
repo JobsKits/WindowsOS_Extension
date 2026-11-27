@@ -33,7 +33,7 @@ function Convert-JobsReleaseLayoutRelativePath {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-. (Join-Path $root 'JobsFlutterTools/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
+. (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
 $script:checks=0;$script:batches=0;$script:mode='normal';$script:requests=@();$script:configured=@();$script:logs=New-Object 'Collections.Generic.List[string]'
 function Assert-Route([bool]$Condition,[string]$Message){$script:checks++;if(-not$Condition){throw $Message}}
 function script:Get-JobsSdkConfiguredProxies {return $script:configured}
@@ -161,7 +161,7 @@ try{
     Assert-Route ($target.Uri-ceq'https://private.invalid/custom.git/info/refs?service=git-upload-pack') 'Harmony/用户fork只测原Git网络通道，不重写仓库地址'
     Assert-Route ((ConvertTo-JobsSdkRouteArgument 'C:\SDK path\')-ceq'"C:\SDK path\\"') 'Win32参数引用保留路径反斜杠与空格'
     # A小样本始终最快，但真正大下载失败；必须转B，不能invalidate后永远选回A。
-    . (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/SdkDownloadOutput.ps1'))
+    . (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadOutput.ps1'))
     $script:JobsSdkRetryLog=Join-Path $temporary 'acquisition.log'
     $script:actual=New-Object 'Collections.Generic.List[string]'
     $script:payload=[Text.Encoding]::UTF8.GetBytes(('Z'*32768))
@@ -184,7 +184,7 @@ try{
     $download=Join-Path $temporary 'download.zip'
     Receive-JobsSdkWebFile 'https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.38.4-stable.zip' $download 30 -ExpectedSha256 $sha
     Assert-Route (($script:actual-join'|')-ceq'A|B'-and(Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash-ceq$sha) '真实下载失败的最快A降权后切B成功，不困在同一坏路线'
-    . (Join-Path $root 'JobsFlutterTools/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
+    . (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
     [IO.File]::WriteAllText((Join-Path $sdk '.git/config'),"[remote `"origin`"]`n    url = https://github.com/flutter/flutter.git`n")
     [IO.File]::WriteAllText((Join-Path $project '.fvmrc'),'{"flutter":"3.38.4"}')
     [IO.File]::WriteAllText((Join-Path $sdk 'bin/cache/engine-dart-sdk.stamp'),('a'*40))

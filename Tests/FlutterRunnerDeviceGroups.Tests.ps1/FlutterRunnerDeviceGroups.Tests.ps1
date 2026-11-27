@@ -296,9 +296,16 @@ function New-GroupFixture {
             if ($value -ceq 'Back') { return [pscustomobject]@{ Kind = 'Back'; Index = -1 } }
             return [pscustomobject]@{ Kind = 'Selected'; Index = [int]$value }
         }
-        function script:New-JobsRunnerSimulator { param($Platform) $script:Calls.Add('create:' + $Platform); return [pscustomobject]@{ Platform = $Platform; Id = 'emulator-5554' } }
+        function script:New-JobsRunnerSimulator {
+            param($Platform)
+            $script:Calls.Add('create:' + $Platform)
+            $id = if ($Platform -ceq 'Harmony') { '127.0.0.1:15555' } else { 'emulator-5554' }
+            return [pscustomobject]@{ Platform = $Platform; Id = $id; Name = 'fixture_avd' }
+        }
         function script:Initialize-JobsRunnerVirtualAndroid { return '/fixture/sdk' }
         function script:Get-JobsRunnerAvds { return @() }
+        function script:Get-JobsRunnerAndroidAvdIdentity { param($Name) if ($Name -cne 'fixture_avd') { throw '错误 AVD' }; return [pscustomobject]@{ Path=$Name; IniObject='ini'; ConfigObject='config'; IniHash='hash-ini'; StableConfigHash='hash-stable' } }
+        function script:Test-JobsAndroidBoot { param($Adb, $Serial, $Name) return ($Serial -ceq 'emulator-5554' -and $Name -ceq 'fixture_avd') }
         function script:Initialize-JobsRunnerVirtualHarmony { return [pscustomobject]@{ Module='fixture'; Tools=[pscustomobject]@{Root='/fixture/harmony'}; Emulator='fixture-emulator' } }
         function script:Invoke-JobsRunnerHarmonyCore { return @() }
         function script:Get-JobsRunnerVirtualEnvironment { return @{} }
@@ -308,14 +315,18 @@ function New-GroupFixture {
 try {
     $project = Join-Path $temporary '工程 中文 & 100%'
     [void][IO.Directory]::CreateDirectory((Join-Path $project 'android'))
+    [void][IO.Directory]::CreateDirectory((Join-Path $project 'lib/demos'))
+    [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'), "name: demo`ndependencies:`n  flutter:`n    sdk: flutter`n")
+    $demo = Join-Path $project 'lib/demos/表格 Demo.dart'
+    [IO.File]::WriteAllText($demo, 'void main() {}')
     $deviceJson = '[{"id":"phone-1","name":"Pixel","targetPlatform":"android"},{"id":"harmony-1","name":"Harmony","targetPlatform":"ohos-arm64"},{"id":"apple","name":"iPhone","targetPlatform":"ios"}]'
-    foreach ($relative in @('JobsFlutterRunner/Scripts/Action.psm1', 'JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
+    foreach ($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1', '【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
         $path = Join-Path $root $relative
         $module = New-GroupFixture $path @('0', '0') $deviceJson
         $selected = & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project
         Assert-Group ($selected -ceq 'phone-1') '已有组返回明确选择的真实设备 ID'
         $menus = @(& $module { $script:Menus.ToArray() })
-        Assert-Group (($menus[0].Items -join '|') -ceq '目前已有的真实设备|虚拟设备|其他运行目标（桌面 / Web）|重新加载设备列表') '根菜单区分真实、虚拟及其它目标，去掉冗余取消项'
+        Assert-Group (($menus[0].Items -join '|') -ceq '目前已有的真实移动端设备|移动端虚拟设备|其他运行目标（桌面 / Web）|重新加载设备列表') '根菜单区分真实、虚拟及其它目标，去掉冗余取消项'
         Assert-Group ($menus[1].Back -and $menus[1].Items[0] -ceq 'Pixel') '已有子层提供真实设备与返回绑定'
         Assert-Group (($menus[1].Items -join '|') -notmatch 'Harmony|iPhone|初始化|新建') '已有列表按当前工程能力过滤，且不混入创建动作'
         Assert-Group ((& $module { $script:Calls.Count }) -eq 0) '已有设备直接运行不触发创建或启动其它设备'
@@ -392,23 +403,107 @@ try {
         Assert-Group ($selected -ceq 'phone-1' -and (@(& $module {$script:Calls.ToArray()}) -join '|') -ceq 'create:Harmony') '不支持的新建目标保留实例并返回本人选择，不自动改设备'
         Remove-Module $module
 
+        $harmonyProject = Join-Path $temporary '已配置鸿蒙项目'
+        [void][IO.Directory]::CreateDirectory((Join-Path $harmonyProject 'ohos'))
+        $module = New-GroupFixture $path @('1','1','0')
+        & $module {
+            function script:Invoke-JobsRunnerPrepareHarmony {
+                param($Flutter, $Project, $Key, [switch]$RefreshCompatible)
+                if (-not $RefreshCompatible -or $Key -cne '127.0.0.1:15555') { throw '未复检当前鸿蒙实例' }
+                $script:Calls.Add('prepare:' + $Key)
+                return [pscustomobject]@{ Flutter='prepared-flutter'; DiagnosticKey=$Key; Environment=@{}; DeviceId=$Key; DevicePlatform='ohos-arm64' }
+            }
+        }
+        $selected = & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $harmonyProject
+        Assert-Group ($selected -ceq '127.0.0.1:15555' -and (@(& $module { $script:Calls.ToArray() }) -join '|') -ceq 'create:Harmony|prepare:127.0.0.1:15555') '新建 Harmony 使用准备后的 SDK 延续精确 HDC 目标'
+        Remove-Module $module
+
+        $module = New-GroupFixture $path @('1','0','0','Back','Cancel') $createdJson
+        & $module { function script:New-JobsRunnerSimulator { return [pscustomobject]@{ Kind='Back' } } }
+        [void](& $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project)
+        $menus = @(& $module { $script:Menus.ToArray() })
+        Assert-Group ($menus[2].Title -ceq 'Android 虚拟设备' -and $menus[3].Title -ceq $menus[2].Title) '创建层的返回键只退到本系统设备列表'
+        Remove-Module $module
+
         $module = New-GroupFixture $path @('1', '0', '0') $createdJson
         & $module {
-            $script:Runs = 0
-            function script:Assert-JobsFlutterProject { }
+            param($Demo)
+            $script:ExpectedDemo = $Demo
             function script:Get-JobsRunnerProjectRoot { return 'fixture-runs' }
             function script:Get-JobsRunnerSession { return $null }
             function script:Get-JobsRunnerFlutter { return 'fixture-flutter' }
-            function script:Invoke-JobsRunnerTool { param($Flutter, $Arguments) if ($Arguments[0] -ceq '--version') { return '{"frameworkVersion":"fixture"}' }; return $script:Devices }
+            function script:Invoke-JobsRunnerTool {
+                param($Flutter, $Arguments)
+                if ($Arguments[0] -ceq '--version') { return '{"frameworkVersion":"fixture"}' }
+                if ($Arguments[0] -ceq 'precache') {
+                    $script:Calls.Add($Arguments -join ' ')
+                    if ($Arguments[1] -ceq '--help') { return '--ohos' }
+                    return
+                }
+                return $script:Devices
+            }
             function script:Initialize-JobsRunnerDiscoverySdk { }
-            function script:Get-JobsRunnerPreflight { return @{ base=(New-JobsRunnerPreflightStatus 'Flutter' 'ready' 'fixture'); android=(New-JobsRunnerPreflightStatus 'Android' 'ready' 'fixture') } }
+            function script:Get-JobsRunnerPreflight {
+                if ($script:RunnerSelectedPlatform) { $script:Calls.Add('check:' + $script:RunnerSelectedPlatform) }
+                $harmonyState = if ($script:RunnerSelectedPlatform -ceq 'ohos-arm64') { 'ready' } else { 'missing' }
+                return @{ base=(New-JobsRunnerPreflightStatus 'Flutter' 'ready' 'fixture'); android=(New-JobsRunnerPreflightStatus 'Android' 'ready' 'fixture'); ohos=(New-JobsRunnerPreflightStatus '鸿蒙' $harmonyState 'fixture') }
+            }
             function script:Write-JobsRunnerPreflight { }
-            function script:Initialize-JobsRunnerPlatformSdk { }
-            function script:Start-JobsRunnerSession { param($Project, $Flutter, $Device) if ($Device -cne 'emulator-5554') { throw '错误目标' }; $script:Runs++; return 'fixture-session' }
+            function script:Request-JobsRunnerOtherEnvironmentPreparation { $script:Calls.Add('optional') }
+            function script:Start-JobsRunnerSession {
+                param($Project, $Flutter, $Device, $ProjectRoot, $Entry)
+                if ($Entry -cne $script:ExpectedDemo -or $Project -cne (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $Entry)))) { throw '后台没有收到原 Dart 项目和入口' }
+                if ($Device -ceq '127.0.0.1:15555' -and $Flutter -cne 'prepared-flutter') { throw '后台没有收到选定的鸿蒙 SDK' }
+                $script:Calls.Add('run:' + $Device)
+                return 'fixture-session'
+            }
             function script:Show-JobsRunnerLog { }
+            $script:RunnerSelectedPlatform = $null
+            $script:Devices = '[{"id":"phone-1","name":"Pixel","targetPlatform":"android-arm64"},{"id":"emulator-5554","name":"New AVD","targetPlatform":"android-x64"}]'
+        } $demo
+        & $module { param($Demo) Invoke-JobsFlutterRunAction $Demo } $demo
+        Assert-Group ((@(& $module { $script:Calls.ToArray() }) -join '|') -ceq 'create:Android|check:android-x64|check:android-x64|precache --android|run:emulator-5554') '新建 Android 就绪后完成体检与预缓存，直接把原 Dart 交给精确设备'
+        & $module {
+            $script:Calls.Clear()
+            $script:RunnerSelectedPlatform = $null
+            foreach ($choice in @('0','0')) { $script:Selections.Enqueue($choice) }
         }
-        & $module { param($Project) Invoke-JobsFlutterRunAction $Project } $project
-        Assert-Group ((& $module { $script:Runs }) -eq 1 -and (@(& $module { $script:Calls.ToArray() }) -join '|') -ceq 'create:Android') '完整新建分支只创建一次并运行精确目标一次'
+        & $module { param($Demo) Invoke-JobsFlutterRunAction $Demo } $demo
+        Assert-Group ((@(& $module { $script:Calls.ToArray() }) -join '|') -ceq 'check:android-arm64|check:android-arm64|optional|precache --android|run:phone-1') '已有目标仍保留可选平台准备'
+        $harmonyDir = Join-Path $project 'ohos'
+        [void][IO.Directory]::CreateDirectory($harmonyDir)
+        & $module {
+            $script:Calls.Clear()
+            $script:RunnerSelectedPlatform = $null
+            foreach ($choice in @('1','1','0')) { $script:Selections.Enqueue($choice) }
+            function script:Invoke-JobsRunnerPrepareHarmony {
+                param($Flutter, $Project, $Key, [switch]$RefreshCompatible)
+                if (-not $RefreshCompatible -or $Key -cne '127.0.0.1:15555') { throw '没有准备本次鸿蒙目标' }
+                $script:Calls.Add('prepare:' + $Key)
+                return [pscustomobject]@{ Flutter='prepared-flutter'; DiagnosticKey=$Key; Environment=@{}; DeviceId=$Key; DevicePlatform='ohos-arm64' }
+            }
+        }
+        try {
+            & $module { param($Demo) Invoke-JobsFlutterRunAction $Demo } $demo
+            Assert-Group ((@(& $module { $script:Calls.ToArray() }) -join '|') -ceq 'create:Harmony|prepare:127.0.0.1:15555|check:ohos-arm64|check:ohos-arm64|precache --help|precache --ohos|run:127.0.0.1:15555') '新建 Harmony 使用适配 SDK 在确切实例运行原 Dart'
+        } finally { [IO.Directory]::Delete($harmonyDir) }
+        Remove-Module $module
+
+        $module = New-GroupFixture $path @('1', '0', '0') $createdJson
+        & $module { function script:Test-JobsAndroidBoot { return $false } }
+        $reused = $false
+        try { & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project }
+        catch { $reused = $_.Exception.Message -like '*端口已由其它实例复用*' }
+        Assert-Group ($reused -and -not (& $module { $script:RunnerCreatedDevice })) '新建 AVD 的 serial 被其它实例复用时停止交接'
+        Remove-Module $module
+
+        $module = Import-Module $path -Force -PassThru -DisableNameChecking
+        & $module {
+            function script:Find-JobsFzf { return (Join-Path ([IO.Path]::GetTempPath()) 'isolated-fzf/fzf.exe') }
+            function script:Update-JobsProcessPath { throw '健康 fzf 不应修改 PATH' }
+        }
+        $selector = & $module { Ensure-JobsFzf }
+        Assert-Group ([IO.Path]::IsPathRooted($selector) -and $selector.EndsWith('fzf.exe')) '健康 fzf 按绝对路径复用'
         Remove-Module $module
 
         $module = New-GroupFixture $path @('1', '0', '0', 'Cancel') $createdJson
@@ -514,8 +609,8 @@ try {
         Assert-Group ($failed -and (& $module { $script:Calls.Count }) -eq 1) '普通 SDK 不支持鸿蒙时停止，不获取错误目标缓存'
         Remove-Module $module
 
-        $package = if ($relative.StartsWith('JobsFlutterRunner/')) { 'JobsFlutterRunner' } else { 'JobsFlutterTools' }
-        $scriptsRelative = if ($package -ceq 'JobsFlutterRunner') { 'Scripts' } else { 'Scripts/Actions/run/Scripts' }
+        $package = if ($relative.StartsWith('【WindowsOS】JobsFlutterRunner/')) { '【WindowsOS】JobsFlutterRunner' } else { '【WindowsOS】JobsFlutterTools' }
+        $scriptsRelative = if ($package -ceq '【WindowsOS】JobsFlutterRunner') { 'Scripts' } else { 'Scripts/Actions/run/Scripts' }
         $installer = Import-Module (Join-Path $root ($package + '/Scripts/PackageInstaller.psm1')) -Force -PassThru -DisableNameChecking
         $release = Join-Path $temporary ($package + ' 移植 release')
         & $installer { param($Source, $Destination) New-JobsPackageRelease $Source $Destination } (Join-Path $root $package) $release | Out-Null
@@ -556,15 +651,17 @@ try {
         $env:JOBS_TEST_CREATOR_RECORD = $record
         & $module { param($HostPath) $script:CreatorHost = $HostPath; function script:Get-JobsRunnerCreatorPowerShell { return $script:CreatorHost } } $hostPath
         $entry = Join-Path $release ($scriptsRelative + '/SimulatorCreators/Android/Scripts/CreateAndroidSimulator.ps1')
-        [IO.File]::WriteAllText($entry, 'param([switch]$Create); [IO.File]::WriteAllText($env:JOBS_TEST_CREATOR_RECORD, [string]$Create); [IO.File]::WriteAllText($env:JOBS_FLUTTER_CREATED_DEVICE_FILE, "Android`temulator-5554`n"); exit 0')
+        [IO.File]::WriteAllText($entry, 'param([switch]$Create,[switch]$RunAfterCreate); [IO.File]::WriteAllText($env:JOBS_TEST_CREATOR_RECORD, ([string]$Create + [string]$RunAfterCreate)); [IO.File]::WriteAllText($env:JOBS_FLUTTER_CREATED_DEVICE_FILE, "Android`temulator-5554`tfixture_avd`n"); exit 0')
         $hadReceipt = Test-Path Env:JOBS_FLUTTER_CREATED_DEVICE_FILE
         $savedReceipt = $env:JOBS_FLUTTER_CREATED_DEVICE_FILE
         $env:JOBS_FLUTTER_CREATED_DEVICE_FILE = 'original-receipt-path'
         $target = & $module { New-JobsRunnerSimulator Android }
-        Assert-Group ([IO.File]::ReadAllText($record) -ceq 'True') '从迁移后的独立 release 调用 Android，强制新建参数传到子进程'
-        Assert-Group ($target.Platform -ceq 'Android' -and $target.Id -ceq 'emulator-5554') '真实子PowerShell通过独立结果文件返回精确目标'
+        Assert-Group ([IO.File]::ReadAllText($record) -ceq 'TrueTrue') '从迁移后的独立 release 调用 Android，新建和联动运行参数传到子进程'
+        Assert-Group ($target.Platform -ceq 'Android' -and $target.Id -ceq 'emulator-5554' -and $target.Name -ceq 'fixture_avd') '真实子 PowerShell 回传精确 serial 和 AVD 名称'
         Assert-Group ($env:JOBS_FLUTTER_CREATED_DEVICE_FILE -ceq 'original-receipt-path') '子创建器返回后精确恢复父进程结果文件环境'
         if ($hadReceipt) { $env:JOBS_FLUTTER_CREATED_DEVICE_FILE = $savedReceipt } else { Remove-Item Env:JOBS_FLUTTER_CREATED_DEVICE_FILE }
+        [IO.File]::WriteAllText($entry, 'param([switch]$Create,[switch]$RunAfterCreate); exit 3')
+        Assert-Group ((& $module { New-JobsRunnerSimulator Android }).Kind -ceq 'Back') '子进程左键返回与取消有独立结果'
         [IO.File]::WriteAllText($entry, 'param([switch]$Create); exit 0')
         Assert-Group ($null -eq (& $module { New-JobsRunnerSimulator Android })) '退出0但没有创建结果时不运行应用'
         [IO.File]::WriteAllText($entry, 'param([switch]$Create); [IO.File]::WriteAllText($env:JOBS_FLUTTER_CREATED_DEVICE_FILE, "Harmony`t127.0.0.1:5555`n"); exit 0')
@@ -572,13 +669,17 @@ try {
         try { & $module { New-JobsRunnerSimulator Android } } catch { $invalid = $true }
         Assert-Group $invalid '拒绝创建器返回与请求不同的平台'
         $entry = Join-Path $release ($scriptsRelative + '/SimulatorCreators/Harmony/Scripts/CreateHarmonySimulator.ps1')
+        [IO.File]::WriteAllText($entry, 'param([switch]$RunAfterCreate,[string]$EmulatorBin); [IO.File]::WriteAllText($env:JOBS_TEST_CREATOR_RECORD, ([string]$RunAfterCreate + "|" + $EmulatorBin)); [IO.File]::WriteAllText($env:JOBS_FLUTTER_CREATED_DEVICE_FILE, "Harmony`t127.0.0.1:5555`n"); exit 0')
+        $emulator = Join-Path $temporary '所选工具 & 路径/Emulator.exe'
+        $target = & $module { param($Emulator) New-JobsRunnerSimulator Harmony -EmulatorBin $Emulator } $emulator
+        Assert-Group ($target.Id -ceq '127.0.0.1:5555' -and [IO.File]::ReadAllText($record) -ceq ('True|' + $emulator)) 'Harmony 传入本轮已体检的工具路径并取得精确 HDC 目标'
         [IO.File]::WriteAllText($entry, '[IO.File]::WriteAllText($env:JOBS_TEST_CREATOR_RECORD, "Harmony"); [IO.File]::WriteAllText($env:JOBS_FLUTTER_CREATED_DEVICE_FILE, "Harmony`t127.0.0.1:5555`n"); exit 1')
         Assert-Group ($null -eq (& $module { New-JobsRunnerSimulator Harmony })) '创建器非零退出即使写了目标也不运行应用'
         Assert-Group ([IO.File]::ReadAllText($record) -ceq 'Harmony') 'Harmony 取消/失败返回调用方，且不回放创建'
         Remove-Module $module
         Remove-Module $installer
     }
-    $harmony = Import-Module (Join-Path $root 'JobsHarmonySimulatorCreator/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking
+    $harmony = Import-Module (Join-Path $root '【WindowsOS】JobsHarmonySimulatorCreator/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking
     $sdk = Join-Path $temporary 'Harmony SDK 中文'
     $hdc = Join-Path $sdk 'default/openharmony/toolchains/hdc.exe'
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hdc))

@@ -318,7 +318,7 @@ param($SourceRoot, $OutputRoot)
 [IO.File]::WriteAllText((Join-Path $OutputRoot 'fixture.obj'), 'intermediate')
 [IO.File]::WriteAllText((Join-Path $OutputRoot 'native.rsp'), 'compiler-arguments')
 '@
-    $installerText = Get-Content -LiteralPath (Join-Path $root 'JobsFileVolumes/Scripts/PackageInstaller.psm1') -Raw
+    $installerText = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsFileVolumes/Scripts/PackageInstaller.psm1') -Raw
     $installerText = $installerText.Replace("if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT)", 'if ($false)').Replace("if (`$PSVersionTable.PSEdition -ne 'Desktop' -or `$PSVersionTable.PSVersion -lt [version]'5.1')", 'if ($false)')
     Write-Fixture (Join-Path $package 'Scripts/PackageInstaller.psm1') $installerText
     $module = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -Force -DisableNameChecking
@@ -348,7 +348,7 @@ param($SourceRoot, $OutputRoot)
     Write-Fixture (Join-Path $outer 'deployment.json') (ConvertTo-Json -InputObject @{ Version = 1; Id = 'flutter-tools'; Root = $installed.Root })
     Write-Fixture (Join-Path $outer 'Scripts/Actions/run/Extension.json') '{"Id":"flutter-run"}'
     [void][IO.Directory]::CreateDirectory((Join-Path $outer 'Scripts/Actions/run/Scripts'))
-    Copy-Item -LiteralPath (Join-Path $root 'JobsFlutterTools/Scripts/Actions/run/Scripts/Common.psm1') -Destination (Join-Path $outer 'Scripts/Actions/run/Scripts/Common.psm1') -ErrorAction Stop
+    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Common.psm1') -Destination (Join-Path $outer 'Scripts/Actions/run/Scripts/Common.psm1') -ErrorAction Stop
     $nestedRuntime = Import-Module (Join-Path $outer 'Scripts/Actions/run/Scripts/Common.psm1') -PassThru -Force -DisableNameChecking
     Assert-Route ((& $nestedRuntime { Get-JobsInstallRoot }) -eq (Join-Path $installed.Root 'actions/flutter-run')) '统一 Flutter 内嵌动作随外层当前路线定位'
 

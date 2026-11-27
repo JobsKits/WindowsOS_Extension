@@ -320,45 +320,46 @@ try {
     [IO.File]::WriteAllText((Join-Path $testRoot 'build.gradle'), 'plugins { id "com.android.application" }')
     $parsedCatalog = Get-Content -LiteralPath (Join-Path $sourceRoot 'Extensions.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $catalog = @($parsedCatalog)
-    $packages = @($catalog | ForEach-Object { Get-Item -LiteralPath (Join-Path $sourceRoot $_.Name) })
-    Assert-True ($packages.Count -eq $catalog.Count) '清单登记功能包均有自己的源码'
+    Import-Module (Join-Path $sourceRoot 'Scripts/Catalog.psm1') -DisableNameChecking
+    $packages = @(Get-JobsFeaturePackages -Root $sourceRoot)
+    Assert-True ($packages.Count -eq $catalog.Count -and @($packages | Where-Object { $_.PSObject.Properties['CatalogError'] }).Count -eq 0) '清单登记功能包均有自己的源码'
     foreach ($package in $packages) {
         # 只复制当前功能的清单、模块和本包私有依赖；父目录没有安装器或其它功能可供回调。
         $standalone = Join-Path $testRoot $package.Name
         $scripts = Join-Path $standalone 'Scripts'
         [void][IO.Directory]::CreateDirectory($scripts)
-        Copy-Item -LiteralPath (Join-Path $package.FullName 'Extension.json') -Destination $standalone
+        Copy-Item -LiteralPath (Join-Path $package.PackagePath 'Extension.json') -Destination $standalone
         foreach ($name in @('Common.psm1', 'Action.psm1')) {
-            Copy-Item -LiteralPath (Join-Path $package.FullName ('Scripts/' + $name)) -Destination $scripts
+            Copy-Item -LiteralPath (Join-Path $package.PackagePath ('Scripts/' + $name)) -Destination $scripts
         }
         if ($package.Name -in @('JobsAndroidSimulatorCreator', 'JobsHarmonySimulatorCreator')) {
             foreach ($name in @('SdkDownloadOutput.ps1', 'SdkDownloadRoute.ps1')) {
-                Copy-Item -LiteralPath (Join-Path $package.FullName ('Scripts/' + $name)) -Destination $scripts -Recurse
+                Copy-Item -LiteralPath (Join-Path $package.PackagePath ('Scripts/' + $name)) -Destination $scripts -Recurse
             }
         }
         if ($package.Name -eq 'JobsCommandShortcutCreator') {
             foreach ($name in @('SelectionPanel.psm1', 'CommandShortcut.ps1')) {
-                Copy-Item -LiteralPath (Join-Path $package.FullName ('Scripts/' + $name)) -Destination $scripts
+                Copy-Item -LiteralPath (Join-Path $package.PackagePath ('Scripts/' + $name)) -Destination $scripts
             }
         }
         if ($package.Name -eq 'JobsFileVolumes') {
-            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.FullName 'Scripts/FileVolumes.ps1')) -Destination $scripts
+            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.PackagePath 'Scripts/FileVolumes.ps1')) -Destination $scripts
         }
         if ($package.Name -eq 'JobsFileHasher') {
-            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.FullName 'Scripts/FileHash.ps1')) -Destination $scripts
+            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.PackagePath 'Scripts/FileHash.ps1')) -Destination $scripts
         }
         if ($package.Name -eq 'JobsFileContentViewer') {
-            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.FullName 'Scripts/FileViewer.ps1')) -Destination $scripts
+            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.PackagePath 'Scripts/FileViewer.ps1')) -Destination $scripts
         }
         if ($package.Name -eq 'JobsHarmonySimulatorCreator') {
-            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.FullName 'Scripts/HarmonyTools.ps1')) -Destination $scripts
+            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.PackagePath 'Scripts/HarmonyTools.ps1')) -Destination $scripts
         }
         if ($package.Name -in @('JobsRunAuthorizer', 'JobsRunAuthorizationRevoker')) {
-            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.FullName 'Scripts/RunPermissions.ps1')) -Destination $scripts
+            Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package.PackagePath 'Scripts/RunPermissions.ps1')) -Destination $scripts
         }
         if ($package.Name -in @('JobsAndroidStudioOpener', 'JobsVSCodeOpener')) {
             foreach ($name in @('IDEProject.cs', 'ProjectEligibility.ps1')) {
-                Copy-Item -LiteralPath (Join-Path $package.FullName ('Scripts/' + $name)) -Destination $scripts
+                Copy-Item -LiteralPath (Join-Path $package.PackagePath ('Scripts/' + $name)) -Destination $scripts
             }
         }
         $manifest = Get-Content -LiteralPath (Join-Path $standalone 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json

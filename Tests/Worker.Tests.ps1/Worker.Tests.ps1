@@ -302,13 +302,13 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent ${script:JobsLayoutWorkerTestsRoot}
-Import-Module (Join-Path $project 'JobsCodeGraphUpdater/Scripts/Common.psm1') -Force -DisableNameChecking
-$worker = Join-Path $project 'JobsCodeGraphUpdater/Scripts/Action.psm1'
-. (Resolve-JobsScriptLayoutPath (Join-Path $project 'JobsFlutterPubGet/Scripts/SdkDownloadOutput.ps1'))
+Import-Module (Join-Path $project '【WindowsOS】JobsCodeGraphUpdater/Scripts/Common.psm1') -Force -DisableNameChecking
+$worker = Join-Path $project '【WindowsOS】JobsCodeGraphUpdater/Scripts/Action.psm1'
+. (Resolve-JobsScriptLayoutPath (Join-Path $project '【WindowsOS】JobsFlutterPubGet/Scripts/SdkDownloadOutput.ps1'))
 foreach ($name in @('JobsFlutterPubGet', 'JobsCodeGraphUpdater', 'JobsGitEmptyCommitPusher')) {
     $tokens = $null
     $errors = $null
-    $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project ($name + '/Scripts/Action.psm1')), [ref]$tokens, [ref]$errors)
+    $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project ('【WindowsOS】' + $name + '/Scripts/Action.psm1')), [ref]$tokens, [ref]$errors)
     if ($errors) { throw ($errors | Out-String) }
     foreach ($definition in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
         if ($definition.Name -ne 'Invoke-JobsFeature') { . ([scriptblock]::Create($definition.Extent.Text)) }
@@ -400,6 +400,7 @@ try {
     foreach ($name in @('Assert-JobsCodeGraphHost', 'Get-JobsCodeGraphNodeTools', 'Get-JobsCodeGraphWinget',
         'Get-JobsCodeGraphCommand', 'Assert-JobsCodeGraphRuntime', 'Invoke-JobsCheckedProcess',
         'Repair-JobsCodeGraphNodeTools', 'Update-JobsCodeGraphSessionPath', 'Get-JobsGraphStatus',
+        'Invoke-JobsNativeWinget', 'Update-JobsWingetNativePath',
         'Find-JobsExecutable', 'Get-JobsPackageEntry', 'Read-Host')) {
         $definition = Get-Command $name
         $graphFunctions[$name] = if ($definition.CommandType -eq 'Function') { $definition.ScriptBlock } else { $null }
@@ -418,6 +419,7 @@ try {
             $script:runtimeChecks = 0
             $script:nodeRepairs = 0
             $script:statusChecks = 0
+            $script:priorGraphIndex = @{ state = 'complete'; reindexRecommended = $false }
             $script:runtimeFailure = ''
             $script:repairFailure = $false
             $script:graphConfirm = ''
@@ -446,7 +448,6 @@ try {
             param($Executable, $Arguments, $Directory, $TimeoutSeconds = 30, [switch]$Quiet)
             $script:graphCalls += [pscustomobject]@{ Executable = $Executable; Arguments = $Arguments; Directory = $Directory }
             $output = ''
-            if ($Arguments[0] -eq 'show' -and '--versions' -in $Arguments) { $output = $script:availableNodeVersions }
             if ($Arguments[0] -eq '--version') { $output = $script:healthNodeVersion }
             if ($Arguments[0] -eq '-e') { $output = $script:healthNodeDigest }
             if ($Arguments[0] -eq 'npm.js') {
@@ -456,6 +457,13 @@ try {
             }
             return [pscustomobject]@{ ExitCode = 0; StdOut = $output; StdErr = '' }
         }
+        function Invoke-JobsNativeWinget {
+            param($Winget, $Arguments)
+            $script:graphCalls += [pscustomobject]@{ Executable = $Winget; Arguments = $Arguments }
+            $output = if ($Arguments[0] -eq 'show' -and '--versions' -in $Arguments) { $script:availableNodeVersions } else { '' }
+            return [pscustomobject]@{ Code = 0; Text = $output }
+        }
+        function Update-JobsWingetNativePath { }
         function Repair-JobsCodeGraphNodeTools {
             param($Winget, $Directory)
             $script:nodeRepairs++
@@ -463,11 +471,19 @@ try {
             return @{ Node = 'node.exe'; NpmEntry = 'npm.js' }
         }
         function Update-JobsCodeGraphSessionPath { }
-        function Get-JobsGraphStatus { param($Command, $Directory, [switch]$Complete) $script:statusChecks++ }
+        function Get-JobsGraphStatus {
+            param($Command, $Directory, [switch]$Complete)
+            $script:statusChecks++
+            if (-not $Complete) { return @{ index = $script:priorGraphIndex } }
+        }
         function Read-Host { param($Prompt) return $script:graphConfirm }
 
         Reset-GraphFixture
-        Invoke-JobsCodeGraphAction $script:root 6>$null
+        $messages = @(Invoke-JobsCodeGraphAction $script:root 6>&1 | ForEach-Object { [string]$_ })
+        $sourceLine = 'CodeGraph 上游仓库：https://github.com/colbymchenry/codegraph'
+        Assert-True (@($messages -ceq $sourceLine).Count -eq 1) '健康 CLI 路径也显示一次官方上游仓库'
+        $sourceLog = @(Get-ChildItem -LiteralPath (Join-Path $script:root 'logs') -Filter '*.log' | Get-Content -Encoding UTF8)
+        Assert-True ($sourceLog.Count -eq 1 -and $sourceLog[0] -match ('^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ' + [regex]::Escape($sourceLine) + '$')) '日志原样保存公开地址且无终端控制码'
         Assert-True (($script:healthLayers -join ',') -eq 'PowerShell/.NET,Node/npm,WinGet') '健康 CLI 分支也体检每一层已有安装上游'
         Assert-True ($script:nodeRepairs -eq 0 -and $script:graphCalls.Count -eq 1) '健康随包运行时不强装缺失 Node/npm 或 WinGet'
         Assert-True ($script:graphCalls[0].Arguments[-3] -eq 'init' -and $script:graphCalls[0].Arguments[-1] -eq $script:root) '首次建图精确使用 init --yes 及目标绝对路径'
@@ -502,9 +518,19 @@ try {
         $existingGraph = Join-Path $script:root '.codegraph'
         [void][IO.Directory]::CreateDirectory($existingGraph)
         try {
-            Invoke-JobsCodeGraphAction $script:root 6>$null
+            $messages = @(Invoke-JobsCodeGraphAction $script:root 6>&1 | ForEach-Object { [string]$_ })
+            Assert-True (@($messages -like '代码地图更新完成：*').Count -eq 1 -and $messages[-1].EndsWith('（索引已完成，待处理变更和引用均为 0）')) '已有地图只显示一条核验后的完成状态'
             Assert-True ($script:graphCalls[0].Arguments[-2] -eq 'sync' -and $script:graphCalls[0].Arguments[-1] -eq $script:root) '已有地图同步精确目标'
             Assert-True ($script:statusChecks -eq 2) '已有地图写前核对身份，写后核对完成状态'
+            Reset-GraphFixture
+            $script:priorGraphIndex.reindexRecommended = $true
+            Invoke-JobsCodeGraphAction $script:root 6>$null
+            Assert-True ($script:graphCalls.Count -eq 1 -and $script:graphCalls[0].Arguments[-3] -eq 'index' -and $script:graphCalls[0].Arguments[-2] -eq '--quiet' -and $script:graphCalls[0].Arguments[-1] -eq $script:root) '引擎建议重建时直接全量索引精确目标并关闭额外配置询问'
+            Assert-True ($script:statusChecks -eq 2) '全量重建前后均核验地图状态'
+            Reset-GraphFixture
+            $script:priorGraphIndex.state = 'partial'
+            Invoke-JobsCodeGraphAction $script:root 6>$null
+            Assert-True ($script:graphCalls.Count -eq 1 -and $script:graphCalls[0].Arguments[-3] -eq 'index') '引擎版本当前但索引不完整时全量重建'
         } finally { [IO.Directory]::Delete($existingGraph) }
 
         Reset-GraphFixture
@@ -522,7 +548,7 @@ try {
         Reset-GraphFixture
         $script:graphConfirm = $null
         Assert-Throws { & $graphFunctions['Repair-JobsCodeGraphNodeTools'] 'winget.exe' $script:root 6>$null } '非交互EOF不默认为安装确认'
-        Assert-True ($script:graphCalls.Count -eq 2) '无确认时仅查询来源而不安装'
+        Assert-True ($script:graphCalls.Count -eq 0) '无确认时不调用 WinGet'
 
         function Find-JobsExecutable { param($Name, $Candidates) return (Join-Path $script:root 'node.exe') }
         function Get-JobsPackageEntry { param($PackageDirectory, $PackageName, $CommandName) return 'npm.js' }
@@ -594,12 +620,32 @@ try {
             $create = 'const {DatabaseSync}=require("node:sqlite");const db=new DatabaseSync(process.argv[1]);db.exec("CREATE TABLE nodes(id TEXT)");db.close();'
             [void](Invoke-JobsCheckedProcess $node.Source @('-e', $create, $database) $script:root -Quiet)
             $fakeCli = Join-Path $script:root 'status.js'
-            $status = @{ initialized = $true; version = '1.6.2'; projectPath = $target; indexPath = $graph; lastIndexed = '2026-10-18T00:00:00.000Z'; pendingChanges = @{ added = 0; modified = 0; removed = 0 }; index = @{ state = 'complete'; pendingRefs = 0 } }
+            $status = @{ initialized = $true; version = '1.6.2'; projectPath = $target; indexPath = $graph; lastIndexed = '2026-10-18T00:00:00.000Z'; pendingChanges = @{ added = 0; modified = 0; removed = 0 }; index = @{ state = 'complete'; pendingRefs = 0; reindexRecommended = $false } }
             [IO.File]::WriteAllText($fakeCli, 'console.log(JSON.stringify(' + ($status | ConvertTo-Json -Depth 5 -Compress) + '));')
             $command = @{ Executable = $node.Source; Prefix = @($fakeCli); SchemaNode = $node.Source }
             $before = (Get-FileHash -LiteralPath $database -Algorithm SHA256).Hash
-            Get-JobsGraphStatus $command $target -Complete
+            $verified = Get-JobsGraphStatus $command $target -Complete
+            Assert-True ($verified.index.state -eq 'complete') '真实 SQLite 和状态解析后返回已核验状态'
             Assert-True ((Get-FileHash -LiteralPath $database -Algorithm SHA256).Hash -eq $before) '节点表健康检查只读且不修改数据库'
+            $status.index.reindexRecommended = $true
+            [IO.File]::WriteAllText($fakeCli, 'console.log(JSON.stringify(' + ($status | ConvertTo-Json -Depth 5 -Compress) + '));')
+            Assert-Throws { Get-JobsGraphStatus $command $target -Complete } '完成核验拒绝仍建议重建的地图'
+            $status.index.reindexRecommended = $false
+            $status.index.state = 'partial'
+            [IO.File]::WriteAllText($fakeCli, 'console.log(JSON.stringify(' + ($status | ConvertTo-Json -Depth 5 -Compress) + '));')
+            Assert-Throws { Get-JobsGraphStatus $command $target -Complete } '完成核验拒绝依然缺漏的地图'
+            $status.index.state = 'complete'
+            $status.rebuildInProgress = $true
+            [IO.File]::WriteAllText($fakeCli, 'console.log(JSON.stringify(' + ($status | ConvertTo-Json -Depth 5 -Compress) + '));')
+            Assert-Throws { Get-JobsGraphStatus $command $target } '写入前拒绝已有重建进行中的地图'
+            $status.rebuildInProgress = $false
+            $status.index.filesWithParseErrors = 2
+            [IO.File]::WriteAllText($fakeCli, 'console.log(JSON.stringify(' + ($status | ConvertTo-Json -Depth 5 -Compress) + '));')
+            $messages = @(Get-JobsGraphStatus $command $target -Complete 6>&1 | ForEach-Object { [string]$_ })
+            Assert-True (@($messages -like '⚠ 仍有 2 个文件无法解析*').Count -eq 1) '完整索引的个别文件解析失败只提示一次覆盖告警'
+            $status.index.filesNeedingReindex = 1
+            [IO.File]::WriteAllText($fakeCli, 'console.log(JSON.stringify(' + ($status | ConvertTo-Json -Depth 5 -Compress) + '));')
+            Assert-Throws { Get-JobsGraphStatus $command $target -Complete } '文件待重索引仍阻止完成'
             $status.projectPath = $script:root
             [IO.File]::WriteAllText($fakeCli, 'console.log(JSON.stringify(' + ($status | ConvertTo-Json -Depth 5 -Compress) + '));')
             Assert-Throws { Get-JobsGraphStatus $command $target } '状态不得回退父项目'

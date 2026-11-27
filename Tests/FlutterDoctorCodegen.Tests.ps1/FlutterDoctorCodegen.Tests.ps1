@@ -436,7 +436,7 @@ ffigen:
     & $codegen { function script:Invoke-JobsFlutterTool { param($Executable, $Arguments, $Project); $script:Calls += 'failure'; throw 'fake pub get failed' }; $script:Calls = @() }
     Assert-FlutterThrows { & $codegen { param($Path) Invoke-JobsFlutterCodegenAction $Path } $project } '获取依赖失败向上抛出错误'
     Assert-Flutter (@(& $codegen { $script:Calls }).Count -eq 1) '首步失败立即停止，不能误报后续成功'
-    $actual = Import-Module (Join-Path $root 'JobsFlutterDoctor/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking
+    $actual = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterDoctor/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking
     $modules += $actual
     & $actual { function script:Write-JobsLog { param($Message) } }
     $fakeTool = Join-Path $temporary 'FakeTool.ps1'
@@ -449,7 +449,7 @@ ffigen:
     Assert-Flutter $true 'doctor 判定不误作用于其它子命令'
     $before = [IO.File]::ReadAllText($pubspec)
     $beforeFiles = @(Get-ChildItem -LiteralPath $env:LOCALAPPDATA -File -Recurse -ErrorAction SilentlyContinue).Count
-    & (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterCodegen/Scripts/Check.ps1')) -Target $project
+    & (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterCodegen/Scripts/Check.ps1')) -Target $project
     Assert-Flutter ([IO.File]::ReadAllText($pubspec) -ceq $before) '真实 Check 入口只读配置'
     Assert-Flutter (@(Get-ChildItem -LiteralPath $env:LOCALAPPDATA -File -Recurse -ErrorAction SilentlyContinue).Count -eq $beforeFiles) 'Check 缺配置诊断也不创建日志文件'
     Write-Host ('PASS: FlutterDoctorCodegen.Tests.ps1 (' + $script:assertions + ' assertions)')

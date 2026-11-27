@@ -353,17 +353,16 @@ try {
         }
         $plan = @(& $installer { param($Manifest, $Release, $PowerShell) Get-JobsPackageRegistryPlan -Manifest $Manifest -ReleasePath $Release -PowerShellPath $PowerShell -Enabled $true } $package $release (Join-Path $PSHOME 'powershell.exe'))
         $expected = 4
-        if ($package.DirectoryOnly) { $expected = 3 }
-        if ($package.Id -in @('flutter-run', 'flutter-package', 'flutter-doctor', 'flutter-codegen', 'git-rollback', 'open-sourcetree')) { $expected = 4 }
+        if ($package.Id -in @('flutter-package', 'flutter-doctor', 'flutter-codegen', 'git-rollback')) { $expected = 5 }
         if ($package.Id -in @('android-simulator-create', 'android-simulator-repair', 'harmony-simulator-create', 'harmony-simulator-repair')) { $expected = 2 }
         if ($package.Id -in @('run-authorize', 'run-authorization-revoke', 'file-content-viewer', 'file-hash', 'file-volumes')) { $expected = 2 }
-        if ($package.Id -eq 'command-shortcut-create') { $expected = 2 }
-        if ($package.Id -eq 'file-visibility') { $expected = 3 }
+        if ($package.Id -eq 'command-shortcut-create') { $expected = 3 }
+        if ($package.Id -in @('file-visibility', 'permanent-delete')) { $expected = 3 }
         if ($package.Id -eq 'hidden-files-toggle') { $expected = 2 }
         if ($package.Id -eq 'disk-space-info') { $expected = 6 }
-        if ($package.Id -in @('open-android-studio', 'open-vscode')) { $expected = 8 }
+        if ($package.Id -in @('open-android-studio', 'open-vscode')) { $expected = 9 }
         if ($package.Id -eq 'git-proxy-configure') { $expected = 1 }
-        if ($package.Id -eq 'flutter-tools') { $expected = 68 }
+        if ($package.Id -eq 'flutter-tools') { $expected = 85 }
         Assert-Architecture ($plan.Count -eq $expected) ('本包只注册自己的上下文：' + $package.Id)
         foreach ($item in $plan) {
             if ($package.Id -eq 'disk-space-info') {
@@ -421,9 +420,15 @@ try {
                 Assert-Architecture ($item.Key -cin $allowed) '所选项目隐藏属性仅登记本包文件/目录 handler 和 CLSID'
                 continue
             }
+            if ($package.Id -eq 'permanent-delete') {
+                $allowed = @('Software\Classes\*\shellex\ContextMenuHandlers\Jobs.WindowsExtension.permanent-delete', 'Software\Classes\Directory\shellex\ContextMenuHandlers\Jobs.WindowsExtension.permanent-delete', 'Software\Classes\CLSID\{79022A9C-59CF-485A-90D8-67C67EE7CE33}')
+                Assert-Architecture ($item.Key -cin $allowed) '永久删除仅登记本包文件/目录 handler 和 CLSID'
+                continue
+            }
             if ($package.Id -eq 'command-shortcut-create') {
                 $clsid = '{A29030C5-2C96-48BF-BBF2-75D80CC8AF80}'
-                Assert-Architecture ($item.Key -eq ('Software\Classes\Directory\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $package.Id) -or $item.Key -eq ('Software\Classes\CLSID\' + $clsid)) '脚本快捷入口仅注册目录 handler 与本包 CLSID'
+                $allowed = @('Directory', 'lnkfile') | ForEach-Object { 'Software\Classes\' + $_ + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $package.Id }
+                Assert-Architecture ($item.Key -cin $allowed -or $item.Key -eq ('Software\Classes\CLSID\' + $clsid)) '脚本快捷入口仅注册目录和快捷方式 handler 与本包 CLSID'
                 continue
             }
             if ($package.Id -in @('run-authorize', 'run-authorization-revoke', 'file-content-viewer', 'file-hash', 'file-volumes')) {
@@ -483,12 +488,12 @@ try {
     foreach ($name in @('Installer.psm1', 'Sync-PackageInfrastructure.ps1')) {
         Copy-Item -LiteralPath (Join-Path $root ('Scripts/' + $name)) -Destination $syncScripts
     }
-    $syncPackage = Join-Path $syncRoot 'JobsGitRemoteOpener'
+    $syncPackage = Join-Path $syncRoot '【WindowsOS】JobsGitRemoteOpener'
     [void][IO.Directory]::CreateDirectory((Join-Path $syncPackage 'Scripts'))
     $syncInvoke = Resolve-JobsScriptLayoutPath (Join-Path $syncPackage 'Scripts/Invoke.ps1')
-    Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsGitRemoteOpener/Scripts/Invoke.ps1')) -Destination $syncInvoke
+    Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsGitRemoteOpener/Scripts/Invoke.ps1')) -Destination $syncInvoke
     $invokeHash = (Get-FileHash -LiteralPath $syncInvoke).Hash
-    $syncManifest = Get-Content -LiteralPath (Join-Path $root 'JobsGitRemoteOpener/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $syncManifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsGitRemoteOpener/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $manifestJson = $syncManifest | ConvertTo-Json -Depth 10
     $catalogJson = '[{"Id":"open-git-remote","Name":"JobsGitRemoteOpener"}]'
     [IO.File]::WriteAllText((Join-Path $syncPackage 'Extension.json'), $manifestJson)
@@ -504,7 +509,7 @@ try {
         if ($invalid.ContainsKey('Name')) { $candidate.Name = $invalid.Name }
         if ($invalid.ContainsKey('CatalogId')) { $entry.Id = $invalid.CatalogId }
         if ($invalid.ContainsKey('CatalogName')) { $entry.Name = $invalid.CatalogName }
-        $candidateRoot = Join-Path $syncRoot $entry.Name
+        $candidateRoot = Join-Path $syncRoot ('【WindowsOS】' + $entry.Name)
         [void][IO.Directory]::CreateDirectory($candidateRoot)
         [IO.File]::WriteAllText((Join-Path $candidateRoot 'Extension.json'), ($candidate | ConvertTo-Json -Depth 10))
         [IO.File]::WriteAllText((Join-Path $syncRoot 'Extensions.json'), (ConvertTo-Json -InputObject @($entry)))

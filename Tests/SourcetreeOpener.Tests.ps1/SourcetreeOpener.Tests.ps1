@@ -283,7 +283,7 @@ $temporaryBase = [IO.Path]::GetTempPath()
 if ([IO.Directory]::Exists('/private/tmp')) { $temporaryBase = '/private/tmp' }
 $temporary = Join-Path $temporaryBase ('Sourcetree 中文 & [safe] ' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temporary)
-$module = Import-Module (Join-Path ${script:JobsLayoutSourcetreeOpenerTestsRoot} '../JobsSourcetreeOpener/Scripts/Action.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path ${script:JobsLayoutSourcetreeOpenerTestsRoot} '../【WindowsOS】JobsSourcetreeOpener/Scripts/Action.psm1') -PassThru -DisableNameChecking
 try {
     New-FixtureRepository $temporary
     $child = Join-Path $temporary 'child'
@@ -321,9 +321,9 @@ try {
     & $module { param($Target) Invoke-JobsFeature $Target } $child
     $launch = & $module { $script:Launch }
     Assert-Sourcetree ($launch.Count -eq 2 -and $launch[0] -eq $application -and $launch[1] -eq $child) '已安装时按原始参数打开内层仓库'
-    $native = Get-Content -LiteralPath (Join-Path ${script:JobsLayoutSourcetreeOpenerTestsRoot} '../JobsSourcetreeOpener/Scripts/ContextMenu.cpp') -Raw -Encoding UTF8
+    $native = Get-Content -LiteralPath (Join-Path ${script:JobsLayoutSourcetreeOpenerTestsRoot} '../【WindowsOS】JobsSourcetreeOpener/Scripts/ContextMenu.cpp') -Raw -Encoding UTF8
     Assert-Sourcetree (-not $native.Contains('InsertMenuW(') -and -not $native.Contains('CreateProcessW(')) '退役 COM 不插入菜单或派发旧命令'
-    $installer = Import-Module (Join-Path ${script:JobsLayoutSourcetreeOpenerTestsRoot} '../JobsSourcetreeOpener/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+    $installer = Import-Module (Join-Path ${script:JobsLayoutSourcetreeOpenerTestsRoot} '../【WindowsOS】JobsSourcetreeOpener/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
     $rejected = $false
     try { & $installer { Invoke-JobsPackageChange -PackagePath 'unused' -Mode Install } } catch { $rejected = $_.Exception.Message.Contains('已移除') }
     Assert-Sourcetree $rejected '旧独立包不能重新安装已移除的入口'

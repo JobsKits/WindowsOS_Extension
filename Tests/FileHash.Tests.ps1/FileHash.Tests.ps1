@@ -300,7 +300,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFileHashTestsRoot}
-. (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFileHasher/Scripts/FileHash.ps1'))
+. (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFileHasher/Scripts/FileHash.ps1'))
 $script:assertions = 0
 function Assert-Hash {
     param([bool]$Value, [string]$Why)
@@ -353,18 +353,18 @@ try {
     Assert-Hash (-not $safe.Contains([string][char]27) -and $safe.Contains('\u001B') -and $safe.Contains('\u000A')) 'terminal control characters displayed as text'
     function Set-JobsFileHashClipboard { param($Hash) throw 'clipboard fixture unavailable' }
     Throws-Hash { Invoke-JobsFileHash $target } 'clipboard failure propagates after digest is displayed'
-    $installer = Import-Module (Join-Path $root 'JobsFileHasher/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
-    $manifest = Get-Content -LiteralPath (Join-Path $root 'JobsFileHasher/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $installer = Import-Module (Join-Path $root '【WindowsOS】JobsFileHasher/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+    $manifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsFileHasher/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $plan = @(& $installer { param($Manifest) Get-JobsPackageRegistryPlan $Manifest '/fixture/release' 'powershell.exe' } $manifest)
     Assert-Hash ($plan.Count -eq 2 -and $plan[0].Key.Contains('Classes\*\shellex\')) 'native registration limited to file handler and independent CLSID'
     Assert-Hash ($plan[1].InProcServer.EndsWith('JobsFileHasherContextMenu.dll')) 'hash DLL has independent package identity'
     $release = Join-Path $temporary '独立运行版本'
-    & $installer { param($Package, $Destination) New-JobsPackageRelease $Package $Destination } (Join-Path $root 'JobsFileHasher') $release | Out-Null
+    & $installer { param($Package, $Destination) New-JobsPackageRelease $Package $Destination } (Join-Path $root '【WindowsOS】JobsFileHasher') $release | Out-Null
     foreach ($name in @('FileHash.ps1', 'FileHashTarget.h', 'ContextMenu.cpp', 'Action.psm1')) {
         Assert-Hash (Test-Path -LiteralPath (Join-Path $release ('Scripts/' + $name)) -PathType Leaf) ('standalone release includes hash source: ' + $name)
     }
     Assert-Hash (-not (Test-Path -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $release 'Scripts/FileViewer.ps1')))) 'hash release carries no file-content business'
-    $native = [IO.File]::ReadAllText((Join-Path $root 'JobsFileHasher/Scripts/ContextMenu.cpp'))
+    $native = [IO.File]::ReadAllText((Join-Path $root '【WindowsOS】JobsFileHasher/Scripts/ContextMenu.cpp'))
     Assert-Hash ($native.Contains('CREATE_NEW_CONSOLE') -and $native.Contains('-STA') -and $native.Contains('-Target ') -and -not $native.Contains('cmd.exe')) 'native entry opens a new STA console with argv transport'
     $action = Import-Module (Join-Path $release 'Scripts/Action.psm1') -PassThru -DisableNameChecking
     $captured = & $action {

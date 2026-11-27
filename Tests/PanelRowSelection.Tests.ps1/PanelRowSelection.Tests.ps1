@@ -133,6 +133,6 @@ Assert-Row ($s.FeatureRows.a.Check.Changes -eq 0) '即使没有Move事件，Up�
 $s=New-RowFixture;[void]$s.FeatureRows.a.Title.Send('Down','Left',4,6);$s.FeatureRows.a.Check.Top=120;$s.FeatureRows.a.Title.Top=120;[void]$s.FeatureRows.a.Title.Send('Up','Left',4,6)
 Assert-Row ($s.FeatureRows.a.Check.Changes -eq 0) '按下后布局变化不能切换旧位置候选'
 $source=Join-Path $root 'Scripts/Installer.psm1';$hash=(Get-FileHash $source).Hash
-$copies=@((Join-Path $root 'Scripts/SelectionPanel.psm1'),(Join-Path $root 'Infrastructure/SelectionPanel.psm1'))+@(Get-ChildItem $root -Directory -Filter Jobs*|ForEach-Object{Join-Path $_.FullName 'Scripts/SelectionPanel.psm1'}|Where-Object{[IO.File]::Exists($_)})
+$copies=@((Join-Path $root 'Scripts/SelectionPanel.psm1'),(Join-Path $root 'Infrastructure/SelectionPanel.psm1'))+@(Get-ChildItem $root -Directory -Filter '【WindowsOS】Jobs*'|ForEach-Object{Join-Path $_.FullName 'Scripts/SelectionPanel.psm1'}|Where-Object{[IO.File]::Exists($_)})
 foreach($copy in $copies){Assert-Row ((Get-FileHash $copy).Hash -ceq $hash) '38份管理面板保持同源'}
 Write-Host ('PASS: PanelRowSelection.Tests.ps1 ('+$script:checks+' assertions; native Windows input: False)')

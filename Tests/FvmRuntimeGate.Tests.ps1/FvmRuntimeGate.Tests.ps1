@@ -262,7 +262,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-. (Join-Path $root 'JobsFlutterTools/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
+. (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
 $temporary=Join-Path ([IO.Path]::GetTempPath()) ('JobsFvmRuntimeGate-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temporary)
 $script:checks=0;$script:acquired=0;$script:cancel=$false;$script:metadataStarted=$false

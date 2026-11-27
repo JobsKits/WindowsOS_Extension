@@ -12,7 +12,7 @@ constexpr DWORD FILE_ATTRIBUTE_DEVICE = 0x40;
 static DWORD attributes = 0;
 static unsigned probes = 0;
 static DWORD GetFileAttributesW(const wchar_t*) { ++probes; return attributes; }
-#include "../JobsFileContentViewer/Scripts/FileViewerTarget.h"
+#include "../【WindowsOS】JobsFileContentViewer/Scripts/FileViewerTarget.h"
 int main() {
     using namespace JobsFileViewer;
     unsigned count = 0;

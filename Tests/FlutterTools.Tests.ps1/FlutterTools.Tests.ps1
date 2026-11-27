@@ -4,7 +4,7 @@ $script:JobsLayoutFlutterToolsTestsRoot = $(if ([IO.Path]::GetFileName($PSScript
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $source = Split-Path -Parent ${script:JobsLayoutFlutterToolsTestsRoot}
-$root = Join-Path $source 'JobsFlutterTools'
+$root = Join-Path $source '【WindowsOS】JobsFlutterTools'
 $count = 0
 function Assert($value, $message) { $script:count++; if (-not $value) { throw $message } }
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('JobsFlutterToolsTest-' + [guid]::NewGuid().ToString('N'))
@@ -22,9 +22,10 @@ try {
  Assert ($off.Count -eq 5 -and @($off | Where-Object Enabled).Count -eq 0) 'uninstall only unified group, including file handler; does not resurrect old menus'
  $release = Join-Path $temp 'release'
  & $installer { param($p,$d) New-JobsPackageRelease -PackagePath $p -Destination $d } $root $release | Out-Null
- foreach ($path in @('Scripts/FlutterDependencyMigration.psm1/FlutterDependencyMigration.psm1','Scripts/FlutterDependencyMigration.dart','Scripts/ExtractFlutterDependencies.dart','Scripts/ImportFlutterDependencies.dart','Scripts/SetupVersion.json','Scripts/ProjectSetupLogTail.psm1','Scripts/ProjectSetup.psm1','Scripts/ProjectSetupRun.ps1','Scripts/ProjectSetupProcess.cs','Scripts/ProjectSetupProgress.psm1','Scripts/ProjectSetupWorker.ps1','Scripts/ProjectSetupDashboard.ps1','Scripts/FlutterProjectTools.dart','Scripts/Actions/run/Scripts/RunnerHost.cs','Scripts/Actions/extract/Scripts/ExtractFlutterDependencies.dart','Scripts/Actions/import-dependencies/Scripts/Action.psm1','Scripts/Actions/import-dependencies/Scripts/ImportFlutterDependencies.dart','Scripts/Actions/import-dependencies/Scripts/ExtractFlutterDependencies.dart','Scripts/Actions/import-dependencies/Scripts/Common.psm1','Scripts/Actions/import-dependencies/Extension.json','Scripts/Actions/android-support/Scripts/Action.psm1','Scripts/FlutterToolsMenu.h','Scripts/HarmonySdk.psm1','Scripts/CheckHarmonySdk.ps1')) {
+ foreach ($path in @('Scripts/FlutterDependencyMigration.psm1/FlutterDependencyMigration.psm1','Scripts/FlutterDependencyMigration.dart','Scripts/DependencyUpgrade/FlutterDependencyUpgrade.dart','Scripts/DependencyUpgrade/AndroidDependencyUpgrade.dart','Scripts/ExtractFlutterDependencies.dart','Scripts/ImportFlutterDependencies.dart','Scripts/SetupVersion.json','Scripts/ProjectSetupLogTail.psm1','Scripts/ProjectSetup.psm1','Scripts/ProjectSetupRun.ps1','Scripts/ProjectSetupProcess.cs','Scripts/ProjectSetupProgress.psm1','Scripts/ProjectSetupWorker.ps1','Scripts/ProjectSetupDashboard.ps1','Scripts/FlutterProjectTools.dart','Scripts/Actions/run/Scripts/RunnerHost.cs','Scripts/Actions/extract/Scripts/ExtractFlutterDependencies.dart','Scripts/Actions/import-dependencies/Scripts/Action.psm1','Scripts/Actions/import-dependencies/Scripts/ImportFlutterDependencies.dart','Scripts/Actions/import-dependencies/Scripts/ExtractFlutterDependencies.dart','Scripts/Actions/import-dependencies/Scripts/Common.psm1','Scripts/Actions/import-dependencies/Extension.json','Scripts/Actions/android-support/Scripts/Action.psm1','Scripts/FlutterToolsMenu.h','Scripts/HarmonySdk.psm1','Scripts/CheckHarmonySdk.ps1')) {
   Assert ([IO.File]::Exists((Join-Path $release $path))) ('complete self-contained release: '+$path)
-  Assert ((Get-FileHash (Join-Path $root $path)).Hash -eq (Get-FileHash (Join-Path $release $path)).Hash) ('copy integrity: '+$path)
+  $sourcePath = & $installer { param($relative) Resolve-JobsScriptLayoutPath $relative } (Join-Path $root $path)
+  Assert ((Get-FileHash -LiteralPath $sourcePath).Hash -eq (Get-FileHash -LiteralPath (Join-Path $release $path)).Hash) ('copy integrity: '+$path)
  }
  $action = Import-Module (Join-Path $release 'Scripts/Action.psm1') -PassThru -DisableNameChecking
  $project = Join-Path $temp 'fixture project'
@@ -41,6 +42,11 @@ try {
  [IO.File]::WriteAllText((Join-Path $project '.fvmrc'), '{"flutter":[]}')
  $blocked=$false;try { & $action { param($p) Get-JobsToolsFvm $p } $project } catch { $blocked=$true }
  Assert $blocked 'invalid FVM config cannot be healthy'
+ $upgradeActions = @('upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native')
+ foreach ($relative in @('Scripts/Invoke.ps1','Scripts/OpenCmd.ps1','Scripts/Action.psm1')) {
+  $content = [IO.File]::ReadAllText((Join-Path $release $relative))
+  foreach ($id in $upgradeActions) { Assert ($content.Contains("'" + $id + "'")) ('action whitelisted in ' + $relative + ': ' + $id) }
+ }
  $entries = @(Get-Content (Join-Path $source 'Extensions.json') -Raw | ConvertFrom-Json)
  Assert (@($entries | Where-Object { $_.Id -like 'flutter-*' }).Count -eq 1) 'catalog has one Flutter owner'
  Write-Host "PASS: $count Windows packaging/dispatch assertions (no registry changes)"

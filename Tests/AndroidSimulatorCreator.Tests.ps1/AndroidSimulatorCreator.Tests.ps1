@@ -271,7 +271,7 @@ $root = Split-Path -Parent ${script:JobsLayoutAndroidSimulatorCreatorTestsRoot}
 $script:assertions = 0
 function Assert-Android { param([bool]$Condition, [string]$Why) $script:assertions++; if (-not $Condition) { throw ('FAIL: ' + $Why) } }
 function Assert-AndroidThrows { param([scriptblock]$Action, [string]$Why) $threw = $false; try { & $Action | Out-Null } catch { $threw = $true }; Assert-Android $threw $Why }
-$package = Join-Path $root 'JobsAndroidSimulatorCreator'
+$package = Join-Path $root '【WindowsOS】JobsAndroidSimulatorCreator'
 $module = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
 $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ("JobsAndroid 中文 & 100% ' " + [guid]::NewGuid().ToString('N'))
@@ -394,6 +394,19 @@ system-images;android-36;android-tv;x86_64 | 1 | not phone
         $env:JOBS_FLUTTER_CREATED_DEVICE_FILE = $receipt
         & $module { function script:Start-JobsAndroidAvd { return 'emulator-5570' }; Invoke-JobsAndroidSimulatorAction desktop-fixture -Create }
         Assert-Android ([IO.File]::ReadAllText($receipt) -ceq "Android`temulator-5570`n") '创建并启动成功后才返回精确serial供Flutter承接'
+        [IO.File]::Delete($receipt)
+        & $module {
+            function script:Select-JobsAndroidRunnerConfiguration { param($Devices, $Images) return [pscustomobject]@{ Kind='Selected'; Device=$Devices[0]; Image=$Images[0] } }
+            $script:Inputs = 0
+            function script:Read-JobsAndroidInput {
+                $script:Inputs++
+                throw 'Flutter 集成入口无需重复确认'
+            }
+            try { Invoke-JobsAndroidSimulatorAction desktop-fixture -Create -RunAfterCreate }
+            finally { function script:Read-JobsAndroidInput { return '' } }
+        }
+        $name = & $module { $script:CreatedName }
+        Assert-Android ([IO.File]::ReadAllText($receipt) -ceq "Android`temulator-5570`t$name`n") 'Flutter 选定机型与系统后直接创建，回传精确 serial 和 AVD 名称'
         [IO.File]::Delete($receipt)
         & $module { $script:FailCreate = $true }
         Assert-AndroidThrows { & $module { Invoke-JobsAndroidSimulatorAction desktop-fixture -Create } } '创建失败仍保持失败码'

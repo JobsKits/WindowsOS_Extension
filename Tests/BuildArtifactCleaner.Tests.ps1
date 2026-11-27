@@ -34,7 +34,7 @@ $outside = Join-Path $temporaryBase ('JobsCleanOutside-' + [guid]::NewGuid().ToS
 try {
     # 验证独立包：只复制本包，不可回退到父仓库。
     $package = Join-Path $temporary 'JobsBuildArtifactCleaner'
-    Copy-Item -LiteralPath (Join-Path $repository 'JobsBuildArtifactCleaner') -Destination $package -Recurse
+    Copy-Item -LiteralPath (Join-Path $repository '【WindowsOS】JobsBuildArtifactCleaner') -Destination $package -Recurse
     $action = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
     & $action { function script:Read-Host { param($Prompt) 'CLEAN' } }
     $flutter = Join-Path $temporary 'Flutter project'

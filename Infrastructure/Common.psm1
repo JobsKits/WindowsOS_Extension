@@ -57,7 +57,47 @@ function Resolve-JobsTarget {
     if ($item.PSProvider.Name -ne 'FileSystem') {
         throw '右键目标必须是本地文件系统路径。'
     }
-    return $item.FullName
+    if ($item.PSIsContainer -or $item.Extension -ine '.lnk') {
+        return $item.FullName
+    }
+
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $shell = $null
+    try {
+        $shell = New-Object -ComObject WScript.Shell -ErrorAction Stop
+        while (-not $item.PSIsContainer -and $item.Extension -ieq '.lnk') {
+            if ($seen.Count -ge 32 -or -not $seen.Add($item.FullName)) {
+                throw '快捷方式包含循环或链接层数过多。'
+            }
+
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw '无法读取经过文件系统重解析点的快捷方式。'
+            }
+
+            # 只读取现有快捷方式的目标路径，不保存或执行快捷方式及其参数。
+            $shortcut = $null
+            try {
+                $shortcut = $shell.CreateShortcut($item.FullName)
+                $next = [string]$shortcut.TargetPath
+            } finally {
+                if ($null -ne $shortcut -and [Runtime.InteropServices.Marshal]::IsComObject($shortcut)) {
+                    [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shortcut)
+                }
+            }
+            if ($next -notmatch '^(?:[a-z]:\\|\\\\(?![.?]\\)|\\\\\?\\(?:[a-z]:\\|UNC\\))') {
+                throw '快捷方式没有可用的文件或文件夹目标。'
+            }
+            $item = Get-Item -LiteralPath $next -Force -ErrorAction Stop
+            if ($item.PSProvider.Name -ne 'FileSystem') {
+                throw '快捷方式目标必须是文件系统路径。'
+            }
+        }
+        return $item.FullName
+    } finally {
+        if ($null -ne $shell -and [Runtime.InteropServices.Marshal]::IsComObject($shell)) {
+            [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
+        }
+    }
 }
 
 function Get-JobsDirectory {

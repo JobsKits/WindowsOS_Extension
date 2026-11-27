@@ -16,7 +16,7 @@ clang++ -std=c++14 -Wall -Wextra -Werror \
 "${TMPDIR:-/tmp}/jobs-desktop-menu-order-tests"
 ```
 
-边界声明复用[磁盘菜单既有测试声明](../../JobsDiskSpaceInfo/Tests/ContextMenuFreshnessTests.cpp/Win32Stubs/windows.h)，并补充本测试所需桌面接口；它们不能进入发布包。六个生产包的头文件须逐字节一致，原生构建仍只依赖 Windows SDK，发布器将本包头文件随源码复制后编译，不访问兄弟包。
+边界声明复用[磁盘菜单既有测试声明](../../【WindowsOS】JobsDiskSpaceInfo/Tests/ContextMenuFreshnessTests.cpp/Win32Stubs/windows.h)，并补充本测试所需桌面接口；它们不能进入发布包。六个生产包的头文件须逐字节一致，原生构建仍只依赖 Windows SDK，发布器将本包头文件随源码复制后编译，不访问兄弟包。
 
 上述检查通过不等于 Windows MSVC／Explorer 实机通过。相关六包须一起安装／更新以采用共同协议；旧版独立 handler 没有标记，混用不能保证整体排序。目标机另验不同安装顺序、停用／卸载部分功能、反复重开菜单及各项实际点击。macOS 的 FinderSync 跨进程菜单不能套用此 HMENU 实现。
 

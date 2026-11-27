@@ -304,11 +304,11 @@ $tempBase=if([Environment]::OSVersion.Platform-eq[PlatformID]::Win32NT){[IO.Path
 $temp=Join-Path $tempBase ('jobs-setup-version-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temp)
 $oldSession=$env:JOBS_SETUP_SESSION;$env:JOBS_SETUP_SESSION=$temp
-$module=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
-$progress=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupProgress.psm1') -PassThru -DisableNameChecking
+$module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+$progress=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupProgress.psm1') -PassThru -DisableNameChecking
 try{
  $tool=Get-JobsSetupVersion
- $metadata=Get-Content -LiteralPath (Join-Path $root 'JobsFlutterTools/Scripts/SetupVersion.json') -Raw|ConvertFrom-Json
+ $metadata=Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SetupVersion.json') -Raw|ConvertFrom-Json
  Assert ($tool.Version-ceq$metadata.version-and$tool.Build-ceq$metadata.build) '工具版号只有 SetupVersion.json 一个源'
  Assert ($tool.Label-ceq('v'+$metadata.version+' build '+$metadata.build)) '窗口同时显示语义版本与 build'
  Assert ((Get-JobsSetupVersion (Join-Path $temp 'missing.json')).Label-ceq'工具版本未检测') '缺失版本文件不伪造默认值'
@@ -406,18 +406,18 @@ try{
  Assert ($last.state-ceq'done'-and$last.version-ceq'AGP 8.12.2') '插件阶段真正传递实际解析版本'
  Assert ((&$module{$script:versionCommands-join','})-ceq'pub,help') 'pub get 先于构建插件配置解析'
  Assert (-not[IO.File]::Exists((&$module{$script:versionProbe}))) 'Gradle 完成后清理临时版本探针，不污染项目目录'
- $dashboard=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupDashboard.ps1')))
+ $dashboard=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupDashboard.ps1')))
  Assert ($dashboard.Contains("`$arrow.Text='>>>>>'")-and$dashboard.Contains("Drawing.Font('Consolas',9")) '里程碑 ASCII >>>>> 使用独立等宽连接符'
  Assert ($dashboard.Contains('Get-JobsSetupVersion')-and$dashboard.Contains('$toolVersion.Label')) '窗口版本只读取单文件版本源'
  Assert ($dashboard.Contains('$versionLabel.Visible=$false')-and$dashboard.Contains('$versionLabel.Visible=$true')-and$dashboard.Contains('$toolTips.SetToolTip($versionLabel')) '实际版本独立小字显示且完整 tooltip 可访问，等待时不占空行'
- $run=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupRun.ps1')))
- $windowsTools=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupToolchains.ps1')))
+ $run=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupRun.ps1')))
+ $windowsTools=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupToolchains.ps1')))
  Assert ($windowsTools.Contains("'installationVersion'")-and$windowsTools.Contains('VC/Tools/MSVC')-and$windowsTools.Contains('Windows Kits/10')-and$windowsTools.Contains("Join-Path `$sdkRoot 'Include'")) 'Windows C++ 版本取本机 VS/MSVC/SDK 清单'
  Assert ($run.Contains('FileVersionInfo')-and$run.Contains('Get-JobsSetupBrowserVersion')) '浏览器读取已安装二进制版本，不启动浏览器冒充探测'
  Assert ($dashboard.Contains('Windows.Forms.SplitContainer')-and$dashboard.Contains('Orientation]::Horizontal')-and$dashboard.Contains('$split.IsSplitterFixed=$false')) '上下区域使用真实可拖动水平分隔'
  Assert ($dashboard.Contains('$split.Panel1MinSize=64')-and$dashboard.Contains('$split.Panel2MinSize=180')-and$dashboard.Contains('$split.Add_SplitterMoved($resize)')-and$dashboard.Contains('FixedPanel]::Panel1')) '流程紧凑且保留真实分隔拖动和原生控制台 resize'
  Assert ($dashboard.Contains("`$title.Text='一键配置 Flutter 项目'")-and$dashboard.Contains('$nodeTitle.Text=$groups[$g][$j+1]')-and$dashboard.Contains('$activityTimer.Interval=350')) '窗口与节点标题独立显示，活动状态每350毫秒刷新'
- $process=[IO.File]::ReadAllText((Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupProcess.cs'))
+ $process=[IO.File]::ReadAllText((Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupProcess.cs'))
  Assert (-not$process.Contains('WaitHandle.WaitAll')-and$process.Contains('outDone.WaitOne(timeout)')-and$process.Contains('errDone.WaitOne(remaining)')) 'Framework STA 排空不使用多句柄 WaitAll，沿用单一超时预算'
  Assert (-not$process.Contains('Kill(true)')-and-not$process.Contains('ArgumentList')) '日志采集没有 .NET Core 专用进程 API'
  Write-Host ('PASS: FlutterProjectSetupVersion.Tests.ps1 ('+$count+' assertions; fixture-only, no SDK installation or native GUI)')

@@ -406,7 +406,7 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     $empty = Invoke-TestWorker @()
     Assert-Management ($empty.ExitCode -ne 0 -and $empty.Events.Count -eq 0) '全局计划为空时立即停止，不开始任何包'
     Write-Host 'CHECKPOINT: isolated workers completed, checking launchers'
-    foreach ($folder in Get-ChildItem $root -Directory | Where-Object { $_.Name -like 'Jobs*' -and (Test-Path (Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Manage.ps1'))) }) {
+    foreach ($folder in Get-ChildItem $root -Directory | Where-Object { $_.Name -like '【WindowsOS】Jobs*' -and (Test-Path (Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Manage.ps1'))) }) {
         $vbs = Get-Content -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $folder.FullName 'Manage.vbs')) -Raw
         $cmd = Get-Content -LiteralPath (Join-Path $folder.FullName 'Manage.cmd') -Raw
         $code = @($cmd -split '\r?\n' | Where-Object { $_ -notmatch '^\s*(rem\b|::)' }) -join "`n"
@@ -420,9 +420,12 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
         [Windows.Forms.Application]::SetUnhandledExceptionMode([Windows.Forms.UnhandledExceptionMode]::ThrowException)
         # 真实 CMD / WScript 链只启动临时假界面进程，验证启动脚本不会等待其任务结束。
         Write-Host 'CHECKPOINT: starting real CMD and WScript fixture'
-        $launcherRoot = Join-Path $temp 'CMD 启动 中文'
+        $launcherRoot = Join-Path $temp 'CMD 启动 中文 ! (迁移)'
+        $launcherName = '【Windows】🧩管理资源管理器扩展'
+        $launcherCmd = $launcherName + '.cmd'
+        $launcherVbs = $launcherName + '.vbs'
         $fakeManager = @'
-$directory = Split-Path -Parent $PSScriptRoot
+$directory = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 [IO.File]::WriteAllText((Join-Path $directory 'started'), 'ready')
 $deadline = [DateTime]::UtcNow.AddSeconds(15)
 while (-not [IO.File]::Exists((Join-Path $directory 'release')) -and [DateTime]::UtcNow -lt $deadline) {
@@ -430,12 +433,13 @@ while (-not [IO.File]::Exists((Join-Path $directory 'release')) -and [DateTime]:
 }
 [IO.File]::WriteAllText((Join-Path $directory 'finished'), 'done')
 '@
-        Write-TestFile (Resolve-JobsScriptLayoutPath (Join-Path $launcherRoot 'Scripts/Manage.ps1')) $fakeManager
-        Copy-Item -LiteralPath (Join-Path $root 'Infrastructure/Manage.cmd') -Destination (Join-Path $launcherRoot 'Manage.cmd')
-        Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root 'Infrastructure/Manage.vbs')) -Destination (Resolve-JobsScriptLayoutPath (Join-Path $launcherRoot 'Manage.vbs'))
+        Write-TestFile (Join-Path $launcherRoot 'Scripts/Manage.ps1/Manage.ps1') $fakeManager
+        Copy-Item -LiteralPath (Join-Path $root $launcherCmd) -Destination (Join-Path $launcherRoot $launcherCmd)
+        Copy-Item -LiteralPath (Join-Path $root $launcherVbs) -Destination (Join-Path $launcherRoot $launcherVbs) -Recurse
         $launchStart = New-Object Diagnostics.ProcessStartInfo
         $launchStart.FileName = Join-Path $env:SystemRoot 'System32/cmd.exe'
-        $launchStart.Arguments = '/d /c ""' + (Join-Path $launcherRoot 'Manage.cmd') + '""'
+        $launchStart.Arguments = '/d /c ""' + (Join-Path $launcherRoot $launcherCmd) + '""'
+        $launchStart.WorkingDirectory = $temp
         $launchStart.UseShellExecute = $false
         $launchStart.CreateNoWindow = $true
         $launch = [Diagnostics.Process]::Start($launchStart)

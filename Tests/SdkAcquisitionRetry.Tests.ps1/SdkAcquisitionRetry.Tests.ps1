@@ -34,7 +34,7 @@ function Convert-JobsReleaseLayoutRelativePath {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-. (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/SdkDownloadOutput.ps1'))
+. (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadOutput.ps1'))
 if ($CancelProbe) {
     [void](Invoke-JobsSdkAcquire -Operation {
         [IO.File]::AppendAllText($ProbePath,"attempt`n")
@@ -141,7 +141,7 @@ public sealed class JobsResumeFixture : IDisposable {
         Assert-Retry (@(Get-ChildItem -LiteralPath $temporary -Filter 'checksum-sdk.zip.invalid-*').Count -eq 1) '坏包独立保留，不污染续传缓存'
     }finally{$server.Dispose()}
     # 官方 Windows SDK 安装命令幂等重试，退出0仍须检查真实组件。
-    . (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupToolchains.ps1'))
+    . (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupToolchains.ps1'))
     $savedProgramFiles=${env:ProgramFiles(x86)}
     ${env:ProgramFiles(x86)}=$temporary
     $installer=Join-Path $temporary 'Microsoft Visual Studio/Installer/setup.exe'
@@ -178,7 +178,7 @@ public sealed class JobsResumeFixture : IDisposable {
         ${env:ProgramFiles(x86)}=$savedProgramFiles
         Remove-Item Function:Start-Sleep,Function:Import-Module
     }
-    $fvm=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $fvm=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
     try {
         $count=& $fvm {
             param($Temporary)
@@ -199,11 +199,11 @@ public sealed class JobsResumeFixture : IDisposable {
     }finally{Remove-Module $fvm}
     $machine=ConvertFrom-JobsSdkMachineOutput "Building {fixture}`n{`"frameworkVersion`":`"3.38.4`"}"
     Assert-Retry ($machine.frameworkVersion -ceq '3.38.4') 'SDK自举杂散输出不污染末尾机器版本响应'
-    $hash=(Get-FileHash -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/SdkDownloadOutput.ps1')) -Algorithm SHA256).Hash
+    $hash=(Get-FileHash -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadOutput.ps1')) -Algorithm SHA256).Hash
     foreach($copy in @(Get-ChildItem -LiteralPath $root -Filter SdkDownloadOutput.ps1 -Recurse -File)) {
         Assert-Retry ((Get-FileHash -LiteralPath $copy.FullName -Algorithm SHA256).Hash -ceq $hash) ('helper副本一致：'+$copy.FullName)
     }
-    foreach($relative in @('JobsFlutterDoctor/Scripts/Action.psm1','JobsFlutterCodegen/Scripts/Action.psm1','JobsFlutterRunner/Scripts/Action.psm1','JobsFlutterTools/Scripts/ProjectSetup.psm1')){
+    foreach($relative in @('【WindowsOS】JobsFlutterDoctor/Scripts/Action.psm1','【WindowsOS】JobsFlutterCodegen/Scripts/Action.psm1','【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1','【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1')){
         $text=[IO.File]::ReadAllText((Join-Path $root $relative))
         Assert-Retry ($text.Contains('Invoke-JobsSdkAcquire')) ('获取入口已接入：'+$relative)
     }

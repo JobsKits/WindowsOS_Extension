@@ -211,7 +211,7 @@ Assert-Virtual ($providerCalls.Count-eq0) '对象替换夹具只使用已知绝�
 [void][IO.Directory]::CreateDirectory($temporary)
 $primaryFailure=$false
 try {
-    foreach($relative in @('JobsFlutterRunner/Scripts/Action.psm1','JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
+    foreach($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
         $path=Join-Path $root $relative
         Test-VirtualAndroidIdentityCatch $path $temporary
         Test-VirtualMetadataAndMenuBoundaries $path

@@ -301,7 +301,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutRunPermissionsTestsRoot}
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('JobsRunPermissions-' + [guid]::NewGuid().ToString('N'))
-$module = Import-Module (Join-Path $root 'JobsRunAuthorizer/Scripts/Action.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】JobsRunAuthorizer/Scripts/Action.psm1') -PassThru -DisableNameChecking
 $script:count = 0
 function Assert { param([bool]$Value, [string]$Why); if (-not $Value) { throw ('FAIL: ' + $Why) }; $script:count++ }
 function Throws { param([scriptblock]$Body, [string]$Why); $caught = $false; try { & $Body | Out-Null } catch { $caught = $true }; Assert $caught $Why }
@@ -314,21 +314,23 @@ function New-Fixture {
 }
 try {
     [void][IO.Directory]::CreateDirectory($temporary)
-    $core = Join-Path $root 'JobsRunAuthorizer/Scripts/RunPermissionFile.cs'
+    $core = Join-Path $root '【WindowsOS】JobsRunAuthorizer/Scripts/RunPermissionFile.cs'
     Add-Type -Path $core
     Assert ($null -ne ('Jobs.RunPermissionFile' -as [type])) 'native handle core compiles'
     $native = [IO.File]::ReadAllText($core)
     Assert ($native -notmatch 'IsExecutablePath') 'backend accepts ordinary single files without extension filtering'
-    . (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsRunAuthorizer/Scripts/TerminalLauncher.ps1'))
+    . (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsRunAuthorizer/Scripts/TerminalLauncher.ps1'))
     $transportTarget = Join-Path $temporary '脚本 & 100% !.exe'
     [IO.File]::WriteAllText($transportTarget, 'inert transport fixture')
-    $start = New-JobsPermissionTerminalStart $transportTarget (Join-Path $root 'JobsRunAuthorizer/Scripts') $temporary 'powershell.exe'
+    $start = New-JobsPermissionTerminalStart $transportTarget (Join-Path $root '【WindowsOS】JobsRunAuthorizer/Scripts') $temporary 'powershell.exe'
     Assert ($start.WorkingDirectory -ceq (Get-Item -LiteralPath $transportTarget).DirectoryName) 'single-file terminal starts in parent directory, never file path'
     Assert ($start.EnvironmentVariables['JOBS_RUN_PERMISSION_TARGET'] -ceq $transportTarget -and -not $start.Arguments.Contains($transportTarget)) 'CMD keeps metacharacter file path in process environment'
     Assert ($start.Arguments.StartsWith('/d /v:off /k ') -and -not $start.UseShellExecute) 'fixed transport disables delayed expansion and shell interpolation'
     Throws { New-JobsPermissionTerminalStart $temporary $root $temporary 'powershell.exe' } 'terminal refuses directory target'
     foreach ($name in @('RunPermissions.ps1', 'RunPermissionFile.cs', 'RunPermissionTarget.h')) {
-        Assert ((Get-FileHash -LiteralPath (Join-Path $root ('JobsRunAuthorizer/Scripts/' + $name))).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root ('JobsRunAuthorizationRevoker/Scripts/' + $name))).Hash) 'paired packages carry identical independent core'
+        $authorizer = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】JobsRunAuthorizer/Scripts/' + $name))
+        $revoker = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】JobsRunAuthorizationRevoker/Scripts/' + $name))
+        Assert ((Get-FileHash -LiteralPath $authorizer).Hash -ceq (Get-FileHash -LiteralPath $revoker).Hash) 'paired packages carry identical independent core'
     }
     & $module { function script:Get-JobsPermissionReplacement { param($Original, $Sid, $Allow); if ($Allow) { return $Original + '|Grant' }; return $Original + '|Revoke' } }
     $record = Join-Path $temporary 'fixture.json'
@@ -365,7 +367,7 @@ try {
     & $module { param($File, $Record) Invoke-JobsPermissionChange $File 'fixture-sid' Grant $Record } $file $prepared
     Assert ($file.Sddl -ceq 'base|Grant') 'interrupted applied Prepared state can switch without stacking ACEs'
     Remove-Module $module
-    $module = Import-Module (Join-Path $root 'JobsRunAuthorizer/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $module = Import-Module (Join-Path $root '【WindowsOS】JobsRunAuthorizer/Scripts/Action.psm1') -PassThru -DisableNameChecking
     if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
         $target = Join-Path $temporary '普通文件 & 100%.txt'
         [IO.File]::WriteAllText($target, 'inert fixture, never executed')
@@ -406,8 +408,8 @@ try {
         Write-Host 'Windows temporary NTFS ACL behavior verified; no user file or executable launch.'
     } else { Write-Host 'SKIP: real NTFS ACL/API branch requires Windows; native compile and isolated transaction tests completed.' }
     foreach ($name in @('JobsRunAuthorizer', 'JobsRunAuthorizationRevoker')) {
-        $installer = Import-Module (Join-Path $root ($name + '/Scripts/PackageInstaller.psm1')) -PassThru -DisableNameChecking
-        $manifest = Get-Content -LiteralPath (Join-Path $root ($name + '/Extension.json')) -Raw -Encoding UTF8 | ConvertFrom-Json
+        $installer = Import-Module (Join-Path $root ('【WindowsOS】' + $name + '/Scripts/PackageInstaller.psm1')) -PassThru -DisableNameChecking
+        $manifest = Get-Content -LiteralPath (Join-Path $root ('【WindowsOS】' + $name + '/Extension.json')) -Raw -Encoding UTF8 | ConvertFrom-Json
         $plan = @(& $installer { param($Manifest) Get-JobsPackageRegistryPlan $Manifest '/temporary/release' 'powershell.exe' } $manifest)
         Assert ($plan.Count -eq 2 -and $plan[0].Key.Contains('Classes\*\shellex\')) 'single-file native registration only'
     }

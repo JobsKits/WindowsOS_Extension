@@ -307,9 +307,9 @@ if(-not$dart){throw '此数据链回归需要现有Dart，可通过JOBS_TEST_DAR
 $base=if([Environment]::OSVersion.Platform-eq[PlatformID]::Win32NT){[IO.Path]::GetTempPath()}else{'/private/tmp'}
 $temp=Join-Path $base ('jobs-archive-published-chain-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temp)
-$installer=Import-Module (Join-Path $root 'JobsFlutterTools/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+$installer=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 $package=Join-Path $temp '发布包 中文 & spaces'
-&$installer {param($p,$d)New-JobsPackageRelease -PackagePath $p -Destination $d} (Join-Path $root 'JobsFlutterTools') $package|Out-Null
+&$installer {param($p,$d)New-JobsPackageRelease -PackagePath $p -Destination $d} (Join-Path $root '【WindowsOS】JobsFlutterTools') $package|Out-Null
 $module=Import-Module (Join-Path $package 'Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
 $project=Join-Path $temp '项目 with spaces'
 $target=Join-Path $project 'build/windows'

@@ -292,7 +292,7 @@ try {
     [IO.File]::WriteAllText($config, $original, (New-Object Text.UTF8Encoding($false)))
     [IO.File]::WriteAllText((Join-Path $env:ANDROID_AVD_HOME 'Demo.ini'), ('path=' + $directory + "`n"))
     [IO.File]::WriteAllText((Join-Path $directory 'userdata-qemu.img'), 'userdata fixture preserve me')
-    $module = Import-Module (Join-Path $root 'JobsAndroidSimulatorRepairer/Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
+    $module = Import-Module (Join-Path $root '【WindowsOS】JobsAndroidSimulatorRepairer/Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
     & $module {
         $script:Commands = @(); $script:Logs = @(); $script:Qemu = '1'; $script:Avd = 'Demo'; $script:Location = 2
         $script:FreeKB = 1024000; $script:Approve = $true; $script:MutationFailure = $false; $script:UninstallOutput = 'Success'; $script:PackagePresent = $true
@@ -493,14 +493,14 @@ try {
     & $module { $script:FreeKB = 1024; $script:Commands = @() }
     Assert-RepairerThrows { & $module { Invoke-JobsAndroidRepair -Check } } 'Check低空间返回失败而非假成功'
     Assert-Repairer (& $module { @($script:Commands | Where-Object { $_ -match 'set-install-location|uninstall|compile|emu kill' }).Count -eq 0 }) 'Check异常也不执行修复写命令'
-    $manifest = Get-Content -LiteralPath (Join-Path $root 'JobsAndroidSimulatorRepairer/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    $installer = Import-Module (Join-Path $root 'JobsAndroidSimulatorRepairer/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking -Force
+    $manifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsAndroidSimulatorRepairer/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $installer = Import-Module (Join-Path $root '【WindowsOS】JobsAndroidSimulatorRepairer/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking -Force
     $plan = @(& $installer { param($Manifest,$Release) Get-JobsPackageRegistryPlan $Manifest $Release 'powershell.exe' } $manifest (Join-Path $temporary 'release'))
     Assert-Repairer ($plan.Count -eq 2) '安装仅包含一个桌面handler与独立CLSID'
     Assert-Repairer ($plan[0].Key -ceq 'Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Jobs.WindowsExtension.android-simulator-repair') '不注册所有目录背景'
     Assert-Repairer ($plan[1].InProcServer -like '*JobsAndroidSimulatorRepairerContextMenu.dll') '原生DLL属于独立修复包'
     Remove-Module $installer
-    foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $root 'JobsAndroidSimulatorRepairer/Scripts') -File | Where-Object { $_.Extension -in @('.ps1','.psm1') })) {
+    foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $root '【WindowsOS】JobsAndroidSimulatorRepairer/Scripts') -File | Where-Object { $_.Extension -in @('.ps1','.psm1') })) {
         $bytes = [IO.File]::ReadAllBytes($file.FullName)
         Assert-Repairer ($bytes.Length -gt 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) ('5.1中文源码UTF8 BOM：' + $file.Name)
         $tokens = $null; $errors = $null

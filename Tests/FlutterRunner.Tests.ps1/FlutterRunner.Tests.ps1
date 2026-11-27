@@ -300,7 +300,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFlutterRunnerTestsRoot}
-$package = Join-Path $root 'JobsFlutterRunner'
+$package = Join-Path $root '【WindowsOS】JobsFlutterRunner'
 $action = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
 $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 $script:assertions = 0
@@ -382,7 +382,7 @@ try {
     $commands = @($controls | ForEach-Object { (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).Command } | Sort-Object)
     Assert-Runner (($commands -join ',') -ceq 'reload,restart,stop') 'r / R / s 映射为独立命令'
     $manifest = Get-Content -LiteralPath (Join-Path $package 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    $toolsMenu=[IO.File]::ReadAllText((Join-Path $root 'JobsFlutterTools/Scripts/ContextMenu.cpp'))
+    $toolsMenu=[IO.File]::ReadAllText((Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ContextMenu.cpp'))
     $queryStart=$toolsMenu.IndexOf('HRESULT STDMETHODCALLTYPE QueryContextMenu(')
     $dartStart=$toolsMenu.IndexOf('if (IsDartTarget(target)) {',$queryStart)
     $groupStart=$toolsMenu.IndexOf('std::array<HMENU',$dartStart)

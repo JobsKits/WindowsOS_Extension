@@ -68,7 +68,7 @@ function Invoke-PreflightTests {
         $env:ANDROID_SDK_ROOT = $android
         $healthyDoctor = "[✓] Flutter (Channel stable, 3.47.8)`n[✓] Android toolchain - develop for Android devices`n[!] Xcode - unavailable on Windows`n[✓] Visual Studio - develop Windows apps`n[✓] Chrome - develop for web`n[!] Connected device (no devices available)"
         $healthyScope = '{"schemaVersion":1,"complete":true,"validators":[{"title":"Android toolchain - develop for Android devices","type":"success","statusInfo":"fixture","messages":[]},{"title":"Visual Studio - develop Windows apps","type":"success","statusInfo":"fixture","messages":[]},{"title":"Chrome - develop for web","type":"success","statusInfo":"fixture","messages":[]}]}'
-        foreach ($relative in @('JobsFlutterRunner/Scripts/Action.psm1', 'JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
+        foreach ($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1', '【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
             $module = Import-Module (Join-Path $root $relative) -Force -PassThru -DisableNameChecking
             $paths = &$module { Get-JobsRunnerPreflightAndroidPaths }
             Assert-Preflight ($paths.Sdk -ceq $android -and $paths.Tools -ceq (Split-Path -Parent $tools)) '复用现有Android定位器且不进入修复或创建流程'
@@ -214,7 +214,7 @@ function Invoke-PreflightTests {
                 Remove-Module $module
             }
         }
-        foreach ($relative in @('JobsFlutterRunner/Scripts/Action.psm1', 'JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
+        foreach ($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1', '【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
             $module=Import-Module (Join-Path $root $relative) -Force -PassThru -DisableNameChecking
             $usb=@(
                 [pscustomobject]@{FriendlyName='HDC Device';InstanceId='USB\VID_12D1&PID_1101\phone-ready'},
@@ -269,7 +269,7 @@ function Invoke-PreflightTests {
                 function script:Get-JobsSetupRunArguments { return @('run','--machine') }
                 function script:Read-JobsSetupInput { return 'RUN' }
                 function script:New-JobsSetupBatchStart { $script:LaunchCalls++;throw '不应越过体检进入启动器' }
-            } -ArgumentList (Resolve-JobsScriptLayoutPath (Join-Path $root 'JobsFlutterTools/Scripts/ProjectSetupRun.ps1')),$scenario
+            } -ArgumentList (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupRun.ps1')),$scenario
             $failed=$false
             try { &$setup { param($Project) Invoke-JobsSetupRunVerification $Project ([pscustomobject]@{Flutter='fixture'}) 'fzf' 'android' } $project } catch { $failed=$true }
             $counts=&$setup { @($script:GateCalls,$script:LaunchCalls,$script:DeviceCalls) }
@@ -279,7 +279,7 @@ function Invoke-PreflightTests {
             else{Assert-Preflight (-not$failed-and$counts[0]-eq0-and$counts[2]-eq0) '只准备模式不体检运行、不选择设备、不启动应用'}
             Remove-Module $setup
         }
-        foreach ($relative in @('JobsFlutterRunner/Scripts/Action.psm1','JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
+        foreach ($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
             $module=Import-Module (Join-Path $root $relative) -Force -PassThru -DisableNameChecking
             & $module {
                 $script:Rows=[Collections.Generic.List[object]]::new()
@@ -407,7 +407,7 @@ function Invoke-PreflightTests {
         $scripts=Join-Path $closure 'Scripts'
         $helper=Join-Path $scripts 'RunPreflight.ps1/RepairRunEnvironment.ps1/RepairRunEnvironment.ps1'
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $helper))
-        [IO.File]::Copy((Join-Path $root 'JobsFlutterRunner/Scripts/RunPreflight.ps1/RepairRunEnvironment.ps1/RepairRunEnvironment.ps1'),$helper)
+        [IO.File]::Copy((Join-Path $root '【WindowsOS】JobsFlutterRunner/Scripts/RunPreflight.ps1/RepairRunEnvironment.ps1/RepairRunEnvironment.ps1'),$helper)
         $hostPath=(Get-Process -Id $PID).Path
         $fake=@'
 . (Join-Path $PSScriptRoot 'RunPreflight.ps1/RepairRunEnvironment.ps1/RepairRunEnvironment.ps1')

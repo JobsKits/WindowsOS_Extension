@@ -269,7 +269,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFlutterRunnerAndroidTestsRoot}
-$path = Join-Path $root 'JobsFlutterRunner/Scripts/Action.psm1'
+$path = Join-Path $root '【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('JobsRunnerAndroid-' + [guid]::NewGuid().ToString('N'))
 $script:checks = 0
 function Assert-AndroidRunner {
@@ -356,7 +356,6 @@ try {
     & $module {
         $script:Answers = [Collections.Generic.Queue[string]]::new()
         $script:Answers.Enqueue('')
-        $script:Answers.Enqueue('')
         $script:Selections = [Collections.Generic.Queue[object]]::new()
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Back'; Index = -1 })
@@ -401,12 +400,11 @@ try {
         $script:Calls.Clear()
         $script:CreatedName = ''
         $script:Answers.Enqueue('')
-        $script:Answers.Enqueue('cancel')
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
-        $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
+        $script:Selections.Enqueue($null)
         $script:ImageInstalled = $false
     }
-    Assert-AndroidRunner ($null -eq (& $module { param($Sdk, $Project) New-JobsRunnerAndroidAvd $Sdk $Project @() } (Join-Path $temporary 'sdk') $project)) '最终确认取消'
+    Assert-AndroidRunner ($null -eq (& $module { param($Sdk, $Project) New-JobsRunnerAndroidAvd $Sdk $Project @() } (Join-Path $temporary 'sdk') $project)) '在系统镜像菜单取消'
     $calls = @(& $module { $script:Calls.ToArray() })
     Assert-AndroidRunner (@($calls | Where-Object { $_ -like '*--list --channel=0*' }).Count -eq 1) '缺少镜像读取官方稳定通道'
     Assert-AndroidRunner (@($calls | Where-Object { $_ -like '*--install*' -or $_ -like '*create avd*' }).Count -eq 0) '取消后不下载镜像不创建AVD'
@@ -414,13 +412,12 @@ try {
         $script:Calls.Clear()
         $script:CreatedName = ''
         $script:Answers.Enqueue('')
-        $script:Answers.Enqueue('')
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
     }
     $name = & $module { param($Sdk, $Project) New-JobsRunnerAndroidAvd $Sdk $Project @() } (Join-Path $temporary 'sdk') $project
     $calls = @(& $module { $script:Calls.ToArray() })
-    Assert-AndroidRunner (@($calls | Where-Object { $_ -like '*--install system-images;android-35;google_apis;x86_64' }).Count -eq 1) '确认后只下载所选镜像'
+    Assert-AndroidRunner (@($calls | Where-Object { $_ -like '*--install system-images;android-35;google_apis;x86_64' }).Count -eq 1) '选完型号与镜像后直接下载所选镜像，仅需初始准备确认'
     Assert-AndroidRunner ($calls.IndexOf('sdkmanager:--sdk_root=' + (Join-Path $temporary 'sdk') + ' --licenses') -lt $calls.IndexOf('sdkmanager:--sdk_root=' + (Join-Path $temporary 'sdk') + ' --install system-images;android-35;google_apis;x86_64')) '镜像安装前交由官方工具确认许可证'
     Remove-Module $module
 
@@ -476,7 +473,7 @@ try {
         function script:New-JobsRunnerSimulator { throw '取消不应创建模拟器' }
     }
     Assert-AndroidRunner ($null -eq (& $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project)) '无设备时仍可进入虚拟设备分组且取消不执行业务'
-    Assert-AndroidRunner ((& $module { $script:Labels[0] }) -ceq '目前已有的真实设备') '根菜单分组显示已有设备'
+    Assert-AndroidRunner ((& $module { $script:Labels[0] }) -ceq '目前已有的真实移动端设备') '根菜单分组显示已有设备'
     Assert-AndroidRunner ((& $module { $script:CreateLabels[1] }) -ceq 'Harmony 虚拟设备') '无ohos目录仍提供Harmony虚拟设备入口'
     Remove-Module $module
     $module = New-RunnerFixture

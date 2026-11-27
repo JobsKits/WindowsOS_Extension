@@ -47,7 +47,7 @@ Future<void> main() async {
     final configuredWorker = Platform.environment['JOBS_TEST_TOOLS_DIR'];
     final worker = configuredWorker == null
         ? File.fromUri(Platform.script).parent.parent.uri.resolve(
-            'JobsFlutterTools/Scripts/Actions/import-dependencies/Scripts/',
+            '【WindowsOS】JobsFlutterTools/Scripts/Actions/import-dependencies/Scripts/',
           )
         : Directory(configuredWorker).absolute.uri;
     final cache = '${root.path}/isolated-pub-cache';

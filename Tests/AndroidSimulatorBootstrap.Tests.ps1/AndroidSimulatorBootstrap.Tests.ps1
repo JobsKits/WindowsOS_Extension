@@ -271,7 +271,7 @@ $root = Split-Path -Parent ${script:JobsLayoutAndroidSimulatorBootstrapTestsRoot
 $script:assertions = 0
 function Assert-Bootstrap { param([bool]$Condition, [string]$Why) $script:assertions++; if (-not $Condition) { throw ('FAIL: ' + $Why) } }
 function Assert-BootstrapThrows { param([scriptblock]$Action, [string]$Why) $threw = $false; try { & $Action | Out-Null } catch { $threw = $true }; Assert-Bootstrap $threw $Why }
-$path = Join-Path $root 'JobsAndroidSimulatorCreator/Scripts/Action.psm1'
+$path = Join-Path $root '【WindowsOS】JobsAndroidSimulatorCreator/Scripts/Action.psm1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ("JobsAndroidBootstrap 中文 & 100% ' " + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temporary)
 $oldJavaHome = $env:JAVA_HOME; $oldAndroidHome = $env:ANDROID_HOME; $oldSdkRoot = $env:ANDROID_SDK_ROOT

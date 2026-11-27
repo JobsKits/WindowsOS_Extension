@@ -5,8 +5,8 @@ Created by Jobs on 2026年10月18日，星期日.
 每包独立事务，单包失败后继续其它所选包并显示各项结果；不联网、不提权、不改变系统执行策略。
 MAINTENANCE_INDEX（菜单与安装的唯一维护入口）
 - 总面板：Extensions.json 的 Id/Name -> Catalog.psm1/Get-JobsSelectableFeatures -> Installer.psm1/Show-JobsFeatureSelection。
-- 单项：<Name>/Extension.json -> Scripts/PackageInstaller.psm1；静态标题来自清单，原生标题/显隐来自 ContextMenu.cpp 或共享菜单表，Action.psm1 负责后台执行。
-- Flutter 多叶：JobsFlutterTools/Scripts/FeatureActions.psm1 管面板 ActionId/分组，FlutterToolsMenu.h 管原生标题；Catalog 只聚合为一个安装单元。
+- 单项：【WindowsOS】<Name>/Extension.json -> Scripts/PackageInstaller.psm1；静态标题来自清单，原生标题/显隐来自 ContextMenu.cpp 或共享菜单表，Action.psm1 负责后台执行。
+- Flutter 多叶：【WindowsOS】JobsFlutterTools/Scripts/FeatureActions.psm1 管面板 ActionId/分组，FlutterToolsMenu.h 管原生标题；Catalog 只聚合为一个安装单元。
 - 隐藏文件：JobsHiddenFilesToggler 的 HiddenFilesMenu.h 管全局状态/动态标题，Action.psm1 只写当前用户 Hidden；Show/Hide 明确传入，安装不切状态。
 - Sourcetree：open-sourcetree 已从总清单移除；旧 JobsSourcetreeOpener 只保留卸载兼容，原生 COM 不再插入菜单。
 - 查看文件：file-content-viewer -> JobsFileContentViewer；ContextMenu.cpp + FileViewerTarget.h 仅单个普通文件，Invoke.ps1 的可见控制台 -> Action.psm1 -> FileViewer.ps1 的阈值/编码确认与固定块只读输出。
@@ -371,7 +371,7 @@ function Open-ManagementSelection {
         $routeInstalled = @(Get-JobsManagementRouteInstalled -Packages $packages -DeploymentMode $Choice.DeploymentMode)
         Get-JobsPackageOperationPlan -Packages $packages -Selected @($Choice.Features) -Installed $routeInstalled -Mode $Choice.Mode
     }.GetNewClosure()
-    $choice = Show-JobsFeatureSelection -Packages $display -Selected $selected -Installed $installed -Mode $Mode -Preview:$Preview -BuildPlan $buildPlan -WorkerPath (Resolve-JobsScriptLayoutPath (Join-Path ${script:JobsLayoutManageRoot} 'ManagementWorker.ps1'))
+    $choice = Show-JobsFeatureSelection -Packages $display -Selected $selected -Installed $installed -Mode $Mode -Preview:$Preview -BuildPlan $buildPlan -PanelId 'all' -WorkerPath (Resolve-JobsScriptLayoutPath (Join-Path ${script:JobsLayoutManageRoot} 'ManagementWorker.ps1'))
     if ($Preview -and $null -ne $choice) { $choice | ConvertTo-Json -Depth 3 }
 }
 # 在同一入口作用域保留闭包捕获，面板按钮负责最终操作确认。

@@ -269,7 +269,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutHiddenFilesTestsRoot}
-$package = Join-Path $root 'JobsHiddenFilesToggler'
+$package = Join-Path $root '【WindowsOS】JobsHiddenFilesToggler'
 $module = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
 $script:count = 0
 function Assert { param([bool]$Value, [string]$Why); if (-not $Value) { throw ('FAIL: ' + $Why) }; $script:count++ }
