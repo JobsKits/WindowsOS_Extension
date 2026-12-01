@@ -18,8 +18,8 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| [ContextMenu.cpp](./ContextMenu.cpp) | 原生 CF_HDROP 多选菜单、身份快照、错误汇总；COM 异常转 HRESULT，选择最多 128 项。 |
-| [FileVisibility.h](./FileVisibility.h) | 仅 Hidden 位的句柄读写；拒绝根／链接／设备，保留属性与时间，写后身份核对及 Shell 通知。 |
+| [ContextMenu.cpp](./ContextMenu.cpp) | 读取原生 CF_HDROP 选区，解析快捷方式生成目标快照，并按实际插入顺序派发菜单命令；选择最多 128 项。 |
+| [FileVisibility.h](./FileVisibility.h) | 通过句柄读取实际目标的身份和 Hidden 位，计算可用菜单动作。只写 Hidden 位，保留其它属性和时间，写后核验身份并通知 Shell。 |
 | [FileVisibilityText.h](./FileVisibilityText.h)、[VisibilityRuntime.h](./VisibilityRuntime.h) | 十语文案、当前用户语言偏好及当前 DLL 精确注册归属核验。 |
 | [Build.ps1](./Build.ps1/README.md)、[ContextMenu.def](./ContextMenu.def) | 使用本机 MSVC／SDK 编译 DLL 及同一业务导出，不注册。 |
 | [Action.psm1](./Action.psm1)、[Invoke.ps1](./Invoke.ps1/README.md) | 显式 Hide／Show CLI 调同 DLL，不另写一套属性修改逻辑。 |

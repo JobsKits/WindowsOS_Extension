@@ -731,7 +731,16 @@ function Invoke-JobsRollbackMenu {
 # 首屏先说明和回车；之后才写日志及进入依赖检查和回退流程。
 function Invoke-JobsFeature {
     param([Parameter(Mandatory = $true)][string]$Target)
-    Write-Host 'Jobs | Git 提交回退（识别子Git）' -ForegroundColor Red
+    $title = $env:JOBS_CONTEXT_MENU_TITLE
+    if ([string]::IsNullOrWhiteSpace($title) -or $title -match '[\p{Cc}\p{Zl}\p{Zp}]') {
+        $title = 'Invoke.ps1｜Git 提交回退（识别子 Git）'
+    }
+    if (Test-JobsEnterChoiceColor) {
+        $escape = [string][char]27
+        [Console]::WriteLine($escape + '[1;31m' + $title + $escape + '[0m')
+    } else {
+        Write-Host $title
+    }
     Write-Host '仅处理目标所属最近工作树，支持子模块 / 嵌套仓库 / worktree；不递归重置子仓。'
     Write-Host 'soft 保留索引与工作区；hard 丢弃已跟踪变化，需另输入 YES。只读本地快照，不 fetch、不推送。'
     Write-Host ('日志：' + (Join-Path (Get-JobsInstallRoot) 'logs') + '；Ctrl+C 随时取消。')

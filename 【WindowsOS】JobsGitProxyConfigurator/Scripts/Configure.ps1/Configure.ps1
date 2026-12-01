@@ -429,7 +429,7 @@ $ErrorActionPreference='Stop'
 $interactiveMenu=($Mode -eq 'Menu')
 try {
     Write-Host 'Jobs Git 动态代理配置' -ForegroundColor Red
-    Write-Host '系统代理可达优先、不可达再直连；原始 Git 业务最多一次，不改系统代理/VPN/.gitconfig/项目 remote。'
+    Write-Host '系统代理可达优先、不可达再直连。推送可等待线路恢复后执行一次，Ctrl+C 取消等待。所选代理只传给本次 Git 及其子进程，退出即撤回。'
     Write-Host '仅当前用户 PATH 与专用运行态；精确备份、并发修改停止。Ctrl+C 取消；日志位于用户 LocalAppData 的 JobsGitNetworkStrategy。'
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or $PSVersionTable.PSEdition -ne 'Desktop') { throw '请在 Windows PowerShell 5.1 通过本包 CMD 入口运行。' }
     if ($Mode -in @('Menu','Restore') -and [Console]::IsInputRedirected) { throw '当前没有交互终端；未修改配置。' }

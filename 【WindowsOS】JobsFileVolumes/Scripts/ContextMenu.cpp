@@ -21,6 +21,10 @@ const CLSID CLSID_JobsFileVolumes = {0x6f7ba84c,0x324c,0x472c,{0xb6,0x18,0xb0,0x
 static HMODULE moduleHandle;
 static std::atomic<long> objects(0);
 
+static const wchar_t* ContextMenuTitle(bool merge) {
+    return merge ? L"🧩 合并分卷" : L"✂️ 拆分文件";
+}
+
 static std::wstring Quote(const std::wstring& value) {
     std::wstring result = L"\"";
     size_t slashes = 0;
@@ -123,7 +127,7 @@ public:
     HRESULT STDMETHODCALLTYPE QueryContextMenu(HMENU menu, UINT position, UINT first, UINT last, UINT flags) override {
         mergeAction = JobsFileVolumes::CanMerge(targets);
         if ((flags & CMF_DEFAULTONLY) || first > last || (!mergeAction && !JobsFileVolumes::CanSplit(targets))) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
-        if (!InsertMenuW(menu, position, MF_BYPOSITION | MF_STRING | MF_ENABLED, first, (mergeAction ? L"🧩 合并分卷" : L"✂️ 拆分文件"))) return HRESULT_FROM_WIN32(GetLastError());
+        if (!InsertMenuW(menu, position, MF_BYPOSITION | MF_STRING | MF_ENABLED, first, ContextMenuTitle(mergeAction))) return HRESULT_FROM_WIN32(GetLastError());
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 1);
     }
     HRESULT STDMETHODCALLTYPE InvokeCommand(CMINVOKECOMMANDINFO* info) override {
@@ -139,7 +143,8 @@ public:
         const std::wstring powershell = std::wstring(system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
         std::wstring request;
         if (!WriteSelection(targets, request)) return E_FAIL;
-        std::wstring command = Quote(powershell) + L" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Normal -File " + Quote(script) + L" -Mode " + (mergeAction ? L"Merge" : L"Split") + L" -Request " + Quote(request);
+        std::wstring command = Quote(powershell) + L" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Normal -File " + Quote(script) + L" -Mode " + (mergeAction ? L"Merge" : L"Split") + L" -Request " + Quote(request)
+            + L" -ContextMenuTitle " + Quote(ContextMenuTitle(mergeAction));
         STARTUPINFOW startup = {};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION process = {};

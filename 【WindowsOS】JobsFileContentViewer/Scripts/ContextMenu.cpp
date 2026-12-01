@@ -20,6 +20,7 @@
 const CLSID CLSID_JobsFileContentViewer = {0xdbc7884d,0xecd9,0x43cb,{0xa0,0x26,0xaf,0xd8,0xa9,0xbb,0xc2,0xa7}};
 static HMODULE moduleHandle;
 static std::atomic<long> objects(0);
+static constexpr wchar_t contextMenuTitle[] = L"📄 用终端查看文件内容";
 
 static bool IsFile(const std::wstring& path) {
     return JobsFileViewer::IsEligibleFile(path);
@@ -74,7 +75,7 @@ public:
     }
     HRESULT STDMETHODCALLTYPE QueryContextMenu(HMENU menu, UINT position, UINT first, UINT last, UINT flags) override {
         if ((flags & CMF_DEFAULTONLY) || first > last || !IsFile(target)) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
-        if (!InsertMenuW(menu, position, MF_BYPOSITION | MF_STRING | MF_ENABLED, first, L"📄 用终端查看文件内容")) return HRESULT_FROM_WIN32(GetLastError());
+        if (!InsertMenuW(menu, position, MF_BYPOSITION | MF_STRING | MF_ENABLED, first, contextMenuTitle)) return HRESULT_FROM_WIN32(GetLastError());
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 1);
     }
     HRESULT STDMETHODCALLTYPE InvokeCommand(CMINVOKECOMMANDINFO* info) override {
@@ -88,7 +89,9 @@ public:
         wchar_t system[32768];
         if (!GetSystemDirectoryW(system, 32768)) return E_FAIL;
         const std::wstring powershell = std::wstring(system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-        std::wstring command = Quote(powershell) + L" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Normal -File " + Quote(script) + L" -Target " + Quote(target);
+        std::wstring command = Quote(powershell) + L" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Normal -File " + Quote(script) + L" -Target " + Quote(target)
+            + L" -ContextMenuTitle " + Quote(contextMenuTitle);
+        if (command.size() >= 32767) return HRESULT_FROM_WIN32(ERROR_BAD_LENGTH);
         STARTUPINFOW startup = {};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION process = {};

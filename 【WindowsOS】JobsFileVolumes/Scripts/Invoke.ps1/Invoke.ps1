@@ -3,7 +3,8 @@
 # 只读取本包原生 handler 写入的精确选择清单，单次控制台处理整组。
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][ValidateSet('Split', 'Merge')][string]$Mode,
-    [Parameter(Mandatory = $true)][string]$Request)
+    [Parameter(Mandatory = $true)][string]$Request,
+    [string]$ContextMenuTitle)
 # 源包装与已发布 flat 布局共用路径，兼容旧收据且不跟随包装目录链接。
 function Resolve-JobsScriptLayoutPath {
     param([Parameter(Mandatory=$true)][string]$Path)
@@ -463,7 +464,16 @@ $exitCode = 0
 $previousEncoding = [Console]::OutputEncoding
 try {
     [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
-    Write-Host 'Jobs · 文件分卷合并 / 拆分' -ForegroundColor Red
+    $title = $ContextMenuTitle
+    if ([string]::IsNullOrWhiteSpace($title) -or $title -match '[\p{Cc}\p{Zl}\p{Zp}]') {
+        $title = [IO.Path]::GetFileName($PSCommandPath) + '｜文件分卷合并 / 拆分'
+    }
+    if (Test-JobsEnterChoiceColor) {
+        $escape = [string][char]27
+        [Console]::WriteLine($escape + '[1;31m' + $title + $escape + '[0m')
+    } else {
+        Write-Host $title
+    }
     Write-Host '1、只处理右键传入的精确选择，不扫描目录补齐分卷。'
     Write-Host '2、分卷采用 完整文件名@序号of总数；大小与 SHA-256 验证后发布，已有目标不覆盖。'
     Write-Host '3、只新增结果，始终保留源文件和分卷。失败候选保留，Ctrl+C 可停止。'

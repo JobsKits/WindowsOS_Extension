@@ -2,7 +2,7 @@
 
 本脚本是当前包内完整自包含的 Windows 实现，不读取环境配置仓库中的 `clean.command`、macOS 源码或其它功能包。需要 Windows PowerShell Desktop 5.1 与交互控制台，不提权，不下载工具，不注册菜单，不修改全局执行策略。
 
-从磁盘容量菜单点击后，系统 PowerShell 在独立控制台打开本脚本，结束后控制台保留供查看结果。也可从本目录运行 `powershell.exe -NoLogo -NoProfile -STA -File ./Clean.ps1`。`-Mode Plan -Category cache/history/build-apps/avd/shortcuts` 只预览；涉及工程时显式传入 `-ProjectRoot`。默认模式为 `Interactive`，非交互执行被拒绝；加载函数供隔离测试时不执行业务。
+从磁盘容量菜单点击后，系统 PowerShell 在独立控制台打开本脚本，结束后控制台保留供查看结果。也可从本目录运行 `powershell.exe -NoLogo -NoProfile -STA -File ./Clean.ps1`。`-Mode Plan -Category cache/history/build-apps/avd/android-cache/harmony-logs/shortcuts` 只预览；涉及工程时显式传入 `-ProjectRoot`。默认模式为 `Interactive`，非交互执行被拒绝；加载函数供隔离测试时不执行业务。
 
 交互启动先显示脚本自述，等待空回车确认。输入其他内容、输入结束或按 `Ctrl+C` 可在检查清理目录和扫描前取消。确认启动后，单独询问是否进入开发分组。只按回车进入，输入任意内容后回车跳过；输入结束取消整轮。进入后，使用已有健康的 `fzf` 选择组并收集该组候选。无健康 `fzf` 时保留整个开发阶段。
 
@@ -11,7 +11,9 @@
 | 原 macOS 开发组 | Windows 对应项与边界 |
 | --- | --- |
 | Device Support | 不适用，不查找或删除 Apple / Android SDK。 |
-| Simulators | 当前用户默认 `.android/avd` 中实体 `.avd` 目录确实缺失的精确 `.ini` 登记；不清理完整模拟器、共享镜像或 SDK。 |
+| Simulators · 失效 Android AVD 登记 | 当前用户默认 `.android/avd` 中实体 `.avd` 目录确实缺失的精确 `.ini` 登记，保留完整模拟器及共享资源。 |
+| Android 模拟器缓存 | 当前用户默认 `.android/avd` 中登记与配置匹配且无已保存快照的 AVD，仅列 `cache.img.qcow2` 或 `cache.img`。如存在覆盖层，先处理覆盖层，再次选择本组检查剩余底层。运行中的 Emulator / QEMU、设备锁、未知镜像文件头及自定义设备集或缓存路径均会保留对应项目。 |
+| 鸿蒙模拟器日志 | 使用现有 DevEco Emulator 的 `-list -details` 核对实例名称、UUID、配置与已停止状态。仅列 DevEco 报告且位于实例自身直属 `log` / `logs` 目录的 `.log` / `.log.N` 文件。全局、共享、链接及自定义日志目录均保留。 |
 | SwiftUI Previews | 不适用，不伪造 Apple API 或扫描同名目录。 |
 | DerivedData | 用户明确选择的 Flutter 根工程中 `build/windows/{x64,arm64,x86}/runner/{Debug,Profile,Release}` 且含实际 EXE 的标准输出。先完整备份，不清理任意 `build`、`.gradle`、`node_modules` 或依赖目录。 |
 | Archives | 用户明确选择的 Flutter 工程 `build/app/outputs/apk` / `bundle` 内实际 APK / AAB 文件，逐文件列出、选择、备份，不删除整个 outputs 或把交付包自动视为缓存。 |
@@ -25,11 +27,13 @@
 
 缓存直接删除，不经过回收站；请先关闭使用缓存的程序和构建。历史、AVD 登记、快捷方式和构建 / 归档输出先保存完整备份并校验内容，再移除原件；备份仍占空间，可按 `.restore.json` 中记录的原路径恢复，核对无覆盖风险后再处理备份。备份位于当前用户 LocalAppData 的 `Jobs/WindowsExtension/extensions/disk-space-info/clean-backups/<编号>`。
 
+Android 缓存镜像与鸿蒙宿主日志按明确选择直接删除。执行前及暂存后再核对实例状态、文件与登记。DevEco 从 `HARMONY_EMULATOR_BIN`、`DEVECO_STUDIO_HOME`、`TOOL_HOME` 或已安装位置查找，工具不可识别或详情不可靠时保留日志。两个新增组均保留应用数据、快照和系统镜像，实际目录及原生菜单仍需 Windows 实机验收。[Android Emulator 文件说明](https://developer.android.com/studio/run/emulator-commandline) · [DevEco Emulator 命令行](https://developer.huawei.com/consumer/en/doc/harmonyos-guides/ide-emulator-command-line/)
+
 候选按内容通用识别保护，不依赖用户名、个人目录名或本机环境路径。标准工程／依赖目录（如 `.git`、`node_modules`、`Pods`、`.venv`、`site-packages`）、源码／SDK清单标记（如 `go.mod`、`package.json`、`Cargo.toml`、`pyvenv.cfg`、`package.xml`、`SDKSettings.plist`）或任意只读内容，都会使整项保留并说明原因，不自动提权或修改属性。每个候选流式扫描最多10,000个文件系统项、64层，扫描检查时间预算为5秒；超限或读取失败不生成不完整清理计划。该检查同时用于预览、执行前与暂存后复检。Windows目录挂载点／junction沿重解析点规则拒绝；不把MacOS设备号判断直接移植到Windows。
 
 确认后重新发现候选。父路径、目标及子树中的重解析点、越界、权限失败、内容或清单变化都会保留或停止对应项目；缺失登记目标在备份前后再次核验。删除前先在原父目录暂存并复检；失败尽力移回原位置，无法移回时报告准确暂存路径，已删缓存不能因此恢复。受控错误汇总为未完成结果，其它已完成结果和备份保留，不以部分成功冒充全成功。
 
-常规类别执行后若有失败，会列出剩余失败路径、类别、轮次与日志，并询问 `是否继续清理以上失败项？[回车 = 继续 / 输入任意字符后回车 = 停止]`。计划复检、备份或删除失败的具体异常原因直接显示在终端，执行中的错误同步追加到本轮日志，前置开发分组也沿用这一错误输出。回车只重试原确认清单中仍失败的项目，成功项目立即移出队列；每轮继续执行路径、原快照、备份和暂存复检，不纳入新候选。仍失败时再次询问；非空输入、输入结束停止整轮清理并返回失败，Ctrl+C 直接中断。前置开发分组仍沿用其精确选择和确认，不进入此重试队列；候选已变化时需退出后重新选择。
+常规类别执行后若有失败，会列出剩余失败路径、类别、轮次与日志，并询问 `是否继续清理以上失败项？[回车 = 继续 / 输入任意字符后回车 = 停止]`。计划复检、备份或删除失败的具体异常原因直接显示在终端，执行中的错误同步追加到本轮日志，前置开发分组也沿用这一错误输出。回车只重试原确认清单中仍失败的项目，每轮仍检查路径、原快照、备份和暂存。新候选不会加入。重试前已变化或无法按原清单复核的项目单独列为保护保留，需重新选择和确认，并计入最终未完成。其余失败项继续处理。终端和日志分别报告成功、仍可重试及保护保留数量，只有仍可重试时才再次询问。非空输入或输入结束停止重试并保留未完成结果，Ctrl+C 中断。前置开发分组沿用其精确选择和确认。
 
 首次确认真实清理后才创建本轮日志，位置为当前用户 LocalAppData 的 `Jobs/WindowsExtension/extensions/disk-space-info/logs/clean-<编号>.log`。所有重试轮次、剩余路径和结果追加到同一份日志，恢复成功后按最终结果汇总。预览 / 取消不创建日志或备份。终端临时配色保护内嵌随包，支持能力检测、纯文本降级及结束恢复，不修改全局主题或 Profile。
 

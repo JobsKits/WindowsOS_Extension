@@ -339,6 +339,7 @@ function Show-JobsExtractorIntro {
     Write-JobsEnterChoiceText '2、输入或拖入输出父目录，直接回车采用系统桌面；每次生成新的独立目录，不覆盖已有结果。' -ForegroundColor Blue
     Write-Host '3、只读取项目及已下载依赖；不联网、不自动 pub get、不改代理或 Flutter SDK。缺少解析记录或缓存时停止。' -ForegroundColor Blue
     Write-Host '4、不包含 Flutter/Dart SDK、原生 CocoaPods/Gradle 依赖；复制不是离线构建配置。日志在本功能安装目录的 logs 中。' -ForegroundColor Blue
+    Write-Host '5、默认只提取私库候选；完成后可校验 ZIP，删除提取目录需再次选择。' -ForegroundColor Blue
     Write-Host '按 Ctrl+C 取消。'
     $answer = Read-JobsEnterChoiceHost '已了解用途与影响，按回车继续；任意非空输入取消'
     if ($null -eq $answer) { throw '输入已关闭，操作取消。' }
@@ -432,8 +433,128 @@ function Find-JobsExtractorDart {
     throw '未找到健康的 Dart SDK。请初始化项目 FVM/Flutter SDK 或将 dart.exe 加入 PATH 后重试；本工具不会自动下载。'
 }
 
-function Invoke-JobsFlutterDependencyAction {
+# 按完整目录结构归档，保留隐藏文件和空目录，拒绝链接与目录联接。
+function Get-JobsExtractorZipEntries {
     param([string]$Directory)
+    $root = Assert-JobsExtractorDirectory $Directory
+    $parent = [IO.Path]::GetDirectoryName($root)
+    $relativeStart = $parent.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar).Length + 1
+    $pending = New-Object 'Collections.Generic.Stack[IO.FileSystemInfo]'
+    $pending.Push((New-Object IO.DirectoryInfo $root))
+    while ($pending.Count -gt 0) {
+        $entry = $pending.Pop()
+        $attributes = $entry.Attributes
+        if ($attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw ('提取目录中含链接，停止打包或删除：' + $entry.FullName)
+        }
+        $relative = $entry.FullName.Substring($relativeStart).Replace('\', '/')
+        $isDirectory = ($attributes -band [IO.FileAttributes]::Directory) -ne 0
+        if ($isDirectory) {
+            $relative += '/'
+            foreach ($child in $entry.EnumerateFileSystemInfos()) { $pending.Push($child) }
+        }
+        [pscustomobject]@{ Path = $entry.FullName; Name = $relative; IsDirectory = $isDirectory }
+    }
+}
+
+function Get-JobsExtractorStreamHash {
+    param([IO.Stream]$Stream)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [Convert]::ToBase64String($sha.ComputeHash($Stream)) }
+    finally { $sha.Dispose() }
+}
+
+function Assert-JobsExtractorZip {
+    param([string]$Directory, [string]$Zip)
+    Assert-JobsExtractorPlainFile $Zip
+    $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
+    try {
+        $source = @(Get-JobsExtractorZipEntries $Directory)
+        $entries = New-Object 'Collections.Generic.Dictionary[string,IO.Compression.ZipArchiveEntry]' ([StringComparer]::Ordinal)
+        foreach ($entry in $archive.Entries) { $entries.Add($entry.FullName, $entry) }
+        if ($entries.Count -ne $source.Count) { throw 'ZIP 与提取目录的条目数量不一致。' }
+        foreach ($item in $source) {
+            if (-not $entries.ContainsKey($item.Name)) { throw ('ZIP 缺少条目：' + $item.Name) }
+            $entry = $entries[$item.Name]
+            if ($item.IsDirectory) {
+                if ($entry.Length -ne 0) { throw ('ZIP 目录条目异常：' + $item.Name) }
+                continue
+            }
+            $file = [IO.File]::OpenRead($item.Path)
+            try {
+                $compressed = $entry.Open()
+                try {
+                    if ((Get-JobsExtractorStreamHash $file) -cne (Get-JobsExtractorStreamHash $compressed)) {
+                        throw ('ZIP 校验未通过或源文件已变化：' + $item.Name)
+                    }
+                } finally { $compressed.Dispose() }
+            } finally { $file.Dispose() }
+        }
+    } finally { $archive.Dispose() }
+}
+
+function Compress-JobsExtractorDirectory {
+    param([string]$Directory, [string]$Zip)
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    if (Test-JobsExtractorPathEntry $Zip) { throw ('ZIP 已存在，提取目录保留：' + $Zip) }
+    $temporary = $Zip + '.partial-' + [guid]::NewGuid().ToString('N')
+    $stream = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    $archive = $null
+    try {
+        try {
+            $archive = New-Object IO.Compression.ZipArchive ($stream, [IO.Compression.ZipArchiveMode]::Create, $true)
+            foreach ($item in @(Get-JobsExtractorZipEntries $Directory)) {
+                if ($item.IsDirectory) {
+                    [void]$archive.CreateEntry($item.Name)
+                } else {
+                    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $item.Path, $item.Name, [IO.Compression.CompressionLevel]::Optimal)
+                }
+            }
+        } finally {
+            if ($null -ne $archive) { $archive.Dispose() }
+            $stream.Dispose()
+        }
+        Assert-JobsExtractorZip $Directory $temporary
+        [IO.File]::Move($temporary, $Zip)
+    } finally {
+        if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+    }
+}
+
+function Complete-JobsFlutterExtraction {
+    param([string]$Destination, [string]$Output)
+    $matches = [regex]::Matches($Output, '(?m)^✔ 提取完成：([^\r\n]+)\r?$')
+    if ($matches.Count -ne 1) { throw '未取得本次完整提取目录，未打包或删除任何目录。' }
+    $directory = Assert-JobsExtractorDirectory $matches[0].Groups[1].Value
+    $parent = Assert-JobsExtractorDirectory $Destination
+    if (-not [IO.Path]::GetDirectoryName($directory).Equals($parent, [StringComparison]::OrdinalIgnoreCase) -or
+        [IO.Path]::GetFileName($directory) -cnotmatch '^Flutter(?:Private)?Dependencies-') {
+        throw '提取结果不在本次输出父目录，未打包或删除任何目录。'
+    }
+    Assert-JobsExtractorPlainFile (Join-Path $directory 'manifest.json')
+    $answer = Read-JobsEnterChoiceHost '是否打包为 ZIP？直接回车 = 打包；任意字符再回车 = 不打包'
+    if ($null -eq $answer) { throw '输入已关闭，提取目录保留。' }
+    if ($answer.Length -ne 0) {
+        Write-JobsExtractorMessage ('✔ 保留提取目录：' + $directory)
+        return
+    }
+    $zip = $directory + '.zip'
+    Compress-JobsExtractorDirectory $directory $zip
+    Write-JobsExtractorMessage ('✔ ZIP 已完成并校验：' + $zip)
+    $answer = Read-JobsEnterChoiceHost '是否删除原始提取目录？直接回车 = 不删除；任意字符再回车 = 删除'
+    if ($null -eq $answer) { throw '输入已关闭，提取目录和 ZIP 保留。' }
+    if ($answer.Length -eq 0) {
+        Write-JobsExtractorMessage ('✔ 保留提取目录：' + $directory)
+        return
+    }
+    Assert-JobsExtractorZip $directory $zip
+    [IO.Directory]::Delete($directory, $true)
+    Write-JobsExtractorMessage '✔ 已按选择删除本次提取目录，ZIP 保留。'
+}
+
+function Invoke-JobsFlutterDependencyAction {
+    param([string]$Directory, [switch]$PrivateOnly)
     if (-not (Show-JobsExtractorIntro)) { return }
     Assert-JobsFlutterProject $Directory
     foreach ($relative in @('pubspec.lock', '.dart_tool/package_config.json')) {
@@ -449,6 +570,12 @@ function Invoke-JobsFlutterDependencyAction {
     $inputPath = Read-JobsEnterChoiceHost ('输入或拖入输出父目录（直接回车：' + $desktop + '）')
     if ($null -eq $inputPath) { throw '输入已关闭，操作取消。' }
     $destination = ConvertFrom-JobsExtractorPathInput -Text $inputPath -DefaultPath $desktop
+    Write-JobsExtractorMessage '🔐 私库优先：Git、path、自建 Pub 源按私库候选处理；公共 hosted 包默认不复制。'
+    if (-not $PrivateOnly) {
+        $scopeAnswer = Read-JobsEnterChoiceHost '直接回车 = 只提取私库；输入任意字符（含空格）再回车 = 全提取'
+        if ($null -eq $scopeAnswer) { throw '输入已关闭，操作取消。' }
+        $PrivateOnly = $scopeAnswer.Length -eq 0
+    }
     $dart = Find-JobsExtractorDart $Directory
     $engine = Join-Path $PSScriptRoot 'ExtractFlutterDependencies.dart'
     Assert-JobsExtractorPlainFile $engine
@@ -456,18 +583,21 @@ function Invoke-JobsFlutterDependencyAction {
     Write-JobsExtractorMessage ('输出父目录：' + $destination)
     Write-JobsExtractorMessage ('复用 Dart：' + $dart)
     Write-JobsExtractorMessage '正在核对锁定依赖并复制源码，请等待完成提示。'
-    $result = Invoke-JobsProcess -FilePath $dart -Arguments @($engine, '--project', $Directory, '--destination', $destination) -WorkingDirectory $Directory -TimeoutSeconds 21600
+    $engineArguments = @($engine, '--project', $Directory, '--destination', $destination)
+    if ($PrivateOnly) { $engineArguments += '--private-only'; Write-JobsExtractorMessage '🔐 私库迁移：仅 Git、path、自建 Pub 源（含间接依赖）；公共 hosted 包不复制。' }
+    $result = Invoke-JobsProcess -FilePath $dart -Arguments $engineArguments -WorkingDirectory $Directory -TimeoutSeconds 21600
     foreach ($output in @($result.StdOut, $result.StdErr)) {
         if (-not [string]::IsNullOrWhiteSpace($output)) { Write-JobsExtractorMessage $output.TrimEnd() }
     }
     if ($result.ExitCode -ne 0) { throw ('提取失败（退出码 ' + $result.ExitCode + '），请按上方说明处理；不会自动运行 flutter pub get。') }
-    Write-JobsExtractorMessage '提取完成。'
+    Complete-JobsFlutterExtraction $destination $result.StdOut
+    Write-JobsExtractorMessage ('✔ 完成。日志：' + $script:ExtractorLog)
 }
 
 function Invoke-JobsFeature {
-    param([Parameter(Mandatory = $true)][string]$Target)
+    param([Parameter(Mandatory = $true)][string]$Target, [switch]$PrivateOnly)
     $directory = Get-JobsDirectory -Target $Target
-    Invoke-JobsFlutterDependencyAction -Directory $directory
+    Invoke-JobsFlutterDependencyAction -Directory $directory -PrivateOnly:$PrivateOnly
 }
 
 Export-ModuleMember -Function Invoke-JobsFeature

@@ -11,7 +11,7 @@
 | [Build.ps1](./Build.ps1/Build.ps1) | 只用现有 MSVC / Windows SDK 编译本包 DLL；`-SourceRoot` 默认为包目录，`-OutputRoot` 必填。不注册、不下载工具。 |
 | [PackageInstaller.psm1](./PackageInstaller.psm1) | 本包独立注册计划、运行文件发布、备份 / 回滚与当前用户安装状态。 |
 | [Manage.ps1](./Manage.ps1/Manage.ps1)、[SelectionPanel.psm1](./SelectionPanel.psm1)、[ManagementWorker.ps1](./ManagementWorker.ps1/ManagementWorker.ps1) | 沿用平台独立包管理面板，支持安装 / 更新、卸载、默认空选、取消、主题 / 十语言与日志。 |
-| [Clean.ps1](./Clean.ps1/README.md) | 随包完整自包含清理流程。先显示自述，回车后才进入可选开发分组和常规 clean。缓存默认聚焦首行全选，次行可跳过，支持逐项选择。提供候选白名单、默认取消的最终确认、备份复检和日志。 |
+| [Clean.ps1](./Clean.ps1/README.md) | 随包自包含清理流程。先显示自述，回车后才进入可选开发分组和常规 clean。开发分组包含 Android 模拟器缓存、鸿蒙模拟器日志及失效 Android AVD 登记。用户缓存默认聚焦首行全选，次行可跳过，支持逐项选择与准确范围确认。 |
 | [Common.psm1](./Common.psm1)、[Invoke.ps1](./Invoke.ps1/Invoke.ps1)、[Action.psm1](./Action.psm1) | 保持包协议兼容；不注册静态执行命令，通用路径动作提示使用原生菜单的独立清理终端。 |
 
 公开入口、使用条件、统计口径、日志、持久状态和验证边界见 [功能说明](../README.md)。容量查询不创建缓存或采集日志，API读取失败不会保留上一次成功描述；清理只有确认后才创建本包日志与必要备份。系统 DLL 卸载由 Explorer 管理，点击创建的控制台由用户关闭，不启动常驻采集器。开发阶段验证见 [容量回归](../Tests/DiskSpaceSummaryTests.cpp/README.md)、[重复菜单采样](../Tests/ContextMenuFreshnessTests.cpp/README.md)与 [清理回归](../Tests/CleanTests.ps1/README.md)。

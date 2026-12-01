@@ -42,7 +42,9 @@
 
 **项目定位：** 面向 Windows 开发人员的独立右键功能包集合。**状态：维护中，Windows 桌面验收待完成**；负责人 **Jobs** / [**JobsKits**](https://github.com/JobsKits)，未登记其他维护团队。功能数核验于 **2026-10-30**，本地验证基线见验证章节；统计章其余数据保留各自注明的日期。
 
-为 [**Windows**](https://www.microsoft.com/windows) 开发人员提供资源管理器右键菜单，与同级 [`MacOS@Extension`](../MacOS@Extension/README.md) 对齐日常开发操作。当前保留 **37 个功能源码目录**，其中八个旧 Flutter 包保留兼容源码与入口；根清单登记 **28 个现行安装包**，提供 **72 项复选框组合安装面板**（其中 Flutter 展开为 45 项子功能，2026-11-24 按源码目录、`Extensions.json` 与 `FeatureActions.psm1` 核对）。现行包各自包含源码、安装、卸载和运行模块，可以只复制其中一个包使用。使用系统自带的 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) `5.1`，不需要管理员权限；Flutter 运行、打包、环境诊断、代码生成、Android / Harmony 模拟器、单文件运行权限 / 内容查看、文件分卷、脚本快捷入口、磁盘空间描述、隐藏文件及 Android Studio / VSCode 菜单安装时需要现有 MSVC / Windows SDK 编译原生桥接，其它包直接部署脚本。
+为 [**Windows**](https://www.microsoft.com/windows) 开发人员提供资源管理器右键菜单，与同级 [`MacOS@Extension`](../MacOS@Extension/README.md) 对齐日常开发操作。当前保留 **38 个功能源码目录**，其中八个旧 Flutter 包保留兼容源码与入口；根清单登记 **29 个现行安装包**，提供 **73 项复选框组合安装面板**（其中 Flutter 展开为 45 项子功能，2026-11-28 按源码目录、`Extensions.json` 与 `FeatureActions.psm1` 核对）。现行包各自包含源码、安装、卸载和运行模块，可以只复制其中一个包使用。使用系统自带的 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) `5.1`，不需要管理员权限；Flutter 运行、打包、环境诊断、代码生成、Android / Harmony 模拟器、单文件运行权限 / 内容查看、文件分卷、脚本快捷入口、磁盘空间描述、隐藏文件及 Android Studio / VSCode 菜单安装时需要现有 MSVC / Windows SDK 编译原生桥接，其它包直接部署脚本。
+
+RN、Android、鸿蒙、Web 和 uni-app 共用独立的 [前端开发辅助工具包](./【WindowsOS】JobsFrontendTools/README.md)。选中项目根目录时显示该类型的子菜单，提供运行、环境配置、依赖维护、打包、自动化、体检与清理。Windows 侧的 RN 原生目标为 Android。
 
 “创建脚本快捷入口…”由独立 [【WindowsOS】JobsCommandShortcutCreator](./【WindowsOS】JobsCommandShortcutCreator/README.md) 提供，功能标识 `command-shortcut-create`。对内含同名普通脚本的 `.cmd` / `.bat` / `.ps1` 文件夹右键，确认入口名称后，在所选文件夹旁排他创建同扩展名的相对路径转发脚本。它是普通脚本入口，参数与退出码交给原脚本；创建时不运行或改写源脚本，原 README 保留，同名文件、目录及链接均不覆盖。总面板和本包 `Manage.cmd` 均可独立安装 / 卸载。命名窗口沿用当前用户的面板语言与主题偏好。菜单安装需要 MSVC / Windows SDK，原生 Explorer 和 WinForms 交互仍须在 Windows 桌面验收。
 
@@ -129,6 +131,8 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 
 **面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。主题和语言按钮使用紧凑宽度、文字居中，展开列表显示完整选项；窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
 
+**功能搜索与分组**　有多个功能时可在右上角输入标题的一部分，按文字包含关系查找，英文字母不区分大小写。下拉列表距搜索框底部 10 个逻辑像素，随显示缩放，与搜索框等宽且左右对齐。命中片段在下拉及原功能标题中以黄底标出，重名结果在下拉中标出所在分组。点击结果或用方向键与回车定位原行，勾选保持原样。搜索框内按 Esc 收起列表，再按 Esc 清空搜索。蓝色分组标题与卡片等宽。点击组头或复选框切换本组时，通用工具的文件夹开合，Flutter 开发辅助蝴蝶和鸿蒙鸟扇翅，RN 标志和 Web 地球旋转。动效遵循 Windows 动画设置。右侧六点手柄用于拖动排序。搜索文字随本次窗口使用，拖动顺序沿用现有偏好记录。
+
 **重复打开管理面板**　同一 Windows 登录会话内，再次通过 CMD、VBS 或 PowerShell 打开同一个面板会恢复原窗口和托盘会话，保留任务、勾选与日志。完全退出后下一次启动创建新会话。
 
 **关闭与系统托盘：** 安装／卸载／构建清理进行中，点击窗口关闭、按 Esc 或使用底部关闭入口都直接退到系统托盘，后台任务和日志继续运行，不弹询问。任务完成后仍驻留，双击通知图标或选择“显示管理面板”恢复同一窗口、勾选与日志；托盘菜单显示当前状态。只有空闲关闭才询问“退到系统托盘／完全退出”，回车默认托盘，Esc 或“保留窗口”取消关闭选择；托盘的“完全退出”在任务中禁用并说明原因，执行出口再次检查任务，不能中途终止工作进程。真正退出才释放通知图标、菜单及计时器；托盘不可用时保留可见窗口。关闭选择不记忆，下次空闲关闭仍询问；托盘和隐藏状态仅属于本次进程。图标复用当前管理窗口的应用图标，无额外下载。 验证与目标系统边界见[托盘生命周期回归](./Tests/PanelTray.Tests.ps1/README.md)。
@@ -147,8 +151,9 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 
 | 功能源码目录（含旧兼容包） | 右键功能与行为 |
 | --- | --- |
-| [【WindowsOS】JobsDiskSpaceInfo](./【WindowsOS】JobsDiskSpaceInfo/README.md) | 💽 磁盘空间与终端清理入口；统一显示总余量 / 总容量和两位小数百分比，去重汇总、动态读取，点击打开自包含终端clean，先分组选择与最终确认再执行。 |
+| [【WindowsOS】JobsDiskSpaceInfo](./【WindowsOS】JobsDiskSpaceInfo/README.md) | 💽 磁盘空间与终端清理入口。实时汇总去重后的总余量、总容量和两位小数百分比。点击打开独立清理终端，支持 Android 模拟器缓存与鸿蒙模拟器日志，逐组选择并确认范围后才清理。 |
 | [【WindowsOS】JobsFlutterTools](./【WindowsOS】JobsFlutterTools/README.md) | 现行统一 Flutter 开发辅助入口；下列八个旧 Flutter 包保留源码，安装入口转交本包，旧动作由统一子菜单承接。 |
+| [【WindowsOS】JobsFrontendTools](./【WindowsOS】JobsFrontendTools/README.md) | 选中单个前端工程根目录后打开对应开发工具子菜单。 |
 | [【WindowsOS】JobsGitRemoteOpener](./【WindowsOS】JobsGitRemoteOpener/README.md) | 打开 Git 远程地址；文件、文件夹及背景目录，一个 remote 直接打开，多个 remote 在可见 PowerShell 中用 fzf 选择后打开网页。 |
 | [【WindowsOS】JobsGitRemoteCopier](./【WindowsOS】JobsGitRemoteCopier/README.md) | 复制 Git 远程地址；复制原始 remote，包括 SSH 协议与 `.git` 后缀，不把复制结果改成网页地址。 |
 | [【WindowsOS】JobsPathCopier](./【WindowsOS】JobsPathCopier/README.md) | 复制绝对路径；单个文件、文件夹、磁盘根目录或当前背景目录。 |
@@ -184,7 +189,7 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 | [【WindowsOS】JobsGitPuller](./【WindowsOS】JobsGitPuller/README.md) | 拉取 Git 到最新；非 Git 静默返回，有改动时回车确认；保护 index / 工作文件后整合当前分支 upstream，冲突时恢复、确认放弃改动或输入可为空的信息提交后重试。 |
 | [【WindowsOS】JobsGitProxyConfigurator](./【WindowsOS】JobsGitProxyConfigurator/README.md) | 配置 Git 动态代理；仅系统桌面空白显示，终端进入安装 / C 检查 / R 恢复；系统静态代理可达优先、不可用再直连，原生 Git 业务最多一次。 |
 
-macOS 原版的 [**Xcode**](https://developer.apple.com/xcode/) 项目入口由 Visual Studio 项目入口承接；[**CocoaPods**](https://cocoapods.org/) 的安装 / 升级入口属于 macOS 工具链，Windows 版不提供。Windows 当前提供 28 个现行安装单元，macOS 侧的当前功能见同级说明。
+macOS 原版的 [**Xcode**](https://developer.apple.com/xcode/) 项目入口由 Visual Studio 项目入口承接；[**CocoaPods**](https://cocoapods.org/) 的安装 / 升级入口属于 macOS 工具链，Windows 版不提供。Windows 当前提供 29 个现行安装单元，macOS 侧的当前功能见同级说明。
 
 IDE 打开规则以各包 README 和源码为准：Android Studio 仅原生 Android / 有效 Flutter（官方 / OpenHarmony）根目录；VSCode 对非空且非 iOS 工程的普通目录可见，Flutter 根中含 `ios/` 仍允许，纯 macOS Xcode / Swift Package 不据此排除。两项均排除文件、多选、包及链接，忽略仅含 `.DS_Store` / `Thumbs.db` / `desktop.ini` 的空壳目录，其余隐藏项算内容；只查当前层及 workspace 明确引用（含正规化的 `..`），不递归猜父子工程。iOS 元数据不可读、超过读取边界或引用无法解析时，VSCode 按未知状态隐藏。Windows 不提供 Xcode 菜单，Visual Studio 保持原有工程选择范围。
 
@@ -706,7 +711,7 @@ Flutter SDK 获取前的[网络预检模块](./【WindowsOS】JobsFlutterTools/S
 
 所选文件／文件夹提供独立功能“永久删除（不进回收站）”（`permanent-delete`）。二次确认框沿用管理面板的语言和主题，隐藏两项选择及标题栏系统按钮。左侧红底白字“确认”，右侧蓝底白字“取消”，默认取消，普通回车或 Esc 可取消。确认前预检并固定完整树句柄，确认后直接删除。支持本地盘普通项目，拒绝所有重解析点与关键系统目录。路径及规模限制、两架构原生成品、独立分发包和实机验证范围见[功能说明](./【WindowsOS】JobsPermanentDeleter/README.md)。
 
-所选文件／文件夹新增“🙈 隐藏所选项目 / 👁️ 显示所选项目”，对应独立 `file-visibility` 包。它修改所选对象 Hidden 属性；已有桌面菜单 `hidden-files-toggle` 继续只切换全局显示偏好。先通过系统“隐藏的项目”或已有菜单让隐藏对象可选，再右键恢复显示；其它属性和子项保留。源码／隔离发布已验，Windows 原生 DLL 构建及菜单点击待目标机验证，详见[功能说明](./【WindowsOS】JobsFileVisibility/README.md)。
+所选文件／文件夹新增“🙈 隐藏所选项目 / 👁️ 显示所选项目”，对应独立 `file-visibility` 包。已隐藏时只显示恢复动作，可见时只显示隐藏动作。多选状态混合时提供两个批量动作。它修改所选对象 Hidden 属性；已有桌面菜单 `hidden-files-toggle` 继续只切换全局显示偏好。先通过系统“隐藏的项目”或已有菜单让隐藏对象可选，再右键恢复显示；其它属性和子项保留。源码／隔离发布已验，Windows 原生 DLL 构建及菜单点击待目标机验证，详见[功能说明](./【WindowsOS】JobsFileVisibility/README.md)。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>
 

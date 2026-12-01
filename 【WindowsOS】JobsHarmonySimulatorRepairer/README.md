@@ -65,6 +65,8 @@
 
 交互日志在当前用户 `LOCALAPPDATA/Jobs/WindowsExtension/extensions/harmony-simulator-repair/logs`，每次运行独立文件。安装状态和精确注册表备份同属本包根目录。隔离回归见 [HarmonySimulatorRepairer.Tests.ps1](../Tests/HarmonySimulatorRepairer.Tests.ps1/HarmonySimulatorRepairer.Tests.ps1)，不操作真实设备。官方参数及状态字段依据[华为命令行说明](https://developer.huawei.com/consumer/cn/doc/doccenter-deveco-studio/ide-emulator-command-line.md)。
 
+官方启停输出实时显示并写入日志，等待官方确认状态时显示用时。超过原有查询上限则保留现场并报未完成。
+
 管理安装 / 卸载时双击 `Manage.cmd`，它只通过 WScript 唤起 GUI，随后立即结束本次脚本；不在 CMD 中编译、安装或等待输入。也可直接双击 `Manage.vbs/Manage.vbs` 进入同一面板。每个选项显示等待、执行中、完成或失败，底部实时滚动标准输出和错误，可选中复制或点击“复制全部日志”；无可靠百分比时显示执行中，总体显示完成项数。运行期间等当前事务结束后关闭，完整管理日志位于系统临时目录 `JobsExtensionManager-<运行编号>.log`。
 
 

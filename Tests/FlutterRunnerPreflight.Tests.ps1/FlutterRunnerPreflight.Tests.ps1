@@ -333,6 +333,13 @@ function Invoke-PreflightTests {
             & $module { Initialize-JobsRunnerDisplay }
             $coloured=[Jobs.RunnerDisplayV1.Formatter]::Format('[错误] failed https://example.com/a(b)?x=1。',$true,$true,'37')
             Assert-Preflight ($coloured.Contains("$([char]27)[31m")-and$coloured.Contains("$([char]27)[32;4mhttps://example.com/a(b)?x=1$([char]27)[24;31m。")) '错误正文红字，URL绿下划线后恢复红字且句读不染色'
+            $escape = [string][char]27
+            $styled = "${escape}[35m前缀 https://[::1]（另一个 https://example.test/a(b)?x=1）后缀${escape}[0m"
+            $formatted = [Jobs.RunnerDisplayV1.Formatter]::Format($styled, $true, $true, '37')
+            Assert-Preflight ($formatted.Contains("${escape}[32;4mhttps://[::1]${escape}[0m${escape}[37m${escape}[35m（")) 'IPv6 成对括号完整着色，地址后恢复原有紫色'
+            Assert-Preflight ($formatted.Contains("${escape}[32;4mhttps://example.test/a(b)?x=1${escape}[0m${escape}[37m${escape}[35m）后缀")) '一行多个地址的括号、查询串与正文样式均保留'
+            $plainStyled = [Jobs.RunnerDisplayV1.Formatter]::Format($styled, $false, $false, '37')
+            Assert-Preflight ($plainStyled -ceq '前缀 https://[::1]（另一个 https://example.test/a(b)?x=1）后缀') '平面文本保留原有地址，去掉全部样式'
             $plain=[Jobs.RunnerDisplayV1.Formatter]::Format(([string][char]27+'[31m[会话] [依赖] [警告] [错误] https://example.com'+[string][char]27+'[0m'),$false,$false,'37')
             Assert-Preflight ($plain.Contains('💬 [会话]')-and$plain.Contains('📦 [依赖]')-and$plain.Contains('⚠️ [警告]')-and$plain.Contains('❌ [错误]')-and-not$plain.Contains([string][char]27)) '结构标签保留并补emoji，纯文本无ANSI'
             $writerTarget=New-Object IO.StringWriter

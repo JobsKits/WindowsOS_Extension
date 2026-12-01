@@ -294,7 +294,9 @@ function New-GroupFixture {
             $value = $script:Selections.Dequeue()
             if ($value -ceq 'Cancel') { return $null }
             if ($value -ceq 'Back') { return [pscustomobject]@{ Kind = 'Back'; Index = -1 } }
-            return [pscustomobject]@{ Kind = 'Selected'; Index = [int]$value }
+            $index = if ($value -cmatch '^[0-9]+$') { [int]$value } else { [array]::IndexOf($Items, $value) }
+            if ($index -lt 0 -or $index -ge @($Items).Count) { throw "场景选项不在菜单中：$value" }
+            return [pscustomobject]@{ Kind = 'Selected'; Index = $index }
         }
         function script:New-JobsRunnerSimulator {
             param($Platform)
@@ -326,10 +328,24 @@ try {
         $selected = & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project
         Assert-Group ($selected -ceq 'phone-1') '已有组返回明确选择的真实设备 ID'
         $menus = @(& $module { $script:Menus.ToArray() })
-        Assert-Group (($menus[0].Items -join '|') -ceq '目前已有的真实移动端设备|移动端虚拟设备|其他运行目标（桌面 / Web）|重新加载设备列表') '根菜单区分真实、虚拟及其它目标，去掉冗余取消项'
+        Assert-Group (($menus[0].Items -join '|') -ceq '目前已有的真实移动端设备|移动端虚拟设备|其他运行目标（桌面 / Web）|刷新设备') '根菜单区分真实、虚拟及其它目标，去掉冗余取消项'
         Assert-Group ($menus[1].Back -and $menus[1].Items[0] -ceq 'Pixel') '已有子层提供真实设备与返回绑定'
         Assert-Group (($menus[1].Items -join '|') -notmatch 'Harmony|iPhone|初始化|新建') '已有列表按当前工程能力过滤，且不混入创建动作'
         Assert-Group ((& $module { $script:Calls.Count }) -eq 0) '已有设备直接运行不触发创建或启动其它设备'
+        Remove-Module $module
+
+        $module = New-GroupFixture $path @('0','刷新设备','0') $deviceJson
+        & $module {
+            $script:RefreshCount = 0
+            function script:Invoke-JobsRunnerTool {
+                $script:RefreshCount++
+                if ($script:RefreshCount -eq 1) { return $script:Devices }
+                return '[{"id":"phone-new","name":"New Phone","targetPlatform":"android"}]'
+            }
+        }
+        $selected = & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project
+        $menus = @(& $module { $script:Menus.ToArray() })
+        Assert-Group ($selected -ceq 'phone-new' -and $menus.Count -eq 3 -and $menus[1].Title -ceq $menus[2].Title -and ($menus[2].Items -join '|') -ceq 'New Phone|刷新设备') '真机有设备时仍可刷新，原地移除旧手机并选中新手机'
         Remove-Module $module
 
         $module = New-GroupFixture $path @('0','1') '[{"id":"phone-first-hidden","name":"Same Phone","targetPlatform":"android"},{"id":"phone-second-hidden","name":"Same Phone","targetPlatform":"android"}]'
@@ -388,24 +404,24 @@ try {
         }
 
         $createdJson = '[{"id":"emulator-5554","name":"Created Pixel","targetPlatform":"android","emulator":true},{"id":"other-phone","name":"Other","targetPlatform":"android"}]'
-        $module = New-GroupFixture $path @('1', '0', '0') $createdJson
+        $module = New-GroupFixture $path @('1', '0', '新建模拟器…') $createdJson
         $selected = & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project
         $menus = @(& $module { $script:Menus.ToArray() })
         Assert-Group ($selected -ceq 'emulator-5554') '空Android清单的新建成功后精确承接目标'
-        Assert-Group ($menus.Count -eq 3 -and $menus[2].Items.Count -eq 1 -and $menus[2].Items[-1] -ceq '新建 Android 虚拟设备') '空清单仍显示唯一新建入口，且新建位于末尾'
+        Assert-Group ($menus.Count -eq 3 -and ($menus[2].Items -join '|') -ceq '刷新设备|新建模拟器…') '空清单仍可刷新，新建位于末尾'
         Assert-Group ((@(& $module { $script:Calls.ToArray() }) -join '|') -ceq 'create:Android') '创建只执行一次'
         Remove-Module $module
 
-        $module = New-GroupFixture $path @('1','1','0','Back','0','0') $deviceJson
+        $module = New-GroupFixture $path @('1','1','新建模拟器…','Back','0','0') $deviceJson
         $selected = & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project
         $menus = @(& $module { $script:Menus.ToArray() })
-        Assert-Group ($menus[2].Items[-1] -ceq '新建 Harmony 虚拟设备') '无ohos目录仍在Harmony清单提供新建入口'
+        Assert-Group ($menus[2].Items[-1] -ceq '新建模拟器…') '无ohos目录仍在Harmony清单提供新建入口'
         Assert-Group ($selected -ceq 'phone-1' -and (@(& $module {$script:Calls.ToArray()}) -join '|') -ceq 'create:Harmony') '不支持的新建目标保留实例并返回本人选择，不自动改设备'
         Remove-Module $module
 
         $harmonyProject = Join-Path $temporary '已配置鸿蒙项目'
         [void][IO.Directory]::CreateDirectory((Join-Path $harmonyProject 'ohos'))
-        $module = New-GroupFixture $path @('1','1','0')
+        $module = New-GroupFixture $path @('1','1','新建模拟器…')
         & $module {
             function script:Invoke-JobsRunnerPrepareHarmony {
                 param($Flutter, $Project, $Key, [switch]$RefreshCompatible)
@@ -418,14 +434,14 @@ try {
         Assert-Group ($selected -ceq '127.0.0.1:15555' -and (@(& $module { $script:Calls.ToArray() }) -join '|') -ceq 'create:Harmony|prepare:127.0.0.1:15555') '新建 Harmony 使用准备后的 SDK 延续精确 HDC 目标'
         Remove-Module $module
 
-        $module = New-GroupFixture $path @('1','0','0','Back','Cancel') $createdJson
+        $module = New-GroupFixture $path @('1','0','新建模拟器…','Back','Cancel') $createdJson
         & $module { function script:New-JobsRunnerSimulator { return [pscustomobject]@{ Kind='Back' } } }
         [void](& $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project)
         $menus = @(& $module { $script:Menus.ToArray() })
         Assert-Group ($menus[2].Title -ceq 'Android 虚拟设备' -and $menus[3].Title -ceq $menus[2].Title) '创建层的返回键只退到本系统设备列表'
         Remove-Module $module
 
-        $module = New-GroupFixture $path @('1', '0', '0') $createdJson
+        $module = New-GroupFixture $path @('1', '0', '新建模拟器…') $createdJson
         & $module {
             param($Demo)
             $script:ExpectedDemo = $Demo
@@ -475,7 +491,7 @@ try {
         & $module {
             $script:Calls.Clear()
             $script:RunnerSelectedPlatform = $null
-            foreach ($choice in @('1','1','0')) { $script:Selections.Enqueue($choice) }
+            foreach ($choice in @('1','1','新建模拟器…')) { $script:Selections.Enqueue($choice) }
             function script:Invoke-JobsRunnerPrepareHarmony {
                 param($Flutter, $Project, $Key, [switch]$RefreshCompatible)
                 if (-not $RefreshCompatible -or $Key -cne '127.0.0.1:15555') { throw '没有准备本次鸿蒙目标' }
@@ -489,7 +505,7 @@ try {
         } finally { [IO.Directory]::Delete($harmonyDir) }
         Remove-Module $module
 
-        $module = New-GroupFixture $path @('1', '0', '0') $createdJson
+        $module = New-GroupFixture $path @('1', '0', '新建模拟器…') $createdJson
         & $module { function script:Test-JobsAndroidBoot { return $false } }
         $reused = $false
         try { & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project }
@@ -506,7 +522,7 @@ try {
         Assert-Group ([IO.Path]::IsPathRooted($selector) -and $selector.EndsWith('fzf.exe')) '健康 fzf 按绝对路径复用'
         Remove-Module $module
 
-        $module = New-GroupFixture $path @('1', '0', '0', 'Cancel') $createdJson
+        $module = New-GroupFixture $path @('1', '0', '新建模拟器…', 'Cancel') $createdJson
         & $module { function script:New-JobsRunnerSimulator { return $null }; function script:Wait-JobsRunnerSelectedDevice { throw '取消不得等待或运行设备' } }
         Assert-Group ($null -eq (& $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project)) '创建取消后不将其它已有设备作为目标'
         Remove-Module $module
@@ -536,8 +552,32 @@ try {
             }
             Assert-Group ($null -eq (& $module {param($Project) Select-JobsRunnerDevice 'flutter' $Project} $project)) '平台清单Esc不触发启动或创建'
             $menus=@(&$module {$script:Menus.ToArray()})
-            Assert-Group ($menus[2].Items.Count -eq 3 -and $menus[2].Items[0] -ceq ('Known '+$platform+' 1') -and $menus[2].Items[1] -ceq ('Known '+$platform+' 2') -and $menus[2].Items[-1] -ceq ('新建 '+$platform+' 虚拟设备')) '真实平台清单先列已有实例，最后才是对应系统新建入口'
+            Assert-Group ($menus[2].Items.Count -eq 4 -and $menus[2].Items[0] -ceq ('Known '+$platform+' 1') -and $menus[2].Items[1] -ceq ('Known '+$platform+' 2') -and $menus[2].Items[-2] -ceq '刷新设备' -and $menus[2].Items[-1] -ceq '新建模拟器…') '真实平台清单先列已有实例，最后才是对应系统新建入口'
             Assert-Group (($menus[2].Items -join '|') -notmatch '返回|取消' -and $menus[2].Back) '平台清单用左键返回，末尾不插入冗余行'
+            Remove-Module $module
+        }
+
+        foreach ($platform in @('Android','Harmony')) {
+            $index = if ($platform -ceq 'Android') { '0' } else { '1' }
+            $module = New-GroupFixture $path @('1',$index,'刷新设备','Cancel')
+            & $module {
+                $script:RefreshCount = 0
+                function script:Get-JobsRunnerAvds {
+                    $script:RefreshCount++
+                    if ($script:RefreshCount -eq 1) { return @('Old_Android','Kept_Android') }
+                    return @('Kept_Android','New_Android')
+                }
+                function script:Invoke-JobsRunnerHarmonyCore {
+                    $script:RefreshCount++
+                    if ($script:RefreshCount -eq 1) { return @([pscustomobject]@{name='Old_Harmony'},[pscustomobject]@{name='Kept_Harmony'}) }
+                    return @([pscustomobject]@{name='Kept_Harmony'},[pscustomobject]@{name='New_Harmony'})
+                }
+                function script:Get-JobsRunnerAndroidAvdIdentity { return [pscustomobject]@{Path='fixture'} }
+                function script:Get-JobsRunnerHarmonyInstanceIdentity { return [pscustomobject]@{Path='fixture'} }
+            }
+            $selected = & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project
+            $menus = @(& $module { $script:Menus.ToArray() })
+            Assert-Group ($null -eq $selected -and $menus.Count -eq 4 -and $menus[2].Title -ceq $menus[3].Title -and ($menus[3].Items -join '|') -ceq "Kept_${platform}|New_${platform}|刷新设备|新建模拟器…") '从已存在的模拟器清单刷新，原地显示添加和移除的设备，新建仍在末尾'
             Remove-Module $module
         }
 
@@ -632,7 +672,7 @@ try {
         Assert-Group (@(&$privateSdk {Get-JobsHarmonyTagChoices ((('a'*40)+"`trefs/tags/3.41.9+ohos-1.0.2"))}).Count-eq1) '迁移release可仅用内部依赖加载正式tag管理器'
         Remove-Module $privateSdk
         foreach ($platform in @('Android', 'Harmony')) {
-            $origin = Join-Path $root ('Jobs' + $platform + 'SimulatorCreator')
+            $origin = Join-Path $root ('【WindowsOS】Jobs' + $platform + 'SimulatorCreator')
             $payload = Join-Path $release ($scriptsRelative + '/SimulatorCreators/' + $platform)
             $required = @('Extension.json', ('Scripts/Create' + $platform + 'Simulator.ps1'), 'Scripts/Action.psm1', 'Scripts/Common.psm1', 'Scripts/SdkDownloadOutput.ps1', 'Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
             if ($platform -ceq 'Harmony') { $required += 'Scripts/HarmonyTools.ps1' }

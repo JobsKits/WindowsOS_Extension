@@ -324,7 +324,18 @@ function Set-JobsFileHashClipboard {
 function Invoke-JobsFileHash {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Target)
-    Write-Host 'Jobs · 查看文件指纹 Hash（SHA-256）' -ForegroundColor Red
+    $title = $env:JOBS_CONTEXT_MENU_TITLE
+    if ([string]::IsNullOrWhiteSpace($title) -or $title -match '[\p{Cc}\p{Zl}\p{Zp}]') {
+        $title = [IO.Path]::GetFileName($PSCommandPath) + '｜查看文件指纹 Hash（SHA-256）'
+    }
+    $terminal = $Host.UI.PSObject.Properties['SupportsVirtualTerminal']
+    if ($terminal -and $terminal.Value -and $Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected -and
+        -not (Test-Path Env:NO_COLOR) -and $env:PLAIN_OUTPUT -ne '1' -and $env:TERM -ine 'dumb') {
+        $escape = [string][char]27
+        [Console]::WriteLine($escape + '[1;31m' + $title + $escape + '[0m')
+    } else {
+        Write-Host $title
+    }
     Write-Host '只读计算一个文件；完成后自动复制纯摘要。不修改或运行文件，Ctrl+C 随时中止。'
     $item = Get-JobsFileHashTarget $Target
     Write-Host ('文件：' + (ConvertTo-JobsFileHashSafeText $item.FullName))

@@ -501,7 +501,16 @@ function Invoke-JobsFileContentViewer {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Target)
 
-    Write-Host 'Jobs · 用终端查看文件内容' -ForegroundColor Red
+    $title = $env:JOBS_CONTEXT_MENU_TITLE
+    if ([string]::IsNullOrWhiteSpace($title) -or $title -match '[\p{Cc}\p{Zl}\p{Zp}]') {
+        $title = [IO.Path]::GetFileName($PSCommandPath) + '｜用终端查看文件内容'
+    }
+    if (Test-JobsEnterChoiceColor) {
+        $escape = [string][char]27
+        [Console]::WriteLine($escape + '[1;31m' + $title + $escape + '[0m')
+    } else {
+        Write-Host $title
+    }
     Write-Host '只读查看一个文件；不运行文件。大文件和疑似二进制需输入 YES，Ctrl+C 随时中止。'
     Write-Host '文件正文仅显示在本窗口，不写入日志。'
     $limit = Get-JobsFileViewerLimit

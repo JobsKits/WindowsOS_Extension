@@ -19,7 +19,7 @@ struct SystemState {
     LANGID language = 0x409;
     bool apiAvailable = true, enumerationWorks = true, failEnumerationEnd = false;
     unsigned lookups = 0, enumerations = 0, samples = 0, closes = 0, inserts = 0, processStarts = 0;
-    std::wstring title;
+    std::wstring title, commandLine;
 } systemState;
 static unsigned checks = 0;
 static void Require(bool result, const char* message) {
@@ -96,14 +96,29 @@ BOOL InsertMenuItemW(HMENU, UINT position, BOOL byPosition, const MENUITEMINFOW*
     ++systemState.inserts;
     return TRUE;
 }
-DWORD GetModuleFileNameW(HMODULE, wchar_t*, DWORD) { throw std::runtime_error("unexpected cleaner routing"); }
-UINT GetSystemDirectoryW(wchar_t*, UINT) { throw std::runtime_error("unexpected cleaner routing"); }
-DWORD GetFileAttributesW(LPCWSTR) { throw std::runtime_error("unexpected cleaner routing"); }
-BOOL CreateProcessW(LPCWSTR, wchar_t*, void*, void*, BOOL, DWORD, void*, LPCWSTR, STARTUPINFOW*, PROCESS_INFORMATION*) {
-    ++systemState.processStarts;
-    throw std::runtime_error("opening a menu must never launch a process");
+DWORD GetModuleFileNameW(HMODULE, wchar_t* output, DWORD length) {
+    const std::wstring value = L"C:\\Jobs Package\\bin\\Menu.dll";
+    Require(value.size() < length, "synthetic module file path fits");
+    std::wcscpy(output, value.c_str());
+    return static_cast<DWORD>(value.size());
 }
-BOOL CloseHandle(HANDLE) { throw std::runtime_error("unexpected process handle"); }
+UINT GetSystemDirectoryW(wchar_t* output, UINT length) {
+    const std::wstring value = L"C:\\Windows\\System32";
+    Require(value.size() < length, "synthetic system directory fits");
+    std::wcscpy(output, value.c_str());
+    return static_cast<UINT>(value.size());
+}
+DWORD GetFileAttributesW(LPCWSTR script) {
+    Require(std::wstring(script) == L"C:\\Jobs Package\\Scripts\\Clean.ps1\\Clean.ps1", "launch preserves the script path");
+    return 0;
+}
+BOOL CreateProcessW(LPCWSTR, wchar_t* commandLine, void*, void*, BOOL, DWORD options, void*, LPCWSTR, STARTUPINFOW*, PROCESS_INFORMATION*) {
+    Require(options == CREATE_NEW_CONSOLE, "cleaner launches in a new console");
+    ++systemState.processStarts;
+    systemState.commandLine = commandLine;
+    return TRUE;
+}
+BOOL CloseHandle(HANDLE) { return TRUE; }
 
 int main() {
     Menu* menu = new Menu();
@@ -148,6 +163,14 @@ int main() {
     Require(systemState.lookups == beforeLookups && systemState.inserts == beforeInserts, "non-popup probes do not query or display old values");
     Require(systemState.closes == systemState.enumerations - 1, "all successfully opened enumerations close");
     Require(systemState.processStarts == 0, "capacity reads do not start cleanup or a process");
+    const auto visibleTitle = systemState.title;
+    systemState.language = 0x409;
+    systemState.volumes[0].available = 990000;
+    moduleHandle = reinterpret_cast<HMODULE>(1);
+    CMINVOKECOMMANDINFO click = {};
+    Require(menu->InvokeCommand(&click) == S_OK, "opens synthetic cleaner for its clicked row");
+    Require(systemState.processStarts == 1 && systemState.lookups == beforeLookups, "click uses the shown sample without reading disk again");
+    Require(systemState.commandLine.find(L" -ContextMenuTitle " + QuoteArgument(visibleTitle)) != std::wstring::npos, "passes the exact localized visible title as one argument");
     Require(menu->Release() == 0, "release reused COM instance");
     std::cout << "PASS: ContextMenuFreshnessTests (" << checks << " assertions)\n";
 }

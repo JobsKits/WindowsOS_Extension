@@ -4,7 +4,11 @@
 
 # 仅可靠交互控制台启用颜色；VT 不可用时不发送下划线控制序列。
 function Test-JobsRunnerDisplayColor {
-    return ((Test-JobsRunnerInteractiveMenu) -and -not (Test-Path Env:NO_COLOR) -and $env:PLAIN_OUTPUT -ne '1' -and $env:TERM -ine 'dumb')
+    $envVars = [Environment]::GetEnvironmentVariables('Process')
+    if ($envVars.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb' -or $env:IS_SOURCETREE_RUNTIME -eq '1') { return $false }
+    if ([string]::IsNullOrEmpty($env:TERM) -and [Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { return $false }
+    foreach ($key in $envVars.Keys) { if ([string]$key -match '^SOURCE_?TREE') { return $false } }
+    return (Test-JobsRunnerInteractiveMenu)
 }
 # 编译本进程的展示过滤器，不安装组件、不修改宿主或持久配置。
 function Initialize-JobsRunnerDisplay {
@@ -12,11 +16,81 @@ function Initialize-JobsRunnerDisplay {
     Add-Type -TypeDefinition @'
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
 namespace Jobs.RunnerDisplayV1 {
     public static class Formatter {
-        static readonly Regex Url = new Regex(@"\b[a-z][a-z0-9+.-]*://[^\x00-\x20<>""'，。；！？【】]+", RegexOptions.IgnoreCase);
+        static readonly Regex Url = new Regex(@"\b[a-z][a-z0-9+.-]*://[^\s\x00-\x1f<>""'，。；：！？、（）【】《》「」『』“”‘’]+", RegexOptions.IgnoreCase);
+        static readonly Regex Control = new Regex(@"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))");
+        static readonly Regex Sgr = new Regex(@"^\x1b\[[0-9;:]*m$");
+        static bool UnmatchedClose(string text, int start, int end, char opening, char closing) {
+            if (text[end - 1] != closing) return false;
+            int balance = 0;
+            for (int i = start; i < end; i++) {
+                if (text[i] == opening) balance++;
+                else if (text[i] == closing) balance--;
+            }
+            return balance < 0;
+        }
+        public static List<int[]> UrlRanges(string text) {
+            var ranges = new List<int[]>();
+            foreach (Match match in Url.Matches(text)) {
+                int end = match.Index + match.Length;
+                while (end > match.Index && (".,;:!?".IndexOf(text[end - 1]) >= 0 ||
+                    UnmatchedClose(text, match.Index, end, '(', ')') ||
+                    UnmatchedClose(text, match.Index, end, '[', ']') ||
+                    UnmatchedClose(text, match.Index, end, '{', '}'))) end--;
+                ranges.Add(new[] { match.Index, end });
+            }
+            return ranges;
+        }
+        static string FormatUrls(string text, bool underline, string tone) {
+            var styles = new Dictionary<int, string>();
+            var visible = new StringBuilder();
+            int offset = 0;
+            foreach (Match match in Control.Matches(text)) {
+                visible.Append(text, offset, match.Index - offset);
+                if (Sgr.IsMatch(match.Value)) {
+                    string previous;
+                    styles.TryGetValue(visible.Length, out previous);
+                    styles[visible.Length] = previous + match.Value;
+                }
+                offset = match.Index + match.Length;
+            }
+            visible.Append(text, offset, text.Length - offset);
+            string plain = visible.ToString();
+            var ranges = UrlRanges(plain);
+            string linkStyle = underline ? "\x1b[32;4m" : "\x1b[32m";
+            var active = new StringBuilder();
+            var output = new StringBuilder();
+            int nextRange = 0;
+            bool inUrl = false;
+            for (int i = 0; i <= plain.Length; i++) {
+                string style;
+                if (styles.TryGetValue(i, out style)) {
+                    active.Append(style);
+                    output.Append(style);
+                    if (inUrl) output.Append(linkStyle);
+                }
+                if (i == plain.Length) break;
+                if (nextRange < ranges.Count && ranges[nextRange][0] == i) {
+                    inUrl = true;
+                    output.Append(linkStyle);
+                }
+                output.Append(plain[i]);
+                if (inUrl && ranges[nextRange][1] == i + 1) {
+                    if (active.Length == 0) {
+                        output.Append(underline ? "\x1b[24;" : "\x1b[").Append(tone).Append('m');
+                    } else {
+                        output.Append("\x1b[0m\x1b[").Append(tone).Append('m').Append(active);
+                    }
+                    inUrl = false;
+                    nextRange++;
+                }
+            }
+            return output.ToString();
+        }
         static readonly Regex Label = new Regex(@"\[(会话|依赖|警告|错误|构建|运行|下载|SDK|日志)\]");
         static string Emoji(string label) {
             switch(label) { case "会话": return "💬"; case "依赖": return "📦"; case "警告": return "⚠️"; case "错误": return "❌"; case "构建": return "🔨"; case "运行": return "▶️"; case "下载": return "⬇️"; case "SDK": return "🧰"; default: return "📝"; }
@@ -28,15 +102,11 @@ namespace Jobs.RunnerDisplayV1 {
                 string emoji=Emoji(match.Groups[1].Value);
                 return text.Substring(0,match.Index).TrimEnd().EndsWith(emoji,StringComparison.Ordinal) ? match.Value : emoji+" "+match.Value;
             });
-            if(!color) return Regex.Replace(labelled, @"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))", "");
-            bool error=Regex.IsMatch(labelled,@"(?im)\[错误\]|\[ERROR\]|^\s*(?:❌|error\b|fail(?:ed)?\b)|Exception:");
+            string plain = Control.Replace(labelled, "");
+            if (!color) return plain;
+            bool error=Regex.IsMatch(plain,@"(?im)\[错误\]|\[ERROR\]|^\s*(?:❌|error\b|fail(?:ed)?\b)|Exception:");
             string tone=error ? "31" : foreground;
-            string result=Url.Replace(labelled,delegate(Match match) {
-                string value=match.Value, tail="";
-                while(value.Length>0 && ".,;:!?）]".IndexOf(value[value.Length-1])>=0) { tail=value[value.Length-1]+tail;value=value.Substring(0,value.Length-1); }
-                while(value.EndsWith(")",StringComparison.Ordinal) && value.Split(')').Length>value.Split('(').Length) { tail=")"+tail;value=value.Substring(0,value.Length-1); }
-                return "\x1b[32"+(underline?";4":"")+"m"+value+"\x1b["+(underline?"24;":"")+tone+"m"+tail;
-            });
+            string result=FormatUrls(labelled, underline, tone);
             return error ? "\x1b[31m"+result+"\x1b["+foreground+"m" : result;
         }
     }
@@ -74,10 +144,10 @@ function Write-JobsRunnerDisplayText {
         $normal=if($PSBoundParameters.ContainsKey('ForegroundColor')){$ForegroundColor}else{[Console]::ForegroundColor}
         if($display-match'(?im)\[错误\]|\[ERROR\]|^\s*(?:❌|error\b|fail(?:ed)?\b)|Exception:'){$normal=[ConsoleColor]::Red}
         $offset=0
-        foreach($match in [regex]::Matches($display,'(?i)\b[a-z][a-z0-9+.-]*://[^\x00-\x20<>"''，。；！？【】]+')){
-            if($match.Index-gt$offset){Microsoft.PowerShell.Utility\Write-Host $display.Substring($offset,$match.Index-$offset) -ForegroundColor $normal -NoNewline @native}
-            Microsoft.PowerShell.Utility\Write-Host $match.Value -ForegroundColor Green -NoNewline @native
-            $offset=$match.Index+$match.Length
+        foreach ($range in [Jobs.RunnerDisplayV1.Formatter]::UrlRanges($display)) {
+            if ($range[0] -gt $offset) { Microsoft.PowerShell.Utility\Write-Host $display.Substring($offset, $range[0] - $offset) -ForegroundColor $normal -NoNewline @native }
+            Microsoft.PowerShell.Utility\Write-Host $display.Substring($range[0], $range[1] - $range[0]) -ForegroundColor Green -NoNewline @native
+            $offset = $range[1]
         }
         if($offset-lt$display.Length){Microsoft.PowerShell.Utility\Write-Host $display.Substring($offset) -ForegroundColor $normal -NoNewline @native}
         if(-not$NoNewline){Microsoft.PowerShell.Utility\Write-Host}

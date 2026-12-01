@@ -38,6 +38,22 @@ function Get-JobsFeaturePackages {
 function Get-JobsSelectableFeatures {
     param([object[]]$Packages)
     foreach ($package in $Packages) {
+        if ($package.Id -ceq 'frontend-tools') {
+            try {
+                $actions = Import-Module (Join-Path $package.PackagePath 'Scripts/FeatureActions.psm1') -PassThru -DisableNameChecking -ErrorAction Stop
+                $catalog = @(& $actions { Get-JobsFrontendActionCatalog })
+            } catch {
+                $package
+                continue
+            }
+            foreach ($entry in $catalog) {
+                [pscustomobject]@{
+                    Id = 'frontend-' + $entry.Id; Label = $entry.Label; Description = $package.Description
+                    PackageId = $package.Id; ActionId = $entry.Id; Group = $entry.Group; PackagePath = $package.PackagePath
+                }
+            }
+            continue
+        }
         if ($package.Id -cne 'flutter-tools') { $package; continue }
         try {
             $actionRoot = Join-Path $PSScriptRoot '../【WindowsOS】JobsFlutterTools'
@@ -64,6 +80,8 @@ function Expand-JobsFeatureSelection {
     foreach ($id in @($Selected)) {
         if ($id -ceq 'flutter-tools' -and $id -cin @($Packages.Id)) {
             $features | Where-Object { $_.Id -clike 'flutter-*' } | ForEach-Object { $_.Id }
+        } elseif ($id -ceq 'frontend-tools' -and $id -cin @($Packages.Id)) {
+            $features | Where-Object { $_.Id -clike 'frontend-*' } | ForEach-Object { $_.Id }
         } elseif ($id -cin @($features.Id)) { $id }
         else { throw ('未知功能标识：' + $id) }
     }
@@ -74,7 +92,7 @@ function Get-JobsPackageOperationPlan {
     param([object[]]$Packages, [string[]]$Selected, [string[]]$Installed, [ValidateSet('Install', 'Configure', 'Uninstall', 'Cleanup')][string]$Mode)
     if ($Mode -eq 'Cleanup') {
         foreach ($package in $Packages) {
-            $ids = @($Selected | Where-Object { $_ -eq $package.Id -or ($package.Id -eq 'flutter-tools' -and $_ -like 'flutter-*') })
+            $ids = @($Selected | Where-Object { $_ -eq $package.Id -or ($package.Id -eq 'flutter-tools' -and $_ -like 'flutter-*') -or ($package.Id -eq 'frontend-tools' -and $_ -clike 'frontend-*') })
             if ($ids.Count -gt 0) { [pscustomobject]@{ Id = $package.Id; Name = $package.Name; Label = $package.Label; PackagePath = $package.PackagePath; Mode = 'Cleanup'; DisplayMode = 'Cleanup'; FeatureIds = $ids } }
         }
         return
@@ -82,6 +100,14 @@ function Get-JobsPackageOperationPlan {
     $selectedFeatures = @(Expand-JobsFeatureSelection -Packages $Packages -Selected $Selected)
     $installedFeatures = @(Expand-JobsFeatureSelection -Packages $Packages -Selected $Installed)
     foreach ($package in $Packages) {
+        if ($package.Id -ceq 'frontend-tools') {
+            $chosen = @($selectedFeatures | Where-Object { $_ -clike 'frontend-*' } | ForEach-Object { $_.Substring('frontend-'.Length) } | Select-Object -Unique)
+            $existing = @($installedFeatures | Where-Object { $_ -clike 'frontend-*' } | ForEach-Object { $_.Substring('frontend-'.Length) } | Select-Object -Unique)
+            if ($chosen.Count -eq 0 -and ($Mode -ne 'Configure' -or $existing.Count -eq 0)) { continue }
+            $actions = Import-Module (Join-Path $package.PackagePath 'Scripts/FeatureActions.psm1') -PassThru -DisableNameChecking
+            & $actions { param($Package, $Current, $Selected, $Mode) Get-JobsFrontendPackageOperation -Package $Package -Current $Current -Selected $Selected -Mode $Mode } $package $existing $chosen $Mode
+            continue
+        }
         if ($package.Id -ceq 'flutter-tools') {
             $prefix = 'flutter-'
             $chosen = @($selectedFeatures | Where-Object { $_ -clike 'flutter-*' })
@@ -125,7 +151,9 @@ function Invoke-JobsPackageOperations {
             else {
                 # 使用包自己的安装模块；不加载 Action，也不复制未选择功能的运行代码。
                 $installer = Import-Module (Join-Path $operation.PackagePath 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
-                if ($null -ne $operation.PSObject.Properties['ActionIds']) {
+                if ($null -ne $operation.PSObject.Properties['SelectionMode']) {
+                    & $installer { param($Path, $Mode, $Ids, $Selection) Invoke-JobsPackageChange -PackagePath $Path -Mode $Mode -ActionIds $Ids -SelectionMode $Selection } $operation.PackagePath $operation.Mode @($operation.ActionIds) $operation.SelectionMode | Out-Null
+                } elseif ($null -ne $operation.PSObject.Properties['ActionIds']) {
                     & $installer { param($Path, $Mode, $Ids) Invoke-JobsPackageChange -PackagePath $Path -Mode $Mode -ActionIds $Ids } $operation.PackagePath $operation.Mode @($operation.ActionIds) | Out-Null
                 } else {
                     & $installer { param($Path, $Mode) Invoke-JobsPackageChange -PackagePath $Path -Mode $Mode } $operation.PackagePath $operation.Mode | Out-Null

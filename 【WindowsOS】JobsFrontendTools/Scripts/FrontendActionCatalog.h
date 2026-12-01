@@ -1,0 +1,20 @@
+// FrontendActionCatalog.h | JobsFrontendTools
+// Created by Jobs on 2026年11月28日，星期六.
+// Explorer 与管理面板共用项目分类、动作标识和标题。
+JOBS_FRONTEND_KIND(RN, rn, "⚛️ RN开发相关辅助工具")
+JOBS_FRONTEND_KIND(Android, android, "🤖 Android开发相关辅助工具")
+JOBS_FRONTEND_KIND(Harmony, harmony, "🕊️ 鸿蒙开发相关辅助工具")
+JOBS_FRONTEND_KIND(Web, web, "🌐 Web开发相关辅助工具")
+JOBS_FRONTEND_KIND(UniApp, uniapp, "🌈 uni-app开发相关辅助工具")
+JOBS_FRONTEND_ACTION(configure, "🚀 配置开发环境")
+JOBS_FRONTEND_ACTION(run, "▶️ 从终端运行项目")
+JOBS_FRONTEND_ACTION(build, "📦 构建与打包")
+JOBS_FRONTEND_ACTION(pull, "📥 拉取项目依赖")
+JOBS_FRONTEND_ACTION(export, "🧩 提取依赖快照")
+JOBS_FRONTEND_ACTION(import, "📤 导入依赖快照")
+JOBS_FRONTEND_ACTION(upgrade, "⬆️ 升级项目依赖")
+JOBS_FRONTEND_ACTION(automation, "⚙️ 自动化工具")
+JOBS_FRONTEND_ACTION(doctor, "🩺 项目体检")
+JOBS_FRONTEND_ACTION(clean, "🧹 清理构建产物")
+JOBS_FRONTEND_OVERRIDE(rn, run, "▶️ 从终端运行 RN（Android）")
+JOBS_FRONTEND_OVERRIDE(rn, build, "📦 构建 RN Android 安装包")

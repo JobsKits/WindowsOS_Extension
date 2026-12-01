@@ -685,14 +685,18 @@ function Invoke-JobsAndroidSimulatorAction {
         $emulator = Join-Path $sdk 'emulator/emulator.exe'
         $acceleration = Invoke-JobsProcess -FilePath $emulator -Arguments @('-accel-check') -TimeoutSeconds 20
         if ($acceleration.ExitCode -ne 0) { throw ('硬件加速不可用，请按官方说明启用 WHPX / BIOS 虚拟化；不会自动修改系统：https://developer.android.com/studio/run/emulator-acceleration' + [Environment]::NewLine + $acceleration.StdOut + $acceleration.StdErr) }
-        $list = Invoke-JobsProcess -FilePath $emulator -Arguments @('-list-avds') -TimeoutSeconds 20
-        if ($list.ExitCode -ne 0) { throw '现有 AVD 清单读取失败。' }
-        $existing = @($list.StdOut -split '\r?\n' | Where-Object { $_ -cmatch '^[a-zA-Z0-9_.-]+$' })
-        $mode = '新建 Android 模拟器'
-        if (-not $Create) { $mode = Read-JobsAndroidChoice '操作' @('新建 Android 模拟器', '启动已有 Android 模拟器') }
-        if ($mode -eq '启动已有 Android 模拟器') {
-            $name = Read-JobsAndroidChoice '选择已有 AVD' $existing
-        } else {
+        $createAvd = [bool]$Create
+        while ($true) {
+            $list = Invoke-JobsProcess -FilePath $emulator -Arguments @('-list-avds') -TimeoutSeconds 20
+            if ($list.ExitCode -ne 0) { throw '现有 AVD 清单读取失败。' }
+            $existing = @($list.StdOut -split '\r?\n' | Where-Object { $_ -cmatch '^[a-zA-Z0-9_.-]+$' })
+            if ($createAvd) { break }
+            $name = Read-JobsAndroidChoice '选择已有 AVD' ($existing + @('刷新设备','新建模拟器…'))
+            if ($name -ceq '刷新设备') { continue }
+            $createAvd = $name -ceq '新建模拟器…'
+            break
+        }
+        if ($createAvd) {
             $listing = Invoke-JobsAndroidTool $java $tools 'sdkmanager' @(('--sdk_root=' + $sdk), '--list_installed')
             $images = @(Get-JobsAndroidImages $listing $abi)
             $download = $images.Count -eq 0

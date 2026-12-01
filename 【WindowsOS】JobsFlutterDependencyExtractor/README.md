@@ -30,6 +30,8 @@
 | --- | --- |
 | 右键项目文件夹 → 提取 Flutter 第三方依赖 | 打开可见终端，先显示内置自述，按回车继续。 |
 | 输出路径直接回车 | 使用当前用户系统桌面，每次生成新的独立目录。 |
+| 范围选择直接回车 | 只提取 Git、path、自建 Pub 源等私库候选。任意非空输入后回车提取全部。 |
+| 生成 ZIP | 提取成功后回车打包，非空保留目录。ZIP 校验通过后再次选择，回车保留原目录，非空才删除本次提取目录。 |
 | 输入 `D:\源码归档\第三方包` 或拖入目录 | 按完整路径传递；不求值 PowerShell 表达式。 |
 | 缺少锁文件、解析记录、源码缓存或记录已过期 | 停止并提示手动执行 `flutter pub get`，不会自动联网修复。 |
 | 非 Flutter 或选择项目父目录 | 明确停止，不向下递归猜测项目。 |
@@ -71,7 +73,9 @@
 
 5、引擎联合校验 `pubspec.lock` 与 `.dart_tool/package_config.json`，从配置记录定位当前实际使用的包源码，逐包核对并复制。包含 hosted、Git、path 来源的直接、间接及开发依赖；不复制 Flutter/Dart SDK 包，不包含 CocoaPods、Gradle、系统框架等另行解析的原生依赖。包内随源码分发的原生文件仍属于源码复制内容。
 
-成功结果位于输出父目录的 `FlutterDependencies-<项目名>-<UTC时间>-<随机标识>/`，包含 `packages/<包名>/` 源码、`manifest.json` 核对清单、原始 `pubspec.yaml` / `pubspec.lock` 证据及结果 `README.md`。Pub workspace 以所选项目的直接及开发依赖闭包筛选，不把同工作区其它成员独有依赖全部带走。预检失败不创建结果；复制失败保留隐藏的 `.FlutterDependencies-*.incomplete-*`，不会冒充完整产物。
+范围确认后才调用引擎。打包包含隐藏文件和空目录，校验文件内容后才发布 ZIP。同名 ZIP 已存在、归档校验失败或打包后原内容变化时保留原始提取目录。
+
+成功结果位于输出父目录的 `FlutterDependencies-<项目名>-<UTC时间>-<随机标识>/`，私库模式使用 `FlutterPrivateDependencies-` 前缀，包含 `packages/<包名>/` 源码、`manifest.json` 核对清单、原始 `pubspec.yaml` / `pubspec.lock` 证据及结果 `README.md`。Pub workspace 以所选项目的直接及开发依赖闭包筛选，不把同工作区其它成员独有依赖全部带走。预检失败不创建结果；复制失败保留隐藏的 `.FlutterDependencies-*.incomplete-*`，不会冒充完整产物。
 
 源码归档跳过 `.plugin_symlinks` 及各桌面平台的 Flutter `ephemeral` 生成目录；有效包内链接物化，失效、包外、循环及指向排除目录的链接跳过，并在终端与 `manifest.json` 的 `warnings` 记录具体路径和原因。真实包根、普通源码读取 / 复制错误及特殊文件仍停止；清单同时保留 `excludedGeneratedDirectorySuffixes` 与等值兼容字段 `excludedRelativePaths`。
 

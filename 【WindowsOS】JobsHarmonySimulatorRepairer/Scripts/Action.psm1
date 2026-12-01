@@ -512,12 +512,15 @@ function Get-JobsHarmonyRepairCheck {
 # 有限轮询官方状态；超时保留现场并返回失败，不自动重试启动。
 function Wait-JobsHarmonyRepairState {
     param([string]$Emulator, $Identity, [bool]$Running)
+    $elapsed = [Diagnostics.Stopwatch]::StartNew()
+    Write-JobsHarmonyMessage ('等待官方确认实例状态 isRunning=' + $Running.ToString().ToLowerInvariant() + '；按 Ctrl+C 可取消。')
     for ($attempt = 0; $attempt -lt 10; $attempt++) {
         $matches = @(Get-JobsHarmonyInstances $Emulator | Where-Object { $_.name -ceq $Identity.Name })
         if ($matches.Count -ne 1) { throw '状态回读失去唯一实例，停止。' }
         $current = Get-JobsHarmonyRepairIdentity $matches[0]
         if ($current.Path -cne $Identity.Path -or $current.DeviceType -cne $Identity.DeviceType -or $current.Version -cne $Identity.Version -or $current.Uuid -cne $Identity.Uuid -or $current.FileIdentity -cne $Identity.FileIdentity) { throw '状态回读发现实例身份变化，停止。' }
         if ($current.Running -eq $Running) { return }
+        if ($attempt -eq 5) { Write-JobsHarmonyMessage ('仍在等待实例状态，已用时 ' + [int]$elapsed.Elapsed.TotalSeconds + ' 秒。') }
         if ($attempt -lt 9) { Start-Sleep -Milliseconds 1000 }
     }
     throw '官方实例状态尚未达到预期；保留现场，请在 DevEco Device Manager 检查，不自动再次启动。'
@@ -728,7 +731,7 @@ function Invoke-JobsHarmonyInteractive {
     Write-JobsHarmonyMessage ('执行官方工具：' + $Emulator + ' ' + ($Arguments -join ' '))
     # 保留 stdin 与官方退出码；许可仅在本人明确同意后接受，-force 仅用于确认后的镜像安装。
     $global:LASTEXITCODE = -1
-    & $Emulator @Arguments | Out-Host
+    & { $ErrorActionPreference = 'Continue'; & $Emulator @Arguments 2>&1 } | ForEach-Object { Write-JobsHarmonyMessage ([string]$_) }
     $code = $LASTEXITCODE
     if ($code -ne 0) { throw ('Emulator 操作失败，退出码 ' + $code + '；保留官方输出和已生成的现场。') }
 }

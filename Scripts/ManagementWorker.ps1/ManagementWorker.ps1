@@ -331,6 +331,7 @@ function Invoke-ManagementOperations {
                 # 无路线字段的旧隔离计划继续兼容；GUI 新计划总是显式传递。
                 if ($null -ne $request.PSObject.Properties['DeploymentMode']) { $parameters.DeploymentMode = $route }
                 if ($null -ne $operation.PSObject.Properties['ActionIds']) { $parameters.ActionIds = @($operation.ActionIds) }
+                if ($manifest.Id -ceq 'frontend-tools' -and $null -ne $operation.PSObject.Properties['SelectionMode']) { $parameters.SelectionMode = [string]$operation.SelectionMode }
                 $result = @(& $module { param($Parameters) Invoke-JobsPackageChange @Parameters } $parameters)
                 $notInstalled = @($result | Where-Object { $null -ne $_ -and $null -ne $_.PSObject.Properties['Outcome'] -and $_.Outcome -ceq 'NotInstalled' })
                 if ($notInstalled.Count -gt 0) {

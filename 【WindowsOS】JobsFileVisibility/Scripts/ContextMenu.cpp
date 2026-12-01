@@ -22,7 +22,7 @@ static std::atomic<long> objects(0);
 class Menu final : public IShellExtInit, public IContextMenu {
     std::atomic<ULONG> references;
     std::vector<JobsFileVisibility::Target> targets;
-    bool readFailed = false;
+    JobsFileVisibility::MenuActions menuActions{};
 public:
     Menu() : references(1) { ++objects; }
     ~Menu() { --objects; }
@@ -38,7 +38,8 @@ public:
     ULONG STDMETHODCALLTYPE AddRef() override { return ++references; }
     ULONG STDMETHODCALLTYPE Release() override { ULONG count = --references; if (!count) delete this; return count; }
     HRESULT STDMETHODCALLTYPE Initialize(PCIDLIST_ABSOLUTE, IDataObject* selection, HKEY) override try {
-        targets.clear(); readFailed = false;
+        targets.clear();
+        menuActions = {};
         if (!selection) return S_OK;
         FORMATETC format = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
         struct Storage {
@@ -48,56 +49,52 @@ public:
         } storage;
         if (FAILED(selection->GetData(&format, &storage.value))) return S_OK;
         storage.acquired = true;
-        STGMEDIUM& medium = storage.value;
-        HDROP drop = static_cast<HDROP>(medium.hGlobal);
-        bool unsupported = false;
-        if (drop) {
-            const UINT count = DragQueryFileW(drop, 0xffffffff, nullptr, 0);
-            if (count > 128) return S_OK;
-            for (UINT index = 0; index < count; ++index) {
-                const UINT length = DragQueryFileW(drop, index, nullptr, 0);
-                std::vector<wchar_t> path(length + 1);
-                if (!length || DragQueryFileW(drop, index, path.data(), length + 1) != length) { readFailed = true; break; }
-                JobsFileVisibility::Target target;
-                target.path.assign(path.data());
-                if (!JobsShortcutTarget::Resolve(target.path)) {
-                    unsupported = true;
-                    break;
-                }
-                DWORD error = JobsFileVisibility::Snapshot(target.path, target);
-                if (error == ERROR_NOT_SUPPORTED || error == ERROR_INVALID_NAME) { unsupported = true; break; }
-                if (error != ERROR_SUCCESS) readFailed = true;
-                targets.push_back(target);
-            }
+        HDROP drop = static_cast<HDROP>(storage.value.hGlobal);
+        if (!drop) return S_OK;
+        const UINT count = DragQueryFileW(drop, 0xffffffff, nullptr, 0);
+        if (count > 128) return S_OK;
+        for (UINT index = 0; index < count; ++index) {
+            const UINT length = DragQueryFileW(drop, index, nullptr, 0);
+            if (!length) break;
+            std::vector<wchar_t> path(length + 1);
+            if (DragQueryFileW(drop, index, path.data(), length + 1) != length) break;
+            JobsFileVisibility::Target target;
+            target.path.assign(path.data());
+            if (!JobsShortcutTarget::Resolve(target.path) || JobsFileVisibility::Snapshot(target.path, target) != ERROR_SUCCESS) break;
+            targets.push_back(target);
         }
-        if (unsupported) targets.clear();
+        if (targets.size() != count) targets.clear();
         return S_OK;
     } catch (const std::bad_alloc&) { targets.clear(); return E_OUTOFMEMORY; }
       catch (...) { targets.clear(); return E_FAIL; }
     HRESULT STDMETHODCALLTYPE QueryContextMenu(HMENU menu, UINT position, UINT first, UINT last, UINT flags) override try {
-        if ((flags & CMF_DEFAULTONLY) || first >= last || targets.empty() || !JobsFileVisibility::IsActiveRegistration(moduleHandle)) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
-        bool anyHidden = false, anyVisible = false;
-        for (const auto& target : targets) {
-            JobsFileVisibility::Target current;
-            if (JobsFileVisibility::Snapshot(target.path, current) != ERROR_SUCCESS || !(target.identity == current.identity)) readFailed = true;
-            anyHidden = anyHidden || current.hidden;
-            anyVisible = anyVisible || !current.hidden;
-        }
-        const UINT hideFlags = MF_BYPOSITION | MF_STRING | ((!readFailed && anyVisible) ? MF_ENABLED : MF_GRAYED);
-        const UINT showFlags = MF_BYPOSITION | MF_STRING | ((!readFailed && anyHidden) ? MF_ENABLED : MF_GRAYED);
+        using JobsFileVisibility::MenuAction;
+        menuActions = {};
+        if ((flags & CMF_DEFAULTONLY) || first > last || targets.empty() || !JobsFileVisibility::IsActiveRegistration(moduleHandle)) return S_OK;
+        const auto actions = JobsFileVisibility::ReadMenuActions(targets);
+        if (actions.front() == MenuAction::None) return S_OK;
         const auto& text = JobsFileVisibility::TextFor(JobsFileVisibility::PreferredLanguage());
-        if (!InsertMenuW(menu, position, hideFlags, first, text.hide)) return HRESULT_FROM_WIN32(GetLastError());
-        if (!InsertMenuW(menu, position + 1, showFlags, first + 1, text.show)) {
-            const DWORD error = GetLastError();
-            RemoveMenu(menu, position, MF_BYPOSITION);
-            return HRESULT_FROM_WIN32(error);
+        UINT inserted = 0;
+        for (const auto action : actions) {
+            if (action == MenuAction::None || inserted > last - first) break;
+            const wchar_t* title = action == MenuAction::Hide ? text.hide : text.show;
+            if (!InsertMenuW(menu, position + inserted, MF_BYPOSITION | MF_STRING, first + inserted, title)) {
+                const DWORD error = GetLastError();
+                while (inserted) RemoveMenu(menu, position + --inserted, MF_BYPOSITION);
+                menuActions = {};
+                return error == ERROR_SUCCESS ? E_FAIL : HRESULT_FROM_WIN32(error);
+            }
+            menuActions[inserted++] = action;
         }
-        return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 2);
+        return MAKE_HRESULT(SEVERITY_SUCCESS, 0, inserted);
     } catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
       catch (...) { return E_FAIL; }
     HRESULT STDMETHODCALLTYPE InvokeCommand(CMINVOKECOMMANDINFO* info) override try {
-        if (!info || HIWORD(info->lpVerb) || LOWORD(info->lpVerb) > 1 || targets.empty() || readFailed || !JobsFileVisibility::IsActiveRegistration(moduleHandle)) return E_INVALIDARG;
-        const bool hidden = LOWORD(info->lpVerb) == 0;
+        using JobsFileVisibility::MenuAction;
+        if (!info || HIWORD(info->lpVerb) || !JobsFileVisibility::IsActiveRegistration(moduleHandle)) return E_INVALIDARG;
+        const UINT offset = LOWORD(info->lpVerb);
+        if (offset >= menuActions.size() || menuActions[offset] == MenuAction::None) return E_INVALIDARG;
+        const bool hidden = menuActions[offset] == MenuAction::Hide;
         const auto& text = JobsFileVisibility::TextFor(JobsFileVisibility::PreferredLanguage());
         size_t failed = 0;
         std::wstring errors;

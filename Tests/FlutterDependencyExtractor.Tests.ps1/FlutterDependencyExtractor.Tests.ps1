@@ -408,19 +408,28 @@ try {
     $recorded = & $module {
         param($Project, $Destination)
         function script:Get-JobsExtractorDesktop { return $script:TestDestination }
-        function script:Read-Host { param($Prompt) return '' }
+        function script:Read-Host {
+            param($Prompt)
+            if ($Prompt -like '*是否打包*') { return '保留' }
+            return ''
+        }
         function script:Find-JobsExtractorDart { param($Directory) return 'dart-native.exe' }
         function script:Invoke-JobsProcess {
             param($FilePath, $Arguments, $WorkingDirectory, $TimeoutSeconds)
             $script:Captured = [pscustomobject]@{ File = $FilePath; Arguments = @($Arguments); WorkingDirectory = $WorkingDirectory }
-            return [pscustomobject]@{ ExitCode = 0; StdOut = 'fixture complete'; StdErr = '' }
+            $output = Join-Path $Arguments[4] 'FlutterPrivateDependencies-测试'
+            [void][IO.Directory]::CreateDirectory($output)
+            [IO.File]::WriteAllText((Join-Path $output 'manifest.json'), '{}')
+            return [pscustomobject]@{ ExitCode = 0; StdOut = ('✔ 提取完成：' + $output); StdErr = '' }
         }
         $script:TestDestination = $Destination
         Invoke-JobsFlutterDependencyAction $Project
         return $script:Captured
     } $project $temporary
     Assert-Extractor ($recorded.File -ceq 'dart-native.exe') '引擎用原生 Dart 调用'
-    Assert-Extractor ($recorded.Arguments.Count -eq 5 -and $recorded.Arguments[1] -ceq '--project' -and $recorded.Arguments[2] -ceq $project -and $recorded.Arguments[3] -ceq '--destination' -and $recorded.Arguments[4] -ceq $temporary) '项目与输出各自原样作为独立 argv，默认桌面生效'
+    Assert-Extractor ($recorded.Arguments.Count -eq 6 -and $recorded.Arguments[1] -ceq '--project' -and $recorded.Arguments[2] -ceq $project -and $recorded.Arguments[3] -ceq '--destination' -and $recorded.Arguments[4] -ceq $temporary) '项目与输出各自原样作为独立 argv，默认桌面生效'
+    Assert-Extractor ($recorded.Arguments[5] -ceq '--private-only') '回车默认只提取私库候选'
+    Assert-Extractor (-not [IO.File]::Exists((Join-Path $temporary 'FlutterPrivateDependencies-测试.zip'))) '非空选择保留目录，不创建 ZIP'
     Assert-Extractor ($recorded.WorkingDirectory -ceq $project) '提取引擎工作目录精确到所选项目'
     & $module {
         function script:Invoke-JobsProcess {
@@ -429,6 +438,56 @@ try {
         }
     }
     Assert-ExtractorThrows { & $module { param($Path) Invoke-JobsFlutterDependencyAction $Path } $project } '引擎非零退出不能报告成功'
+    Assert-ExtractorThrows { & $module { param($Root) Complete-JobsFlutterExtraction $Root 'missing receipt' } $temporary } '退出 0 仍要求可核验的提取回执'
+    $outside = Join-Path $temporary 'Other destination'
+    $outsideBundle = Join-Path $outside 'FlutterDependencies-其它目录'
+    [void][IO.Directory]::CreateDirectory($outsideBundle)
+    [IO.File]::WriteAllText((Join-Path $outsideBundle 'manifest.json'), '{}')
+    Assert-ExtractorThrows { & $module { param($Root,$Bundle) Complete-JobsFlutterExtraction $Root ('✔ 提取完成：' + $Bundle) } $temporary $outsideBundle } '拒绝打包不属于本次输出父目录的路径'
+    # ZIP 处理覆盖完整原目录、同名目标、删除选择及打包后源发生变化。
+    $zipSource = Join-Path $temporary 'FlutterDependencies-压缩 验证'
+    [void][IO.Directory]::CreateDirectory((Join-Path $zipSource '空目录'))
+    [IO.File]::WriteAllText((Join-Path $zipSource 'manifest.json'), '{}')
+    [IO.File]::WriteAllText((Join-Path $zipSource '.hidden'), 'hidden')
+    $receipt = '✔ 提取完成：' + $zipSource
+    & $module {
+        param($Destination, $Receipt)
+        function script:Read-Host { param($Prompt) return '' }
+        Complete-JobsFlutterExtraction $Destination $Receipt
+    } $temporary $receipt
+    Assert-Extractor ([IO.Directory]::Exists($zipSource) -and [IO.File]::Exists($zipSource + '.zip')) '压缩后回车保留原目录'
+    & $module { param($Source) Assert-JobsExtractorZip $Source ($Source + '.zip') } $zipSource
+    $archive = [IO.Compression.ZipFile]::OpenRead($zipSource + '.zip')
+    try {
+        Assert-Extractor (($archive.Entries.FullName -contains 'FlutterDependencies-压缩 验证/空目录/') -and ($archive.Entries.FullName -contains 'FlutterDependencies-压缩 验证/.hidden')) 'ZIP 保留空目录和隐藏文件'
+    } finally { $archive.Dispose() }
+    Assert-ExtractorThrows { & $module { param($Root, $Receipt) Complete-JobsFlutterExtraction $Root $Receipt } $temporary $receipt } '已有同名 ZIP 时停止且保留提取目录'
+    [IO.File]::Delete($zipSource + '.zip')
+    & $module {
+        param($Source)
+        $script:ZipFixture = $Source
+        function script:Read-Host {
+            param($Prompt)
+            if ($Prompt -like '*是否删除*') {
+                [IO.File]::WriteAllText((Join-Path $script:ZipFixture '.hidden'), 'changed after packaging')
+                return '删除'
+            }
+            return ''
+        }
+    } $zipSource
+    Assert-ExtractorThrows { & $module { param($Root, $Receipt) Complete-JobsFlutterExtraction $Root $Receipt } $temporary $receipt } '压缩后隐藏文件变化时拒绝删除'
+    Assert-Extractor ([IO.Directory]::Exists($zipSource) -and [IO.File]::Exists($zipSource + '.zip')) '变更时保留 ZIP 与提取目录'
+    [IO.File]::Delete($zipSource + '.zip')
+    & $module {
+        param($Destination, $Receipt)
+        function script:Read-Host {
+            param($Prompt)
+            if ($Prompt -like '*是否删除*') { return '删除' }
+            return ''
+        }
+        Complete-JobsFlutterExtraction $Destination $Receipt
+    } $temporary $receipt
+    Assert-Extractor ((-not [IO.Directory]::Exists($zipSource)) -and [IO.File]::Exists($zipSource + '.zip')) '再次明确选择删除时仅保留通过核验的 ZIP'
     # 独立安装 release 必须携带真正的 Dart 源码，而非只复制 PowerShell 入口。
     $installer = Import-Module (Join-Path $standalone 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
     $release = Join-Path $temporary 'release'

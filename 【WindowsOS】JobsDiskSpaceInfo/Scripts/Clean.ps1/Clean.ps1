@@ -2,18 +2,19 @@
 <#
 Clean.ps1 | JobsDiskSpaceInfo 独立 Windows 清理
 Created by Jobs on 2026年11月15日，星期日.
-用途：终端内选择当前用户缓存、历史、缺失开发登记或明确工程的构建 App 输出；用户缓存默认聚焦首行全选，次行可跳过。
+用途：终端内选择当前用户缓存、历史、失效开发登记、明确工程的构建 App 输出，或 Android 模拟器缓存与鸿蒙模拟器日志；用户缓存默认聚焦首行全选，次行可跳过。
 交互：先显示自述，回车后选择扫描范围。Enter勾选，Space提交已有选择；无勾选时提交当前行，无匹配时等待。最终范围确认支持←返回重新选择，常规清理默认取消。
 影响：点击菜单仅打开本脚本；预览、取消不清理，执行前列范围并默认取消。
 恢复：历史、开发快捷方式、AVD 登记和构建 App 先保存可核对备份；缓存直接删除。
-失败：开发阶段失败仍进入常规清理并保留失败；常规只重试失败项，回车继续，非空输入或输入结束停止。
+失败：开发阶段失败仍进入常规清理；常规回车只重试失败项，已变化或无法复核的项目保护保留并计入未完成，非空或输入结束停止。
 保护：按通用工程／依赖／SDK标记、只读内容和扫描预算保留候选，不依赖用户名或环境目录名称。
 范围：无提权、无全盘扫描、无安装软件或 SDK、无外部仓库/原 clean 运行依赖。
 #>
 [CmdletBinding()]
 param([ValidateSet('Interactive', 'Plan')][string]$Mode = 'Interactive',
-      [ValidateSet('cache', 'history', 'build-apps', 'avd', 'shortcuts')][string]$Category = 'cache',
-      [string]$ProjectRoot = '')
+      [ValidateSet('cache', 'history', 'build-apps', 'avd', 'android-cache', 'harmony-logs', 'shortcuts')][string]$Category = 'cache',
+      [string]$ProjectRoot = '',
+      [string]$ContextMenuTitle)
 # BEGIN JOBS_TERMINAL_STYLE_V1 - session-only colors; no profile or registry changes.
 function New-JobsTerminalStyleState {
     if ($PSVersionTable.PSVersion.Major -lt 5) { return @{ JobsTerminalPlainFallback = $true; Before = @{} } }
@@ -358,8 +359,12 @@ function Test-CleanDevelopmentMarker {
     param([IO.FileSystemInfo]$Item)
     if ($Item.PSIsContainer) {
         return ($Item.Name -in @('.git', '.hg', '.svn', 'node_modules', 'Pods', 'PodsManual', '.dart_tool', '.gradle', 'build', 'DerivedData', '.venv', 'venv', 'site-packages', 'conda-meta') -or
-                $Item.Extension -in @('.xcodeproj', '.xcworkspace'))
+                $Item.Extension -in @('.xcodeproj', '.xcworkspace', '.avd'))
     }
+    if ($Item.Name -in @('hardware-qemu.ini', 'userdata-qemu.img', 'userdata-qemu.img.qcow2')) { return $true }
+    if ($Item.Name -ieq 'config.ini' -and (
+        [IO.Directory]::Exists((Join-Path $Item.DirectoryName 'log')) -or [IO.Directory]::Exists((Join-Path $Item.DirectoryName 'logs'))
+    )) { return $true }
     return ($Item.Name -in @('go.mod', 'go.work', 'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb',
                             'Cargo.toml', 'Cargo.lock', 'pyproject.toml', 'requirements.txt', 'Pipfile', 'poetry.lock', 'pyvenv.cfg',
                             'pubspec.yaml', 'pubspec.lock', 'Podfile', 'Gemfile', 'CMakeLists.txt', 'Makefile', '.gitmodules', 'package.xml', 'SDKSettings.plist') -or
@@ -399,12 +404,12 @@ function Get-CleanStamp {
 }
 # 只收录存在且全树安全的候选；缺失、被占用或链接都不会变成删除目标。
 function Add-CleanCandidate {
-    param($Entries, $Notes, [string]$Path, [string]$Root, [bool]$Backup, [string]$MissingTarget = '')
+    param($Entries, $Notes, [string]$Path, [string]$Root, [bool]$Backup, [string]$MissingTarget = '', $Simulator = $null)
     try {
         $full = Assert-CleanPath $Path $Root
         if (-not [IO.File]::Exists($full) -and -not [IO.Directory]::Exists($full)) { return }
         $stamp = Get-CleanStamp $full
-        $Entries.Add([pscustomobject]@{ Path = $full; Root = (Get-CleanLocalPath $Root); Backup = $Backup; Stamp = $stamp; MissingTarget = $MissingTarget })
+        $Entries.Add([pscustomobject]@{ Path = $full; Root = (Get-CleanLocalPath $Root); Backup = $Backup; Stamp = $stamp; MissingTarget = $MissingTarget; Simulator = $Simulator })
     } catch { $Notes.Add($_.Exception.Message) }
 }
 # 只检查用户明确选择的 Flutter 工程的标准 Windows runner 输出。
@@ -442,6 +447,242 @@ function Get-CleanOrphanAvd {
         if (-not [IO.Directory]::Exists($expected) -and -not [IO.File]::Exists($expected)) { $file.FullName }
     }
 }
+# Android 仅用默认用户设备集，遇到其它 AVD 位置配置时保留本组。
+function Get-CleanAndroidCacheRoot {
+    param($Context)
+    $android = Join-Path $Context.Profile '.android'
+    $root = Join-Path $android 'avd'
+    foreach ($setting in @{
+        ANDROID_AVD_HOME = $root; ANDROID_USER_HOME = $android
+        ANDROID_EMULATOR_HOME = $android; ANDROID_SDK_HOME = $Context.Profile
+    }.GetEnumerator()) {
+        $value = [Environment]::GetEnvironmentVariable($setting.Key)
+        if ($value -and (-not (Test-CleanSimulatorAbsolutePath $value) -or (Get-CleanLocalPath $value) -ine $setting.Value)) {
+            throw ('检测到自定义 ' + $setting.Key + '，保留 Android 模拟器缓存。')
+        }
+    }
+    return Assert-CleanPath $root $Context.Profile
+}
+
+function Assert-CleanAndroidStopped {
+    if (@(Get-Process -ErrorAction Stop | Where-Object { $_.ProcessName -match '^(?:emulator(?:-.*)?|qemu(?:-.*)?)$' }).Count) {
+        throw '检测到正在运行的 Emulator / QEMU；请退出模拟器后重新选择，缓存保留。'
+    }
+}
+
+# Windows 的 C:relative 和 \relative 也是 IsPathRooted，清理范围只接受完整路径。
+function Test-CleanSimulatorAbsolutePath {
+    param([string]$Path)
+    if ($Path -match '[\x00-\x1f]') { return $false }
+    if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+        return $Path -match '^[A-Za-z]:[\\/][^:]*$'
+    }
+    return $Path.StartsWith('/')
+}
+
+# x86 可能把快照状态写入 cache 镜像；检查 QCOW2 文件头的内部快照计数。
+function Assert-CleanAndroidCacheImage {
+    param([string]$Path, [switch]$RequireQcow)
+    $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    $reader = New-Object IO.BinaryReader($stream)
+    try {
+        $header = $reader.ReadBytes(72)
+        if ($header.Length -ge 4 -and [BitConverter]::ToString($header, 0, 4) -ceq '51-46-49-FB') {
+            if ($header.Length -ne 72 -or [BitConverter]::ToString($header, 4, 4) -cnotin @('00-00-00-02', '00-00-00-03') -or
+                [BitConverter]::ToString($header, 60, 12) -cne '00-00-00-00-00-00-00-00-00-00-00-00') { throw ('Android 缓存镜像可能含内部快照或格式未知，保留：' + $Path) }
+        } elseif ($RequireQcow) {
+            throw ('Android QCOW2 缓存镜像格式未知，保留：' + $Path)
+        }
+    } finally { $reader.Dispose() }
+}
+
+function Get-CleanAndroidCacheIdentity {
+    param([string]$Root, [string]$Registration)
+    [void](Assert-CleanPath $Registration $Root)
+    $name = [IO.Path]::GetFileNameWithoutExtension($Registration)
+    if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]*$') { return }
+    $device = Assert-CleanPath (Join-Path $Root ($name + '.avd')) $Root
+    $config = Assert-CleanPath (Join-Path $device 'config.ini') $device
+    if (-not [IO.File]::Exists($config)) { return }
+    $target = @([IO.File]::ReadAllLines($Registration) | Where-Object { $_ -cmatch '^path=' })
+    if ($target.Count -ne 1 -or -not (Test-CleanSimulatorAbsolutePath $target[0].Substring(5)) -or
+        (Get-CleanLocalPath $target[0].Substring(5)) -ine $device) { return }
+    $snapshots = Assert-CleanPath (Join-Path $device 'snapshots') $device
+    $locksOrSnapshots = @(Get-ChildItem -LiteralPath $device -Force -ErrorAction Stop | Where-Object {
+        $_.Name -match '(?:\.lock(?:[.-].*)?$|^snapshots?\.img(?:\.qcow2)?$|^snapshot\.pb$)' -and
+        -not ($_.Name -ieq 'multiinstance.lock' -and -not $_.PSIsContainer -and $_.Length -eq 0 -and
+              ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0)
+    })
+    if ($locksOrSnapshots.Count -or
+        [IO.File]::Exists($snapshots) -or ([IO.Directory]::Exists($snapshots) -and @(Get-ChildItem -LiteralPath $snapshots -Force -ErrorAction Stop | Select-Object -First 1).Count)) {
+        throw ('Android AVD 有锁或已保存快照，保留缓存：' + $device)
+    }
+    $identity = @((Get-FileHash -LiteralPath $Registration -Algorithm SHA256).Hash)
+    foreach ($filename in @('config.ini', 'hardware-qemu.ini')) {
+        $file = Assert-CleanPath (Join-Path $device $filename) $device
+        if (-not [IO.File]::Exists($file)) { continue }
+        foreach ($line in [IO.File]::ReadAllLines($file)) {
+            if ($line -notmatch '^\s*([^#;][^=]*)=(.*)$') { continue }
+            $key = $Matches[1].Trim()
+            $value = $Matches[2].Trim()
+            if ($key -ieq 'AvdId' -and $value -ine $name) { return }
+            if ($key -ieq 'disk.cachePartition.path' -and $value) {
+                if (Test-CleanSimulatorAbsolutePath $value) { $value = Get-CleanLocalPath $value }
+                if ($value -notin @('cache.img', 'cache.img.qcow2', (Join-Path $device 'cache.img'), (Join-Path $device 'cache.img.qcow2'))) {
+                    throw ('Android AVD 配置了自定义缓存位置，保留：' + $device)
+                }
+            } elseif ($value -match '(?:^|[\\/])cache\.img(?:\.qcow2)?$') {
+                throw ('Android AVD 配置将缓存名用于其它用途，保留：' + $device)
+            }
+        }
+        $identity += (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+    }
+    $candidate = ''
+    foreach ($filename in @('cache.img', 'cache.img.qcow2')) {
+        $file = Assert-CleanPath (Join-Path $device $filename) $device
+        if ([IO.Directory]::Exists($file)) { throw ('Android 缓存路径不是普通文件，保留：' + $file) }
+        if ([IO.File]::Exists($file)) {
+            Assert-CleanAndroidCacheImage $file -RequireQcow:($filename -ceq 'cache.img.qcow2')
+            $candidate = $file
+        }
+    }
+    # 先处理 QCOW2 覆盖层，避免删除仍被覆盖层引用的底层 cache.img。
+    return [pscustomobject]@{ Device = $device; Candidate = $candidate; Identity = $identity -join '|' }
+}
+
+# Harmony 仅执行帮助和只读实例清单；关闭 stdin 防止工具自行进入交互。
+function Invoke-CleanHarmonyQuery {
+    param([string]$Emulator, [ValidateSet('-help', '-list -details')][string]$Arguments)
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = $Emulator
+    $start.WorkingDirectory = [IO.Path]::GetDirectoryName($Emulator)
+    $start.Arguments = $Arguments
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $process.StandardInput.Close()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(15000)) { throw 'DevEco Emulator 查询超时，日志保留。' }
+        if (-not $stdout.Wait(2000) -or -not $stderr.Wait(2000) -or $process.ExitCode -ne 0) {
+            throw ('DevEco Emulator 查询失败，退出码：' + $process.ExitCode + '；日志保留。')
+        }
+        $output = ($stdout.Result -replace '\x1b\[[0-?]*[ -/]*[@-~]', '').TrimStart([char]0xfeff).Trim()
+        if ($Arguments -ceq '-list -details' -and -not [string]::IsNullOrWhiteSpace($stderr.Result)) { throw 'DevEco Emulator 实例查询返回异常，日志保留。' }
+        return $output
+    } finally {
+        if (-not $process.HasExited) { $process.Kill() }
+        $process.Dispose()
+    }
+}
+
+function Get-CleanHarmonyEmulator {
+    param($Context)
+    $candidates = @()
+    $required = $env:HARMONY_EMULATOR_BIN
+    if ($required) {
+        $candidates = @($required)
+    } else {
+        $toolHome = $env:DEVECO_STUDIO_HOME
+        if (-not $toolHome) { $toolHome = $env:TOOL_HOME }
+        if ($toolHome) {
+            $required = $toolHome
+            $candidates = @(Join-Path $toolHome 'tools/emulator/Emulator.exe'; Join-Path $toolHome 'emulator/Emulator.exe')
+        } else {
+            foreach ($base in @($env:ProgramFiles, [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) | Where-Object { $_ }) {
+                $candidates += Join-Path $base 'Huawei/DevEco Studio/tools/emulator/Emulator.exe'
+                $candidates += Join-Path $base 'Huawei/DevEcoStudio/tools/emulator/Emulator.exe'
+            }
+            $tools = Join-Path $Context.Local 'Jobs/HarmonySimulator/tools'
+            if ([IO.Directory]::Exists($tools)) {
+                [void](Assert-CleanPath $tools $Context.Profile)
+                $candidates += @(Get-ChildItem -LiteralPath $tools -Directory -Filter 'clt-*' | ForEach-Object { Join-Path $_.FullName 'emulator/Emulator.exe' })
+            }
+            $candidates += @(Get-Command Emulator.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })
+        }
+    }
+    if ($required -and -not (Test-CleanSimulatorAbsolutePath $required)) { throw '显式 DevEco Emulator 配置必须是本机绝对路径。' }
+    $compatible = @(foreach ($candidate in $candidates | Select-Object -Unique) {
+        if (-not (Test-CleanSimulatorAbsolutePath $candidate) -or [IO.Path]::GetFileName($candidate) -ine 'Emulator.exe' -or -not [IO.File]::Exists($candidate)) { continue }
+        try {
+            $full = Assert-CleanPath $candidate ([IO.Path]::GetDirectoryName($candidate))
+            $help = Invoke-CleanHarmonyQuery $full '-help'
+            if ($help -cmatch '(?<![A-Za-z0-9_-])-list(?![A-Za-z0-9_-])' -and $help -cmatch '(?<![A-Za-z0-9_-])-details(?![A-Za-z0-9_-])' -and $help -cmatch '(?<![A-Za-z0-9_-])-imageList(?![A-Za-z0-9_-])') { $full }
+        } catch [Management.Automation.PipelineStoppedException] { throw }
+        catch { continue }
+    })
+    if ($compatible.Count -gt 1) { throw '发现多个兼容 DevEco Emulator，请用 HARMONY_EMULATOR_BIN 指定一个。' }
+    if ($compatible.Count -ne 1) { throw '未找到具备实例详情能力的 DevEco Emulator，请检查现有 DevEco 或 HARMONY_EMULATOR_BIN。' }
+    return $compatible[0]
+}
+
+# 只接受 DevEco 实例自身的 log / logs 目录，保留共享目录、镜像和实例目录。
+function Get-CleanHarmonyLogTargets {
+    param([string]$Emulator, $Notes)
+    $text = Invoke-CleanHarmonyQuery $Emulator '-list -details'
+    if ($text -ceq '[Empty]') { return }
+    if (-not ($text.StartsWith('[') -or $text.StartsWith('{'))) { throw 'DevEco Emulator 实例详情格式未知，日志保留。' }
+    $records = @($text | ConvertFrom-Json -ErrorAction Stop)
+    $targets = @(foreach ($record in $records) {
+        foreach ($field in @('name', 'uuid', 'instancePath', 'logPath', 'isRunning')) {
+            if ($null -eq $record -or $null -eq $record.PSObject.Properties[$field]) { throw ('DevEco 实例详情缺少 ' + $field + '，日志保留。') }
+        }
+        foreach ($field in @('name', 'uuid', 'instancePath')) {
+            if ($record.$field -isnot [string] -or [string]::IsNullOrWhiteSpace($record.$field) -or $record.$field -match '[\x00-\x1f]') { throw ('DevEco 实例详情字段不可靠：' + $field) }
+        }
+        if (-not (Test-CleanSimulatorAbsolutePath $record.instancePath) -or ($record.logPath -and
+            ($record.logPath -isnot [string] -or -not (Test-CleanSimulatorAbsolutePath $record.logPath)))) { throw 'DevEco 实例或日志路径不可靠，日志保留。' }
+        if ($record.isRunning -isnot [bool] -and ($record.isRunning -isnot [string] -or $record.isRunning -cnotin @('true', 'false'))) { throw 'DevEco 实例缺少可靠的运行状态，日志保留。' }
+        $logs = ''
+        if ($record.logPath) { $logs = Get-CleanLocalPath $record.logPath }
+        foreach ($field in @('configPath', 'sdkPath', 'imageRoot')) {
+            $value = $record.PSObject.Properties[$field]
+            if (-not $logs -or $null -eq $value -or -not $value.Value) { continue }
+            if ($value.Value -isnot [string] -or -not (Test-CleanSimulatorAbsolutePath $value.Value)) { throw ('DevEco 实例详情字段不可靠：' + $field) }
+            $other = Get-CleanLocalPath $value.Value
+            $separator = [IO.Path]::DirectorySeparatorChar
+            if ($other -ieq $logs -or $other.StartsWith($logs + $separator, [StringComparison]::OrdinalIgnoreCase) -or
+                ($field -ne 'configPath' -and $logs.StartsWith($other + $separator, [StringComparison]::OrdinalIgnoreCase))) {
+                throw ('DevEco 日志范围与配置、SDK 或镜像目录重叠，保留：' + $logs)
+            }
+        }
+        [pscustomobject]@{
+            Name = $record.name; Uuid = $record.uuid
+            Device = Get-CleanLocalPath $record.instancePath; Logs = $logs
+            Running = ($record.isRunning -is [bool] -and $record.isRunning) -or ($record.isRunning -is [string] -and $record.isRunning -ceq 'true')
+        }
+    })
+    foreach ($target in $targets) {
+        if ($target.Running) { $Notes.Add('鸿蒙模拟器运行中，日志保留：' + $target.Name); continue }
+        if (-not $target.Logs) { $Notes.Add('DevEco 未报告日志位置，保留：' + $target.Name); continue }
+        if (@($targets | Where-Object { $_.Logs -ieq $target.Logs -or $_.Device -ieq $target.Device -or $_.Uuid -ieq $target.Uuid -or $_.Name -ieq $target.Name }).Count -ne 1 -or
+            [IO.Path]::GetDirectoryName($target.Logs) -ine $target.Device -or [IO.Path]::GetFileName($target.Logs) -inotmatch '^logs?$' -or
+            [IO.Path]::GetFileName($target.Device) -cne $target.Name) {
+            $Notes.Add('无法确认独立鸿蒙实例日志目录，保留：' + $target.Logs)
+            continue
+        }
+        try {
+            [void](Assert-CleanPath $target.Logs $target.Device)
+            $config = Assert-CleanPath (Join-Path $target.Device 'config.ini') $target.Device
+            if ([IO.Directory]::Exists($target.Logs) -and [IO.File]::Exists($config)) {
+                $configText = [IO.File]::ReadAllText($config)
+                $names = @([regex]::Matches($configText, '(?m)^name=([^\r\n]*)\r?$'))
+                if ($names.Count -ne 1 -or $names[0].Groups[1].Value -cne $target.Name) {
+                    $Notes.Add('鸿蒙实例配置名称不一致，日志保留：' + $config)
+                    continue
+                }
+                $target | Add-Member -NotePropertyName Identity -NotePropertyValue (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash
+                $target
+            }
+        } catch { $Notes.Add($_.Exception.Message) }
+    }
+}
+
 # 只匹配开发输出中的目标；正常应用路径、未知路径和启动参数均不参与。
 function Test-CleanDevelopmentTarget {
     param([string]$Path, [string]$Profile)
@@ -523,6 +764,41 @@ function Get-CleanPlan {
                 Add-CleanCandidate $entries $notes $path (Join-Path $Context.Profile '.android/avd') $true $target
             }
         }
+        'android-cache' {
+            try {
+                $root = Get-CleanAndroidCacheRoot $Context
+                if ([IO.Directory]::Exists($root)) {
+                    Assert-CleanAndroidStopped
+                    foreach ($file in Get-ChildItem -LiteralPath $root -File -Filter '*.ini' -ErrorAction Stop) {
+                        try {
+                            $device = Get-CleanAndroidCacheIdentity $root $file.FullName
+                            if ($null -eq $device -or -not $device.Candidate) { continue }
+                            $guard = [pscustomobject]@{
+                                Platform = 'Android'; Profile = $Context.Profile; Root = $root
+                                Registration = $file.FullName; Identity = $device.Identity
+                            }
+                            Add-CleanCandidate $entries $notes $device.Candidate $device.Device $false -Simulator $guard
+                        } catch [Management.Automation.PipelineStoppedException] { throw }
+                        catch { $notes.Add($_.Exception.Message) }
+                    }
+                }
+            } catch [Management.Automation.PipelineStoppedException] { throw }
+            catch { $notes.Add($_.Exception.Message) }
+        }
+        'harmony-logs' {
+            try {
+                $emulator = Get-CleanHarmonyEmulator $Context
+                foreach ($device in @(Get-CleanHarmonyLogTargets $emulator $notes)) {
+                    $guard = [pscustomobject]@{ Platform = 'HarmonyOS'; Emulator = $emulator; Device = $device }
+                    foreach ($file in Get-ChildItem -LiteralPath $device.Logs -Force -File -ErrorAction Stop) {
+                        if ($file.Name -match '\.log(?:\.[0-9]+)?$') {
+                            Add-CleanCandidate $entries $notes $file.FullName $device.Logs $false -Simulator $guard
+                        }
+                    }
+                }
+            } catch [Management.Automation.PipelineStoppedException] { throw }
+            catch { $notes.Add($_.Exception.Message) }
+        }
         'shortcuts' { foreach ($link in @(Get-CleanStaleShortcuts $Context)) { Add-CleanCandidate $entries $notes $link.Path $Context.Profile $true $link.Target } }
         default { throw '未知清理类别。' }
     }
@@ -548,11 +824,39 @@ function Remove-CleanTree {
         [IO.Directory]::Delete($Path)
     } else { [IO.File]::Delete($Path) }
 }
+# 在单项暂存前后复核模拟器的运行状态与登记，不依赖上次扫描结果。
+function Assert-CleanSimulatorEntry {
+    param($Entry, [string]$StagedPath = '')
+    $guard = $Entry.Simulator
+    if ($null -eq $guard) { return }
+    if ($guard.Platform -ceq 'Android') {
+        Assert-CleanAndroidStopped
+        if ((Get-CleanAndroidCacheRoot $guard) -ine $guard.Root) { throw 'Android AVD 根目录已变化，缓存保留。' }
+        $current = Get-CleanAndroidCacheIdentity $guard.Root $guard.Registration
+        if ($null -eq $current -or $current.Device -ine $Entry.Root -or $current.Identity -cne $guard.Identity) { throw 'Android AVD 登记或配置已变化，缓存保留。' }
+        if (-not $StagedPath -and $current.Candidate -ine $Entry.Path) { throw 'Android AVD 缓存覆盖层已变化，缓存保留。' }
+        if ($StagedPath) {
+            if ($current.Candidate -and ($Entry.Path -notmatch '\.qcow2$' -or $current.Candidate -match '\.qcow2$')) {
+                throw '暂存后出现另一层 Android 模拟器缓存，保留。'
+            }
+            Assert-CleanAndroidCacheImage $StagedPath -RequireQcow:($Entry.Path -match '\.qcow2$')
+        }
+    } else {
+        $notes = New-Object 'Collections.Generic.List[string]'
+        [void](Assert-CleanPath $guard.Emulator ([IO.Path]::GetDirectoryName($guard.Emulator)))
+        $current = @(Get-CleanHarmonyLogTargets $guard.Emulator $notes | Where-Object { $_.Uuid -ceq $guard.Device.Uuid })
+        if ($current.Count -ne 1 -or (ConvertTo-Json -InputObject $current[0] -Compress) -cne (ConvertTo-Json -InputObject $guard.Device -Compress)) {
+            throw '鸿蒙实例身份、日志目录或运行状态已变化，日志保留。'
+        }
+    }
+}
+
 # 单项先复检、按需备份、同父目录更名暂存；范围变化/备份失败不删源。
 function Invoke-CleanEntry {
     param($Entry, [string]$BackupRoot)
     [void](Assert-CleanPath $Entry.Path $Entry.Root)
     if ((Get-CleanStamp $Entry.Path) -cne $Entry.Stamp) { throw ('候选发生变化，保留：' + $Entry.Path) }
+    Assert-CleanSimulatorEntry $Entry
     if ($Entry.MissingTarget) {
         [void](Assert-CleanPath $Entry.MissingTarget $Entry.Root)
         if ([IO.File]::Exists($Entry.MissingTarget) -or [IO.Directory]::Exists($Entry.MissingTarget)) { throw '登记目标已经恢复，保留登记。' }
@@ -576,6 +880,7 @@ function Invoke-CleanEntry {
     try {
         [void](Assert-CleanPath $stage $Entry.Root)
         if ((Get-CleanStamp $stage) -cne $Entry.Stamp) { throw '暂存后候选发生变化，停止删除。' }
+        Assert-CleanSimulatorEntry $Entry $stage
         Remove-CleanTree $stage
     } catch {
         if (-not [IO.File]::Exists($Entry.Path) -and -not [IO.Directory]::Exists($Entry.Path)) {
@@ -584,18 +889,41 @@ function Invoke-CleanEntry {
         throw
     }
 }
-# 执行前整组重新发现；确认清单改变时本组不清理，子项失败继续并汇总非零结果。
+# 首轮按原确认清单复检；重试逐项核对，保留变化项目后继续其余失败项。
 function Invoke-CleanPlan {
-    param($Plan, $Context, [Collections.Generic.List[object]]$FailedEntries = $null)
+    param(
+        $Plan, $Context,
+        [Collections.Generic.List[object]]$FailedEntries = $null,
+        [Collections.Generic.List[object]]$ProtectedEntries = $null
+    )
     $fresh = Get-CleanPlan $Context $Plan.Kind $Plan.Project
-    $previous = ConvertTo-Json -InputObject $Plan.Entries -Depth 5 -Compress
-    if ($null -ne $Plan.PSObject.Properties['SelectedOnly'] -and $Plan.SelectedOnly) {
-        $freshEntries = @($fresh.Entries | Where-Object { $_.Path -cin @($Plan.Entries.Path) })
-    } else { $freshEntries = $fresh.Entries }
-    if ((ConvertTo-Json -InputObject $freshEntries -Depth 5 -Compress) -cne $previous) { throw '确认后的清理清单已改变，请重新选择；本组未执行。' }
+    $entries = $Plan.Entries
+    if ($null -eq $ProtectedEntries) {
+        $previous = ConvertTo-Json -InputObject $entries -Depth 5 -Compress
+        if ($null -ne $Plan.PSObject.Properties['SelectedOnly'] -and $Plan.SelectedOnly) {
+            $freshEntries = @($fresh.Entries | Where-Object { $_.Path -cin @($entries.Path) })
+        } else { $freshEntries = $fresh.Entries }
+        if ((ConvertTo-Json -InputObject $freshEntries -Depth 5 -Compress) -cne $previous) { throw '确认后的清理清单已改变，请重新选择；本组未执行。' }
+    } else {
+        $freshByPath = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+        foreach ($entry in $fresh.Entries) {
+            $freshByPath[$entry.Path] = ConvertTo-Json -InputObject $entry -Depth 5 -Compress
+        }
+        $entries = @(
+            foreach ($entry in $Plan.Entries) {
+                $confirmed = ConvertTo-Json -InputObject $entry -Depth 5 -Compress
+                if ($freshByPath.ContainsKey($entry.Path) -and $freshByPath[$entry.Path] -ceq $confirmed) {
+                    $entry
+                } else {
+                    $ProtectedEntries.Add($entry)
+                    Write-CleanMessage ('保护保留（未完成，需重新选择并确认）：' + $entry.Path + '；候选已变化或无法复核原确认范围。') Yellow
+                }
+            }
+        )
+    }
     $backup = Join-Path $Context.Local ('Jobs/WindowsExtension/extensions/disk-space-info/clean-backups/' + [guid]::NewGuid().ToString('N'))
     $success = 0; $failed = 0
-    foreach ($entry in $Plan.Entries) {
+    foreach ($entry in $entries) {
         try { Invoke-CleanEntry $entry $backup; $success++; Write-CleanMessage ('完成：' + $entry.Path) Green }
         catch [Management.Automation.PipelineStoppedException] { throw }
         catch [OperationCanceledException] { throw }
@@ -605,20 +933,30 @@ function Invoke-CleanPlan {
             Write-CleanMessage ('失败并保留可恢复项：' + $entry.Path + '；' + $_.Exception.Message) Red
         }
     }
-    Write-CleanMessage ('结果：成功 ' + $success + '；失败 ' + $failed)
+    if ($null -eq $ProtectedEntries) {
+        Write-CleanMessage ('结果：成功 ' + $success + '；失败 ' + $failed)
+    } else {
+        Write-CleanMessage ('重试结果：成功 ' + $success + '；仍可重试 ' + $failed + '；保护保留 ' + $ProtectedEntries.Count)
+    }
     return $failed
 }
-# 常规类别只保留原确认清单中的失败项；成功出队，重试仍复检原快照与备份。
+# 常规重试只接收尚可复检的失败项；保护保留的原确认项计入最终未完成。
 function Invoke-CleanRegularPlan {
     param($Plan, $Context, [scriptblock]$ReadAnswer = { [Console]::ReadLine() })
     $labels = @{ cache = '用户临时文件'; history = 'PowerShell 历史'; shortcuts = '失效开发快捷方式' }
     $label = $labels[$Plan.Kind]
     $pending = $Plan
     $round = 1
+    $protectedCount = 0
     while ($true) {
         Write-CleanMessage ('常规清理第 ' + $round + ' 轮：' + $label) Cyan
         $remaining = New-Object 'Collections.Generic.List[object]'
-        try { $failed = Invoke-CleanPlan $pending $Context $remaining }
+        $protected = $null
+        if ($round -gt 1) { $protected = New-Object 'Collections.Generic.List[object]' }
+        try {
+            $failed = Invoke-CleanPlan $pending $Context $remaining $protected
+            if ($null -ne $protected) { $protectedCount += $protected.Count }
+        }
         catch [Management.Automation.PipelineStoppedException] { throw }
         catch [OperationCanceledException] { throw }
         catch {
@@ -626,15 +964,20 @@ function Invoke-CleanRegularPlan {
             $failed = $remaining.Count
             Write-CleanMessage ('本轮未完成，保留原确认范围：' + $_.Exception.Message) Red
         }
-        if (-not $failed) { return [pscustomobject]@{ Failed = 0; Stopped = $false } }
+        if (-not $failed) {
+            if ($protectedCount) {
+                Write-CleanMessage ('清理未全部完成：' + $label + '，保护保留 ' + $protectedCount + ' 项；详情：' + $script:CleanLog) Yellow
+            }
+            return [pscustomobject]@{ Failed = $protectedCount; Stopped = $false }
+        }
         $pending = [pscustomobject]@{ Kind = $Plan.Kind; Project = $Plan.Project; Entries = @($remaining.ToArray()); SelectedOnly = $true }
-        Write-CleanMessage ('清理未全部完成：' + $label + '，剩余 ' + $failed + ' 项；详情：' + $script:CleanLog) Yellow
+        Write-CleanMessage ('清理未全部完成：' + $label + '，可重试 ' + $failed + ' 项，保护保留 ' + $protectedCount + ' 项；详情：' + $script:CleanLog) Yellow
         foreach ($entry in $pending.Entries) { Write-CleanMessage ('  待重试：' + $entry.Path) Yellow }
         Write-CleanPrompt '是否继续清理以上失败项？' '回车 = 继续' '输入任意字符后回车 = 停止' -NoNewline
         $answer = & $ReadAnswer
         if ($null -eq $answer -or $answer -cne '') {
             Write-CleanMessage '已停止重试；未完成项目与全部日志保留。' Yellow
-            return [pscustomobject]@{ Failed = $failed; Stopped = $true }
+            return [pscustomobject]@{ Failed = ($failed + $protectedCount); Stopped = $true }
         }
         $round++
         Write-CleanMessage ('继续重试失败项，第 ' + $round + ' 轮；已完成项目不再执行。') Cyan
@@ -773,7 +1116,7 @@ function Invoke-CleanDevelopmentStage {
           [scriptblock]$ReadConfirmation = { Read-CleanDevelopmentConfirmation })
     Write-CleanMessage '可选：开发存储分组清理（位于常规 clean 之前）' Red
     Write-CleanMessage 'Windows没有 Xcode Device Support、SwiftUI Previews、DerivedData或.xcarchive；不扫描或删除这些目录。' Blue
-    Write-CleanMessage '适用组：Simulators → 实体缺失Android AVD登记；DerivedData → 选定Flutter的Windows App输出；Archives → 明确选择的APK/AAB；Caches → 已知下载/着色器缓存。' Blue
+    Write-CleanMessage '适用组：失效 Android AVD 登记、Android 模拟器缓存、鸿蒙模拟器日志、选定 Flutter 工程的 Windows App 输出、APK/AAB、下载与着色器缓存。' Blue
     Write-CleanMessage '这些组仅在此处理，跳过、取消或未选择项目不会被后面的常规 clean 补清。' Yellow
     Write-CleanMessage '最终范围回车确认，← 返回当前组；Esc 或非空输入后回车取消开发阶段，EOF / Ctrl+C 取消整轮。' Yellow
     Write-CleanPrompt '是否进入开发分组？' '回车进入开发分组' '输入任意内容后回车跳过' -NoNewline
@@ -783,8 +1126,8 @@ function Invoke-CleanDevelopmentStage {
     $command = Get-Command fzf.exe, fzf -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $command) { Write-CleanMessage '未找到已有 fzf，开发分组未执行；不安装工具，全部开发组保留。' Yellow; return 0 }
     if (-not (Test-CleanFzf $command.Source)) { Write-CleanMessage 'fzf 不健康，开发分组未执行；全部开发组保留。' Yellow; return 0 }
-    $groups = @('', 'avd', 'build-apps', 'archives', 'dev-caches')
-    $labels = @('完成分组 / 返回常规 clean', 'Simulators · 仅实体缺失的 Android AVD 登记', 'DerivedData 对应项 · 明确 Flutter 工程的 Windows App 输出', 'Archives 对应项 · 明确工程内逐个 APK / AAB', 'Caches · 下载与着色器缓存')
+    $groups = @('', 'avd', 'android-cache', 'harmony-logs', 'build-apps', 'archives', 'dev-caches')
+    $labels = @('完成分组 / 返回常规 clean', 'Simulators · 失效 Android AVD 登记', 'Android 模拟器缓存', '鸿蒙模拟器日志', 'DerivedData 对应项 · 明确 Flutter 工程的 Windows App 输出', 'Archives 对应项 · 明确工程内逐个 APK / AAB', 'Caches · 下载与着色器缓存')
     $failed = 0
     while ($true) {
         $choice = Read-CleanChoice '选择需要收集的开发组；不选择的组不扫描。' $labels
@@ -798,7 +1141,12 @@ function Invoke-CleanDevelopmentStage {
             do {
                 $selected = @(Select-CleanGroupEntries $plan $command.Source)
                 if (-not $selected.Count) { break }
-                Write-CleanMessage ('最终范围：' + $selected.Count + ' 项。缓存直接删除；其它项完整备份后移除。') Yellow
+                if ($plan.Kind -in @('android-cache', 'harmony-logs')) {
+                    Write-CleanMessage ('最终范围：' + $selected.Count + ' 个文件，直接删除。保留设备、应用数据与系统镜像。') Yellow
+                    if ($plan.Kind -eq 'android-cache') { Write-CleanMessage '同一 AVD 中先清理 QCOW2 覆盖层，再次选择本组可检查剩余底层缓存。' Blue }
+                } else {
+                    Write-CleanMessage ('最终范围：' + $selected.Count + ' 项。缓存直接删除；其它项完整备份后移除。') Yellow
+                }
                 foreach ($entry in $selected) { Write-CleanMessage ('  ' + $entry.Path) }
                 $confirmation = & $ReadConfirmation
             } while ($confirmation -ceq 'back')
@@ -853,16 +1201,26 @@ function Select-CleanProject {
 }
 # 终端固定自述独立于 README；交互前只显示，不清理或创建日志。
 function Show-CleanIntro {
-    Write-CleanMessage 'Jobs clean · Windows 当前用户清理' Red
+    $title = $ContextMenuTitle
+    if ([string]::IsNullOrWhiteSpace($title) -or $title -match '[\p{Cc}\p{Zl}\p{Zp}]') {
+        $title = [IO.Path]::GetFileName($PSCommandPath) + '｜Windows 当前用户清理'
+    }
+    if (Test-CleanPromptAnsi) {
+        $escape = [string][char]27
+        [Console]::WriteLine($escape + '[1;31m' + $title + $escape + '[0m')
+    } else {
+        Write-Host $title
+    }
     Write-CleanMessage '阅读自述后按回车继续，再选择扫描范围。清理前会显示准确清单，供你核对并确认。' Blue
-    Write-CleanMessage '常规缓存：仅用户 Temp 中至少7天未改动的直属项目。开发缓存、AVD和构建输出只由前置分组处理，跳过不会在此补清。' Blue
+    Write-CleanMessage 'Android 模拟器仅清理未运行、无已保存快照的默认 AVD 缓存；鸿蒙模拟器仅清理 DevEco 确认已停止实例的专属日志。保留设备、应用数据、快照和系统镜像。' Blue
+    Write-CleanMessage '常规缓存：仅用户 Temp 中至少7天未改动的直属项目。开发缓存、模拟器与构建输出只由前置分组处理，跳过不会在此补清。' Blue
     Write-CleanMessage '用户缓存列表默认聚焦首行全选，次行可跳过。最终范围确认时按 ← 可返回重新选择。' Blue
     Write-CleanMessage '候选含工程、依赖或SDK标记、只读内容、重解析点，或安全扫描超出预算时整体保留；不按用户名或目录自定义名称判断。' Blue
     Write-CleanMessage '可恢复项：PSReadLine历史与目标实体已缺失的开发快捷方式。' Blue
     Write-CleanMessage '不执行 macOS 专用 Homebrew/LaunchServices/CoreSimulator；不删依赖/SDK/正常模拟器，不提权，不重启Explorer。' Blue
     Write-CleanMessage '缓存直接删除，不能自动恢复；应用/构建可能重建缓存。请先关闭使用这些缓存或输出的应用与构建。' Yellow
     Write-CleanMessage '确认清理后，日志写入 %LOCALAPPDATA%\Jobs\WindowsExtension\extensions\disk-space-info\logs。' Blue
-    Write-CleanMessage '开发阶段失败仍进入本常规清理，最后保留未完成结果；EOF / Ctrl+C 立即取消整轮。常规失败后回车仅重试失败项；非空输入或输入结束停止，保留日志与失败结果。' Blue
+    Write-CleanMessage '开发阶段失败仍进入常规清理，最后保留未完成结果。常规失败后回车只重试失败项；已变化或无法复核的项目保留，计入未完成。非空输入或输入结束停止重试，Ctrl+C 取消。' Blue
 }
 # 独立开发阶段失败仍进入常规清理；取消立即传播，最后汇总两个阶段的未完成项。
 function Invoke-CleanInteractiveStages {

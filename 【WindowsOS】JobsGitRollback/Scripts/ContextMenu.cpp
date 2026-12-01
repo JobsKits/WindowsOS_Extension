@@ -18,6 +18,7 @@
 const CLSID CLSID_JobsGitRollback = {0xe58d6868,0xa650,0x42eb,{0x96,0x29,0xe9,0x73,0x38,0x91,0x82,0x29}};
 static HMODULE moduleHandle;
 static std::atomic<long> objects(0);
+static constexpr wchar_t contextMenuTitle[] = L"⏪ Git 提交回退";
 
 static bool IsPlainPath(const std::wstring& path, bool directory) {
     const DWORD attributes = GetFileAttributesW(path.c_str());
@@ -142,7 +143,7 @@ public:
         const bool created = !group;
         if (created) group = CreatePopupMenu();
         if (!group) return HRESULT_FROM_WIN32(GetLastError());
-        if (!InsertMenuW(group, GetMenuItemCount(group), MF_BYPOSITION | MF_STRING, first, L"⏪ Git 提交回退") ||
+        if (!InsertMenuW(group, GetMenuItemCount(group), MF_BYPOSITION | MF_STRING, first, contextMenuTitle) ||
             (created && !InsertMenuW(menu, position, MF_BYPOSITION | MF_POPUP, reinterpret_cast<UINT_PTR>(group), L"🌿 Git操作"))) {
             if (created) DestroyMenu(group);
             return E_FAIL;
@@ -160,7 +161,9 @@ public:
         wchar_t system[32768];
         if (!GetSystemDirectoryW(system, 32768)) return E_FAIL;
         const std::wstring powershell = std::wstring(system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-        std::wstring command = Quote(powershell) + L" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File " + Quote(script) + L" -Target " + Quote(target);
+        std::wstring command = Quote(powershell) + L" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File " + Quote(script) + L" -Target " + Quote(target)
+            + L" -ContextMenuTitle " + Quote(contextMenuTitle);
+        if (command.size() >= 32767) return HRESULT_FROM_WIN32(ERROR_BAD_LENGTH);
         STARTUPINFOW startup = {};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION process = {};

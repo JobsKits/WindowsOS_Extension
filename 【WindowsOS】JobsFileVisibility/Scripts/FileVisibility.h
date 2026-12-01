@@ -1,6 +1,7 @@
 // FileVisibility.h | JobsFileVisibility
 // Created by Jobs on 2026年11月18日，星期三.
 #pragma once
+#include <array>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,23 @@ inline DWORD Snapshot(const std::wstring& path, Target& target) {
     DWORD attributes = 0;
     target.path = path;
     return Read(handle, target, attributes);
+}
+enum class MenuAction { None, Hide, Show };
+using MenuActions = std::array<MenuAction, 2>;
+
+// Recheck the full selection before advertising commands. An unreadable or replaced
+// object leaves the selection without a reliable bulk action.
+inline MenuActions ReadMenuActions(const std::vector<Target>& targets) {
+    bool anyHidden = false, anyVisible = false;
+    for (const auto& target : targets) {
+        Target current;
+        if (Snapshot(target.path, current) != ERROR_SUCCESS || !(current.identity == target.identity)) return {};
+        anyHidden = anyHidden || current.hidden;
+        anyVisible = anyVisible || !current.hidden;
+    }
+    if (anyVisible) return {{MenuAction::Hide, anyHidden ? MenuAction::Show : MenuAction::None}};
+    if (anyHidden) return {{MenuAction::Show, MenuAction::None}};
+    return {};
 }
 // All other attribute bits and timestamps retain their current values.
 inline DWORD Apply(const Target& expected, bool hidden) {

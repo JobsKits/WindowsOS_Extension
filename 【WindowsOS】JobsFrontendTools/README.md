@@ -1,0 +1,57 @@
+# <span id="前言">WindowsOS 前端开发辅助工具</span>
+
+![Jobs出品，必属精品](https://picsum.photos/1500/400)
+
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [一、安装和使用](#use)
+- [二、工程类型和动作](#project-types)
+
+</details>
+<!-- jobs-toc:end -->
+
+---
+
+## 一、<span id="use">安装和使用</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+- 双击 [Manage.cmd](./Manage.cmd)，选择「安装 / 更新」。总管理面板也分别列出 RN、Android、鸿蒙、Web、uni-app 五组。每组有十项独立动作，支持组内全选和全不选。各组共用一个安装包，卸载最后一项时移除本包的登记。
+
+- 在资源管理器只选中一个实际工程根目录再右键。Windows 11 在「显示更多选项」里展开对应菜单。普通目录、普通文件、多选和空白位置隐藏菜单。指向有效工程根目录的本地目录快捷方式支持同样的操作。
+
+- 终端自述首行使用所点击的资源管理器菜单名。运行操作紧接着突出显示「运行项目」与实际工程目录名，日志开头也记录工程名称和完整路径。RN Android、原生 Android 和鸿蒙运行时使用中文菜单选择「真机」或「模拟器」。两种详情都可在原页选择「刷新设备」。模拟器清单包含尚未启动的设备，最后提供「新建模拟器…」。启动使用选定设备的连接标识。
+
+- 从菜单选择动作，终端显示本次操作说明和确认步骤。退出终端可中止正在运行的开发任务。若仅需先核对识别结果、候选入口和确认信息，可以运行只读计划。
+
+```powershell
+powershell.exe -NoProfile -File .\Support\JobsFrontendTools.ps1 -Kind rn -Action run -Project 'D:\Projects\MyRNApp' -Plan
+```
+
+安装需要 Windows PowerShell 5.1 Desktop、现有 Visual Studio Build Tools 的 MSVC 和 Windows SDK。默认沿用管理面板的构建位置，可选程序位置。安装事务仅登记当前用户的独立原生菜单。卸载所选动作后，右键菜单继续显示本工程类型其余已启用的动作。 旧版已安装且未保存动作清单时，管理面板按五组全部已启用读取。更新后保存具体动作。已生成的工程文件和工具链按各自生命周期管理。安装状态、历史版本和安装事务日志由管理面板管理。业务终端输出执行过程，单次日志路径在启动后打印。
+
+## 二、<span id="project-types">工程类型和动作</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+| 类别 | 工程识别与运行目标 |
+| --- | --- |
+| RN | 工程声明 `react-native` 或 `expo`。Windows 的原生目标为 Android，iOS 使用 MacOS 和 Xcode |
+| Android | 根 Gradle 配置具有 Android 插件或工程模块具有 Android Manifest。使用项目 Gradle Wrapper 和可用的 Android SDK/JDK |
+| 鸿蒙 | 根目录有 Hvigor 工程的 `build-profile.json5` 和 `oh-package.json5`。使用对应 DevEco/Hvigor、OHPM 和 HDC |
+| Web | 通过前端工具或框架声明、支持的前端配置或静态 `index.html` 识别。使用工程已有的包管理器、脚本或静态入口 |
+| uni-app | 工程声明 `@dcloudio/uni-app`，或根目录/同一个 `src` 目录同时包含 `manifest.json` 和 `pages.json`。运行、构建目标按工程实际声明 |
+
+一处同时命中多个类别时，依次采用 uni-app、RN、鸿蒙、Android、Web。Flutter 工程继续使用独立的 Flutter 子菜单。
+
+每种工程的子菜单提供配置开发环境、运行、构建与打包、拉取依赖、提取和导入依赖快照、升级、自动化、体检、清理。终端按所选项目展示实际可用的任务。快照用于工程依赖声明和锁版本迁移。导入、升级及清理按终端展示的准确范围确认。平台工具缺失或工程未声明可执行动作时，终端提示具体位置。
+
+- Android 工程没有自动升级任务或依赖锁时，直接按回车刷新当前版本的依赖解析，输入其它内容后按回车取消。Gradle 任务读取和依赖刷新期间，终端显示阶段、等待耗时及完成或失败结果。
+- npm 首先使用当前工程配置的缓存。缓存权限异常时，本次进程使用 `%LOCALAPPDATA%\JobsFrontendTools\npm-cache` 重试一次。RN 的 Expo 工程运行前会验证本地 Expo CLI，缺失时按锁文件补齐依赖。
+- 声明 `@dcloudio/vite-plugin-uni` 的 uni-app 工程在运行和构建前实测项目本地 `uni`。CLI 缺失或损坏时按当前锁文件安装依赖，复检通过后才执行所选脚本。npm 修复包含开发依赖。
+- 用「从终端运行项目」直接启动 uni-app H5 开发脚本时，Vite 就绪后用默认浏览器打开实际服务地址。端口冲突时使用 Vite 重新分配的端口。终端继续运行开发服务，脚本已声明的浏览器选项仍由工程控制。
+- JavaScript、Vue 3 等 Web 工程和 uni-app H5 启动开发服务前，终端会显示「温馨提示」。开发服务在当前终端前台运行，继续使用页面时可最小化终端，关闭窗口会停止服务。需要结束时，在终端按 `Ctrl+C`。
+- 鸿蒙缺少工具时，可从镜像目录准备匹配 Windows 的工具链，用 `JOBS_HARMONY_CLT_HOME` 指向解压目录。[命令行工具镜像目录](https://libsdl.org/harmonyos-devtools/) · [华为工具说明](https://developer.huawei.com/consumer/cn/deveco-studio/resources/)
+
+实现入口、发布资源和验证范围见 [Scripts/README.md](./Scripts/README.md)。
+
+<a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

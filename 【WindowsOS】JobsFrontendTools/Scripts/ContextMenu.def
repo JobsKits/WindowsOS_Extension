@@ -1,0 +1,4 @@
+LIBRARY JobsFrontendToolsContextMenu
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

@@ -68,6 +68,10 @@
     "Name": "JobsFlutterTools"
   },
   {
+    "Id": "frontend-tools",
+    "Name": "JobsFrontendTools"
+  },
+  {
     "Id": "codegraph-bootstrap",
     "Name": "JobsCodeGraphUpdater"
   },

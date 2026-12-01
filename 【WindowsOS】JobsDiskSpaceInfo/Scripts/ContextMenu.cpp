@@ -129,6 +129,7 @@ static std::string SystemLanguage() {
 
 class Menu final : public IShellExtInit, public IContextMenu {
     std::atomic<ULONG> references;
+    std::wstring menuTitle;
 public:
     Menu() : references(1) { ++objects; }
     ~Menu() { --objects; }
@@ -150,9 +151,13 @@ public:
     HRESULT STDMETHODCALLTYPE Initialize(PCIDLIST_ABSOLUTE, IDataObject*, HKEY) override { return S_OK; }
     HRESULT STDMETHODCALLTYPE QueryContextMenu(HMENU menu, UINT position, UINT first, UINT last, UINT flags) override {
         if ((flags & CMF_DEFAULTONLY) || first > last) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
+        menuTitle.clear();
         try {
-            const std::wstring title = JobsDiskSpaceInfo::FormatTitle(JobsDiskSpaceInfo::ReadSummary(), JobsDiskSpaceInfo::SystemLanguage());
-            if (!JobsDesktopMenuOrder::Insert(menu, position, first, JobsDesktopMenuOrder::Rank::DiskSpace, title.c_str())) return HRESULT_FROM_WIN32(GetLastError());
+            menuTitle = JobsDiskSpaceInfo::FormatTitle(JobsDiskSpaceInfo::ReadSummary(), JobsDiskSpaceInfo::SystemLanguage());
+            if (!JobsDesktopMenuOrder::Insert(menu, position, first, JobsDesktopMenuOrder::Rank::DiskSpace, menuTitle.c_str())) {
+                menuTitle.clear();
+                return HRESULT_FROM_WIN32(GetLastError());
+            }
             return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 1);
         } catch (...) {
             return E_OUTOFMEMORY;
@@ -172,6 +177,7 @@ public:
         if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
         const std::wstring powershell = std::wstring(system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
         std::wstring command = QuoteArgument(powershell) + L" -NoLogo -NoProfile -NoExit -STA -ExecutionPolicy Bypass -File " + QuoteArgument(script);
+        if (!menuTitle.empty()) command += L" -ContextMenuTitle " + QuoteArgument(menuTitle);
         if (command.size() >= 32767) return HRESULT_FROM_WIN32(ERROR_BAD_LENGTH);
         STARTUPINFOW startup = {};
         startup.cb = sizeof(startup);

@@ -73,6 +73,7 @@ static bool SetFileInformationByHandle(HANDLE handle,int,FILE_BASIC_INFO* info,s
 static void SHChangeNotify(DWORD,DWORD,const void*,const void*) { ++notices; }
 #include "../../Scripts/FileVisibility.h"
 #include "../../Scripts/FileVisibilityText.h"
+#include "../../Scripts/ShortcutTarget.h"
 int main() {
     using namespace JobsFileVisibility;
     unsigned assertions=0;
@@ -96,6 +97,34 @@ int main() {
     files[L"C:\\folder\\child"].attributes=FILE_ATTRIBUTE_ARCHIVE;
     expect(Snapshot(L"C:\\folder",target)==0 && Apply(target,true)==0,"directory hide succeeds");
     expect(files[L"C:\\folder\\child"].attributes==FILE_ATTRIBUTE_ARCHIVE,"directory action does not recurse");
+    const Target hiddenFolder = target;
+    Target visibleFile;
+    expect(Snapshot(path, visibleFile) == ERROR_SUCCESS, "capture visible selection");
+    const MenuActions hideOnly = {{MenuAction::Hide, MenuAction::None}};
+    const MenuActions showOnly = {{MenuAction::Show, MenuAction::None}};
+    const MenuActions bothActions = {{MenuAction::Hide, MenuAction::Show}};
+    expect(ReadMenuActions({visibleFile}) == hideOnly, "visible item has only Hide at offset zero");
+    expect(ReadMenuActions({hiddenFolder}) == showOnly, "hidden item has only Show at offset zero");
+    expect(ReadMenuActions({visibleFile, hiddenFolder}) == bothActions, "mixed selection retains both actions");
+    files[path].attributes |= FILE_ATTRIBUTE_HIDDEN;
+    expect(ReadMenuActions({visibleFile, hiddenFolder}) == showOnly, "reopened menu refreshes attributes and all-hidden selection offers only Show");
+    files[path].attributes = preserved;
+    files[L"C:\\folder"].attributes &= ~FILE_ATTRIBUTE_HIDDEN;
+    expect(ReadMenuActions({visibleFile, hiddenFolder}) == hideOnly, "all-visible selection offers only Hide");
+    files[L"C:\\folder"].attributes |= FILE_ATTRIBUTE_HIDDEN;
+    std::wstring shortcut = L"C:\\Folder shortcut.lnk";
+    files[shortcut].attributes = FILE_ATTRIBUTE_ARCHIVE;
+    expect(JobsShortcutTarget::ResolveWith(shortcut, [](const std::wstring&) { return false; },
+        [](const std::wstring&) { return std::wstring(L"C:\\folder"); }), "resolve a visible shortcut to a hidden directory");
+    Target shortcutTarget;
+    expect(Snapshot(shortcut, shortcutTarget) == ERROR_SUCCESS && ReadMenuActions({shortcutTarget}) == showOnly,
+        "resolved target Hidden bit controls the shortcut menu");
+    files[path].readFailure = true;
+    expect(ReadMenuActions({hiddenFolder, visibleFile}) == MenuActions{}, "unreadable item suppresses selection commands");
+    files[path].readFailure = false;
+    ++files[path].id;
+    expect(ReadMenuActions({visibleFile}) == MenuActions{}, "replaced item suppresses obsolete commands");
+    expect(ReadMenuActions({}) == MenuActions{}, "empty selection has no menu commands");
     files[L"C:\\link"].attributes=FILE_ATTRIBUTE_REPARSE_POINT;
     expect(Snapshot(L"C:\\link",target)==ERROR_NOT_SUPPORTED,"link excluded");
     files[L"C:\\device"].attributes=FILE_ATTRIBUTE_DEVICE;

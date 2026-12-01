@@ -346,6 +346,7 @@ function Open-ManagementSelection {
             $state = & $module { param($Path) Get-JobsPackageState -PackagePath $Path } $package.PackagePath
             if ($state.Enabled) {
                 if ($package.Id -ceq 'flutter-tools') { $installed += @($state.ActionIds | ForEach-Object { 'flutter-' + $_ }) }
+                elseif ($null -ne $state.PSObject.Properties['FeatureIds']) { $installed += @($state.FeatureIds) }
                 else { $installed += $package.Id }
             }
         } catch {

@@ -147,7 +147,8 @@ namespace JobsFlutterRunner {
                     { "Status", "Starting" }, { "Session", session }, { "StartedUtc", DateTime.UtcNow.ToString("o") }
                 };
                 SaveState();
-                Log("项目：" + project + Environment.NewLine + "Flutter：" + flutterPath + Environment.NewLine + "设备：" + device);
+                Log("运行项目：" + new DirectoryInfo(project).Name + Environment.NewLine +
+                    "项目：" + project + Environment.NewLine + "Flutter：" + flutterPath + Environment.NewLine + "设备：" + device);
                 if (!String.IsNullOrEmpty(target)) Log("Demo：" + target);
                 using (var child = new Process()) {
                     child.StartInfo.UseShellExecute = false;

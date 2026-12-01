@@ -43,12 +43,21 @@ try {
         function Get-CleanContext { $calls.Add('context') }
         function Invoke-CleanInteractiveStages { param($Context) $calls.Add('stages') }
         $startPrompt = [string][char]27 + '[1;31m按回车继续，输入其他内容或按 Ctrl+C 取消。 ' + [string][char]27 + '[0m'
+        $introTitle = [string][char]27 + '[1;31mClean.ps1｜Windows 当前用户清理' + [string][char]27 + '[0m'
+        $originalOut = [Console]::Out
         foreach ($answer in @($null, 'skip', ' ', '')) {
             $output.Clear()
             $calls.Clear()
-            Invoke-CleanInteractive -ReadAnswer {
-                Assert-CleanTest ($output[0] -ceq 'Jobs clean · Windows 当前用户清理' -and $output[$output.Count - 1] -ceq $startPrompt -and $calls.Count -eq 0) '自述及红色加粗回车提示先于任何目录检查或扫描阶段'
-                return $answer
+            $console = New-Object IO.StringWriter
+            try {
+                [Console]::SetOut($console)
+                Invoke-CleanInteractive -ReadAnswer {
+                    Assert-CleanTest ($console.ToString().Trim() -ceq $introTitle -and $output[$output.Count - 1] -ceq $startPrompt -and $calls.Count -eq 0) '自述及红色加粗回车提示先于任何目录检查或扫描阶段'
+                    return $answer
+                }
+            } finally {
+                [Console]::SetOut($originalOut)
+                $console.Dispose()
             }
             if ($answer -ceq '') {
                 Assert-CleanTest (($calls -join ',') -ceq 'context,stages') '直接回车后才读取清理目录并进入阶段编排'
@@ -223,6 +232,107 @@ try {
     Assert-CleanTest ($avdPlan.Entries.Count -eq 1 -and $avdPlan.Entries[0].Path -eq $orphan) '仅默认设备集精确实体缺失登记'
     [void][IO.Directory]::CreateDirectory((Join-Path $avdRoot 'gone.avd'))
     Assert-CleanThrows { Invoke-CleanEntry $avdPlan.Entries[0] (Join-Path $context.Local 'backup') } '执行前目标恢复阻止登记移除'
+    & {
+        $script:fixtureEmulatorRunning = $false
+        function Get-Process {
+            if ($script:fixtureEmulatorRunning) { [pscustomobject]@{ ProcessName = 'qemu-system-x86_64' } }
+        }
+        $settings = @{
+            ANDROID_AVD_HOME = $avdRoot; ANDROID_USER_HOME = (Join-Path $profile '.android')
+            ANDROID_EMULATOR_HOME = (Join-Path $profile '.android'); ANDROID_SDK_HOME = $profile
+        }
+        $savedSettings = @{}
+        foreach ($setting in $settings.GetEnumerator()) {
+            $savedSettings[$setting.Key] = [Environment]::GetEnvironmentVariable($setting.Key)
+            [Environment]::SetEnvironmentVariable($setting.Key, $setting.Value)
+        }
+        try {
+            $validAvd = Join-Path $avdRoot 'valid.avd'
+            $raw = Join-Path $validAvd 'cache.img'
+            $overlay = Join-Path $validAvd 'cache.img.qcow2'
+            $userData = Join-Path $validAvd 'userdata-qemu.img'
+            Write-CleanFixture $raw
+            Write-CleanFixture $userData
+            Write-CleanFixture (Join-Path $validAvd 'multiinstance.lock') ''
+            Write-CleanFixture (Join-Path $validAvd 'hardware-qemu.ini') ('disk.cachePartition.path = ' + (Join-Path $avdRoot '../avd/valid.avd/cache.img'))
+            $header = New-Object byte[] 72
+            $header[0] = 0x51; $header[1] = 0x46; $header[2] = 0x49; $header[3] = 0xfb; $header[7] = 3
+            $header[63] = 1
+            [IO.File]::WriteAllBytes($overlay, $header)
+            Assert-CleanTest ((Get-CleanPlan $context 'android-cache').Entries.Count -eq 0) 'QCOW2 内部快照保护同一设备两层缓存'
+            $header[63] = 0
+            [IO.File]::WriteAllBytes($overlay, $header)
+            $snapshot = Join-Path $validAvd 'snapshots/default_boot/snapshot.pb'
+            Write-CleanFixture $snapshot
+            Assert-CleanTest ((Get-CleanPlan $context 'android-cache').Entries.Count -eq 0) '快照目录有保存状态时不清理缓存'
+            [IO.File]::Delete($snapshot)
+            [IO.Directory]::Delete([IO.Path]::GetDirectoryName($snapshot))
+            $androidPlan = Get-CleanPlan $context 'android-cache'
+            Assert-CleanTest ($androidPlan.Entries.Count -eq 1 -and $androidPlan.Entries[0].Path -eq $overlay -and -not $androidPlan.Entries[0].Backup) ('覆盖层优先，预览不移除缓存：' + ($androidPlan.Notes -join '; '))
+            $script:fixtureEmulatorRunning = $true
+            Assert-CleanThrows { Invoke-CleanPlan $androidPlan $context } '确认后 QEMU 启动阻止 Android 缓存删除'
+            Assert-CleanTest ([IO.File]::Exists($overlay)) '运行冲突时覆盖层保留'
+            $script:fixtureEmulatorRunning = $false
+            $lock = Join-Path $validAvd 'hardware-qemu.ini.lock'
+            Write-CleanFixture $lock
+            Assert-CleanTest ((Get-CleanPlan $context 'android-cache').Entries.Count -eq 0) '真实模拟器锁阻止 Android 缓存删除'
+            [IO.File]::Delete($lock)
+            Assert-CleanTest ((Invoke-CleanPlan $androidPlan $context) -eq 0 -and -not [IO.File]::Exists($overlay) -and [IO.File]::Exists($raw)) '只删除确认的 Android 覆盖层'
+            $rawPlan = Get-CleanPlan $context 'android-cache'
+            Assert-CleanTest ($rawPlan.Entries.Count -eq 1 -and $rawPlan.Entries[0].Path -eq $raw) '再次选择可清理底层缓存'
+            [Environment]::SetEnvironmentVariable('ANDROID_AVD_HOME', (Join-Path $profile 'custom-avd'))
+            Assert-CleanThrows { Invoke-CleanPlan $rawPlan $context } '自定义 AVD 根路径阻止原计划'
+            [Environment]::SetEnvironmentVariable('ANDROID_AVD_HOME', $avdRoot)
+            Assert-CleanTest ((Invoke-CleanPlan $rawPlan $context) -eq 0 -and -not [IO.File]::Exists($raw) -and [IO.File]::Exists($userData) -and [IO.File]::Exists($valid)) '清 Android 缓存保留 AVD 登记和用户数据'
+        } finally {
+            foreach ($setting in $savedSettings.GetEnumerator()) { [Environment]::SetEnvironmentVariable($setting.Key, $setting.Value) }
+            Remove-Variable fixtureEmulatorRunning -Scope Script
+        }
+    }
+    & {
+        $harmonyEmulator = Join-Path $profile 'Huawei tools/Emulator.exe'
+        Write-CleanFixture $harmonyEmulator
+        $harmonyDevice = Join-Path $context.Local 'Temp/Harmony Phone'
+        $harmonyLogs = Join-Path $harmonyDevice 'logs'
+        $harmonyLog = Join-Path $harmonyLogs 'emulator.log'
+        $rotatedLog = Join-Path $harmonyLogs 'emulator.log.1'
+        $harmonyData = Join-Path $harmonyDevice 'userdata.img'
+        $harmonyConfig = Join-Path $harmonyDevice 'config.ini'
+        Write-CleanFixture $harmonyConfig 'name=Harmony Phone'
+        Write-CleanFixture $harmonyLog
+        Write-CleanFixture $rotatedLog
+        Write-CleanFixture $harmonyData
+        Write-CleanFixture (Join-Path $harmonyLogs 'unrelated.txt')
+        Write-CleanFixture (Join-Path $harmonyLogs 'nested/keep.log')
+        [IO.Directory]::SetLastWriteTimeUtc($harmonyDevice, $context.Now.AddDays(-14))
+        $record = [pscustomobject]@{
+            name = 'Harmony Phone'; uuid = 'fixture-uuid'; isRunning = $false
+            instancePath = $harmonyDevice; logPath = $harmonyLogs
+        }
+        $records = New-Object 'Collections.Generic.List[object]'
+        $records.Add($record)
+        function Get-CleanHarmonyEmulator { return $harmonyEmulator }
+        function Invoke-CleanHarmonyQuery {
+            param($Emulator, $Arguments)
+            Assert-CleanTest ($Arguments -ceq '-list -details') '鸿蒙清理的 CLI 仅查询实例详情'
+            return ConvertTo-Json -InputObject $records.ToArray() -Compress
+        }
+        Assert-CleanTest (@((Get-CleanPlan $context 'cache').Entries | Where-Object Path -eq $harmonyDevice).Count -eq 0) '常规 Temp 回合保留带专属日志的鸿蒙实例'
+        $plan = Get-CleanPlan $context 'harmony-logs'
+        Assert-CleanTest ($plan.Entries.Count -eq 2 -and ($plan.Entries.Path -contains $harmonyLog) -and ($plan.Entries.Path -contains $rotatedLog)) ('鸿蒙预览仅列实际直属日志文件：' + ($plan.Notes -join '; '))
+        $record.isRunning = 'true'
+        Assert-CleanThrows { Invoke-CleanPlan $plan $context } '确认后启动的鸿蒙实例不清日志'
+        $record.isRunning = 'false'
+        $records.Add([pscustomobject]@{ name = 'Shared'; uuid = 'shared'; instancePath = (Join-Path $context.Local 'Shared'); logPath = $harmonyLogs; isRunning = $true })
+        Assert-CleanTest ((Get-CleanPlan $context 'harmony-logs').Entries.Count -eq 0) '共享日志路径保留，即使另一实例在运行'
+        $records.RemoveAt(1)
+        $plan = Get-CleanPlan $context 'harmony-logs'
+        Write-CleanFixture $harmonyConfig ('name=Harmony Phone' + [Environment]::NewLine + 'settings=changed')
+        Assert-CleanThrows { Invoke-CleanPlan $plan $context } '确认后鸿蒙配置变化则保留日志'
+        $plan = Get-CleanPlan $context 'harmony-logs'
+        Assert-CleanTest ((Invoke-CleanPlan $plan $context) -eq 0 -and -not [IO.File]::Exists($harmonyLog) -and -not [IO.File]::Exists($rotatedLog)) '确认为停止的鸿蒙实例直属日志清理成功'
+        Assert-CleanTest ([IO.File]::Exists($harmonyData) -and [IO.File]::Exists($harmonyConfig) -and [IO.File]::Exists((Join-Path $harmonyLogs 'nested/keep.log')) -and [IO.File]::Exists((Join-Path $harmonyLogs 'unrelated.txt'))) '鸿蒙应用数据、登记、递归子树及非日志文件均保留'
+    }
     Assert-CleanTest ([IO.File]::Exists($orphan) -and [IO.File]::Exists($valid)) '恢复设备与正常设备登记保留'
     $project = Join-Path $profile 'project 中文 & space'
     Write-CleanFixture (Join-Path $project 'pubspec.yaml') "name: example`nflutter:`n  sdk: flutter"
@@ -535,15 +645,27 @@ try {
         return 'stop'
     }
     Assert-CleanTest ($outcome.Failed -eq 1 -and $outcome.Stopped -and $script:retryPrompts -eq 3) '永久失败每轮重新询问，停止后保留失败结果'
+    $retrySibling = Join-Path $retryContext.Local 'Temp/retry-unchanged.txt'
+    Write-CleanFixture $retrySibling
+    [IO.File]::SetLastWriteTimeUtc($retrySibling, $retryContext.Now.AddDays(-10))
+    $script:retryFailBudgets[$retrySibling] = 1
     $retryPlan = Get-CleanPlan $retryContext 'cache'
     $script:retryPrompts = 0
     $before = [int]$script:retryEntryCalls[$late]
     $outcome = Invoke-CleanRegularPlan $retryPlan $retryContext -ReadAnswer {
         $script:retryPrompts++
-        if ($script:retryPrompts -eq 1) { Write-CleanFixture $late 'concurrently changed'; return '' }
-        return 'stop'
+        if ($script:retryPrompts -eq 1) {
+            Write-CleanFixture $late 'concurrently changed'
+            [IO.File]::SetLastWriteTimeUtc($late, $retryContext.Now.AddDays(-10))
+            return ''
+        }
+        throw 'fixture: 已保护的项目不应再次询问'
     }
-    Assert-CleanTest ($outcome.Failed -eq 1 -and $script:retryEntryCalls[$late] -eq $before + 1 -and [IO.File]::ReadAllText($late) -eq 'concurrently changed') '重试保留原快照，变化项目不绕过复检'
+    Assert-CleanTest ($outcome.Failed -eq 1 -and -not $outcome.Stopped -and $script:retryPrompts -eq 1) '变化的失败项计入未完成，全部可重试项处理后停止询问'
+    Assert-CleanTest ($script:retryEntryCalls[$late] -eq $before + 1 -and [IO.File]::ReadAllText($late) -eq 'concurrently changed') '重试保留原快照，变化项目不绕过复检'
+    Assert-CleanTest ($script:retryEntryCalls[$retrySibling] -eq 2 -and -not [IO.File]::Exists($retrySibling)) '同轮完成仍与原确认快照一致的失败项'
+    $retryLog = [IO.File]::ReadAllText($script:CleanLog)
+    Assert-CleanTest ($retryLog.Contains('重试结果：成功 1；仍可重试 0；保护保留 1') -and $retryLog.Contains('保护保留（未完成，需重新选择并确认）：' + $late)) '日志分别报告重试成功和保护未完成'
     $script:retryCancel = $true
     $script:retryPrompts = 0
     [IO.File]::SetLastWriteTimeUtc($late, $retryContext.Now.AddDays(-10))

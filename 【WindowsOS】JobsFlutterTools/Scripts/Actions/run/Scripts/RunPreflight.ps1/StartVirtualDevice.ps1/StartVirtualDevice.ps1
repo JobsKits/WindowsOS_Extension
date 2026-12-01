@@ -207,36 +207,36 @@ function Start-JobsRunnerExistingAndroid {
     try {
         $sdk=Initialize-JobsRunnerVirtualAndroid $Project
         $emulator=Join-Path $sdk 'emulator/emulator.exe'
-        $names=@(Get-JobsRunnerAvds $emulator $Project)
-        if (-not $names.Count -and -not $AllowCreate) { Write-JobsRunnerDisplayText '暂无已有 Android 虚拟设备。'; return [pscustomobject]@{Kind='Back'} }
-        $identities=@{}; $identityErrors=@{}
-        foreach ($listedName in $names) {
-            if ($identities.ContainsKey($listedName) -or $identityErrors.ContainsKey($listedName)) { throw 'AVD清单名称不唯一，未启动。' }
-            try {
-                $candidateIdentity=Get-JobsRunnerAndroidAvdIdentity $listedName
-                $identities[$listedName]=$candidateIdentity
-            } catch {
-                # 5.1 的管道包装与实际候选异常分开判断；取消不得被当作坏候选继续。
-                $pendingFailures=[Collections.Generic.Stack[Exception]]::new()
-                $seenFailures=[Collections.Generic.HashSet[Exception]]::new()
-                $pendingFailures.Push($_.Exception)
-                while($pendingFailures.Count-gt0){
-                    $identityFailure=$pendingFailures.Pop()
-                    if(-not$seenFailures.Add($identityFailure)){continue}
-                    if($identityFailure-is[Management.Automation.PipelineStoppedException]-or$identityFailure-is[OperationCanceledException]){throw}
-                    if($null-ne$identityFailure.InnerException){$pendingFailures.Push($identityFailure.InnerException)}
-                    if($identityFailure-is[Management.Automation.RuntimeException]-and$null-ne$identityFailure.ErrorRecord-and$null-ne$identityFailure.ErrorRecord.Exception){$pendingFailures.Push($identityFailure.ErrorRecord.Exception)}
-                }
-                $identityErrors[$listedName]=$_.Exception.Message
-            }
-        }
-        $items = $names
-        if ($AllowCreate) { $items += '新建 Android 虚拟设备' }
         while ($true) {
+            $names=@(Get-JobsRunnerAvds $emulator $Project)
+            $identities=@{}; $identityErrors=@{}
+            foreach ($listedName in $names) {
+                if ($identities.ContainsKey($listedName) -or $identityErrors.ContainsKey($listedName)) { throw 'AVD清单名称不唯一，未启动。' }
+                try {
+                    $candidateIdentity=Get-JobsRunnerAndroidAvdIdentity $listedName
+                    $identities[$listedName]=$candidateIdentity
+                } catch {
+                    # 5.1 的管道包装与实际候选异常分开判断；取消不得被当作坏候选继续。
+                    $pendingFailures=[Collections.Generic.Stack[Exception]]::new()
+                    $seenFailures=[Collections.Generic.HashSet[Exception]]::new()
+                    $pendingFailures.Push($_.Exception)
+                    while($pendingFailures.Count-gt0){
+                        $identityFailure=$pendingFailures.Pop()
+                        if(-not$seenFailures.Add($identityFailure)){continue}
+                        if($identityFailure-is[Management.Automation.PipelineStoppedException]-or$identityFailure-is[OperationCanceledException]){throw}
+                        if($null-ne$identityFailure.InnerException){$pendingFailures.Push($identityFailure.InnerException)}
+                        if($identityFailure-is[Management.Automation.RuntimeException]-and$null-ne$identityFailure.ErrorRecord-and$null-ne$identityFailure.ErrorRecord.Exception){$pendingFailures.Push($identityFailure.ErrorRecord.Exception)}
+                    }
+                    $identityErrors[$listedName]=$_.Exception.Message
+                }
+            }
+            $items = $names + @('刷新设备')
+            if ($AllowCreate) { $items += '新建模拟器…' }
             $selection = Select-JobsRunnerChoice 'Android 虚拟设备' $items -Back
             if ($null -eq $selection) { return $null }
             if ($selection.Kind -ceq 'Back') { return [pscustomobject]@{Kind='Back'} }
             if ($selection.Index -lt $names.Count) { break }
+            if ($selection.Index -eq $names.Count) { continue }
             $created = New-JobsRunnerReadySimulator Android $Flutter $Project $sdk
             if ($null -eq $created -or $created.Kind -cne 'CreateBack') { return $created }
         }
@@ -434,36 +434,36 @@ function Start-JobsRunnerExistingHarmony {
         if($null-eq$environment){return $null}
         if($null-ne$environment.PSObject.Properties['Kind']-and$environment.Kind-ceq'Back'){return $environment}
         $module=$environment.Module; $tools=$environment.Tools; $emulator=$environment.Emulator
-        $instances=@(Invoke-JobsRunnerHarmonyCore $module 'Get-JobsHarmonyInstances' @($emulator))
-        if (-not $instances.Count -and -not $AllowCreate) { Write-JobsRunnerDisplayText '暂无已有 Harmony 虚拟设备。'; return [pscustomobject]@{Kind='Back'} }
-        $identities=@{}; $identityErrors=@{}
-        foreach ($listed in $instances) {
-            if ($identities.ContainsKey($listed.name) -or $identityErrors.ContainsKey($listed.name)) { throw '鸿蒙实例清单名称不唯一，未启动。' }
-            try {
-                $candidateIdentity=Get-JobsRunnerHarmonyInstanceIdentity $module $listed
-                $identities[$listed.name]=$candidateIdentity
-            } catch {
-                # 坏候选不阻断其余实例；取消穿透管道包装后仍须立即结束。
-                $pendingFailures=[Collections.Generic.Stack[Exception]]::new()
-                $seenFailures=[Collections.Generic.HashSet[Exception]]::new()
-                $pendingFailures.Push($_.Exception)
-                while($pendingFailures.Count-gt0){
-                    $identityFailure=$pendingFailures.Pop()
-                    if(-not$seenFailures.Add($identityFailure)){continue}
-                    if($identityFailure-is[Management.Automation.PipelineStoppedException]-or$identityFailure-is[OperationCanceledException]){throw}
-                    if($null-ne$identityFailure.InnerException){$pendingFailures.Push($identityFailure.InnerException)}
-                    if($identityFailure-is[Management.Automation.RuntimeException]-and$null-ne$identityFailure.ErrorRecord-and$null-ne$identityFailure.ErrorRecord.Exception){$pendingFailures.Push($identityFailure.ErrorRecord.Exception)}
-                }
-                $identityErrors[$listed.name]=$_.Exception.Message
-            }
-        }
-        $items = @($instances | ForEach-Object { $_.name })
-        if ($AllowCreate) { $items += '新建 Harmony 虚拟设备' }
         while ($true) {
+            $instances=@(Invoke-JobsRunnerHarmonyCore $module 'Get-JobsHarmonyInstances' @($emulator))
+            $identities=@{}; $identityErrors=@{}
+            foreach ($listed in $instances) {
+                if ($identities.ContainsKey($listed.name) -or $identityErrors.ContainsKey($listed.name)) { throw '鸿蒙实例清单名称不唯一，未启动。' }
+                try {
+                    $candidateIdentity=Get-JobsRunnerHarmonyInstanceIdentity $module $listed
+                    $identities[$listed.name]=$candidateIdentity
+                } catch {
+                    # 坏候选不阻断其余实例；取消穿透管道包装后仍须立即结束。
+                    $pendingFailures=[Collections.Generic.Stack[Exception]]::new()
+                    $seenFailures=[Collections.Generic.HashSet[Exception]]::new()
+                    $pendingFailures.Push($_.Exception)
+                    while($pendingFailures.Count-gt0){
+                        $identityFailure=$pendingFailures.Pop()
+                        if(-not$seenFailures.Add($identityFailure)){continue}
+                        if($identityFailure-is[Management.Automation.PipelineStoppedException]-or$identityFailure-is[OperationCanceledException]){throw}
+                        if($null-ne$identityFailure.InnerException){$pendingFailures.Push($identityFailure.InnerException)}
+                        if($identityFailure-is[Management.Automation.RuntimeException]-and$null-ne$identityFailure.ErrorRecord-and$null-ne$identityFailure.ErrorRecord.Exception){$pendingFailures.Push($identityFailure.ErrorRecord.Exception)}
+                    }
+                    $identityErrors[$listed.name]=$_.Exception.Message
+                }
+            }
+            $items = @($instances | ForEach-Object { $_.name }) + @('刷新设备')
+            if ($AllowCreate) { $items += '新建模拟器…' }
             $selection = Select-JobsRunnerChoice 'Harmony 虚拟设备' $items -Back
             if ($null -eq $selection) { return $null }
             if ($selection.Kind -ceq 'Back') { return [pscustomobject]@{Kind='Back'} }
             if ($selection.Index -lt $instances.Count) { break }
+            if ($selection.Index -eq $instances.Count) { continue }
             $created = New-JobsRunnerReadySimulator Harmony $Flutter $Project -EmulatorBin $emulator
             if ($null -eq $created -or $created.Kind -cne 'CreateBack') { return $created }
         }

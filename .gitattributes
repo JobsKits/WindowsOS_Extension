@@ -226,6 +226,8 @@
 "/\343\200\220WindowsOS\343\200\221JobsFlutterVersionMgr/Scripts/ManagementWorker.ps1/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsFlutterVersionMgr/Scripts/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsFlutterVersionMgr/Scripts/SdkDownloadOutput.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221JobsFrontendTools/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221JobsFrontendTools/Scripts/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsGitEmptyCommitPusher/Manage.vbs/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsGitEmptyCommitPusher/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsGitEmptyCommitPusher/Scripts/Invoke.ps1/README.md" filter=jobs-markdown-toc

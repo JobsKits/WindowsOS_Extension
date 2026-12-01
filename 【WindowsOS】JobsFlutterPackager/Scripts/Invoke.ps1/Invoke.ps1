@@ -1,7 +1,7 @@
 ﻿# Invoke.ps1 | WindowsOS@Extension 单功能运行入口
 # Created by Jobs on 2026年10月18日，星期日.
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$Target)
+param([Parameter(Mandatory = $true)][string]$Target, [string]$ContextMenuTitle)
 # JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
 $script:JobsLayoutInvokeRoot = $(if ([IO.Path]::GetFileName($PSScriptRoot) -ceq 'Invoke.ps1') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot })
 
@@ -444,7 +444,13 @@ try {
     }
     # 只载入本包业务；没有 Action 分发开关，也没有其它功能的运行依赖。
     $actionModule = Import-Module (Join-Path ${script:JobsLayoutInvokeRoot} 'Action.psm1') -DisableNameChecking -PassThru
-    & $actionModule { param($Path) Invoke-JobsFeature -Target $Path } $path
+    $previousTitle = $env:JOBS_CONTEXT_MENU_TITLE
+    try {
+        if ($PSBoundParameters.ContainsKey('ContextMenuTitle')) { $env:JOBS_CONTEXT_MENU_TITLE = $ContextMenuTitle }
+        & $actionModule { param($Path) Invoke-JobsFeature -Target $Path } $path
+    } finally {
+        $env:JOBS_CONTEXT_MENU_TITLE = $previousTitle
+    }
 } catch {
     $exitCode = 1
     $message = $_.Exception.Message

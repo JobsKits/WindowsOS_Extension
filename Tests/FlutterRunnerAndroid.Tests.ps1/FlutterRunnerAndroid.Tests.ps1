@@ -441,6 +441,11 @@ try {
     Assert-AndroidRunner ((@(& $module { $script:Calls.ToArray() }) -join ',') -ceq 'start:Pixel_existing') '已有AVD不重复创建'
     & $module {
         function script:Get-JobsRunnerAvds { return }
+        function script:Select-JobsRunnerChoice {
+            param($Title, $Items)
+            if (($Items -join '|') -cne '刷新设备|新建模拟器…') { throw '空清单应保留刷新及新建' }
+            return [pscustomobject]@{ Kind = 'Selected'; Index = 1 }
+        }
         function script:New-JobsRunnerAndroidAvd { $script:Calls.Add('initialize'); return $null }
     }
     Assert-AndroidRunner ($null -eq (& $module { param($Project) Start-JobsRunnerAndroid 'flutter' $Project } $project)) '缺失AVD时进入初始化且取消不启动'

@@ -7,6 +7,9 @@ Set-StrictMode -Version 2.0
 $script:PanelTranslations = @{}
 $panelTextData = @'
 {
+  "搜索功能": ["搜尋功能", "Search features"],
+  "没有匹配的功能": ["沒有符合的功能", "No matching features"],
+  "拖动分组": ["拖曳分組", "Drag group"],
   "永久删除（不进回收站）": ["永久刪除（不進資源回收筒）", "Permanently delete (skip Recycle Bin)"],
   "直接删除所选文件或文件夹；确认框左红确认、右蓝取消，默认取消，删除后无法从回收站恢复。": ["直接刪除所選檔案或資料夾；確認框左紅確認、右藍取消，預設取消，刪除後無法從資源回收筒復原。", "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin."],
   "🫥 隐藏 / 显示所选项目": ["🫥 隱藏 / 顯示所選項目", "🫥 Hide / show selected items"],
@@ -848,6 +851,9 @@ $script:PanelTextPatterns = @(
 $panelExtendedJson = @'
 {
   "bo": {
+    "Search features": "བྱེད་ནུས་འཚོལ།",
+    "No matching features": "མཐུན་པའི་བྱེད་ནུས་མེད།",
+    "Drag group": "སྡེ་ཚན་འདྲུད།",
     "Close management panel": "དོ་དམ་པང་ལེབ་ཁ་རྒྱག",
     "Minimize to tray": "མ་ལག་རྟགས་སྒྲོམ་ནང་འཇོག",
     "Exit completely": "ཆ་ཚང་ཕྱིར་འཐོན",
@@ -1220,6 +1226,9 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "བདམས་པའི་ཡིག་ཆ་དང་ཡིག་སྣོད་ཐད་ཀར་སུབ། གཡོན་གྱི་མཐེབ་དམར་པོས་གཏན་འཁེལ་དང་གཡས་ཀྱི་མཐེབ་སྔོན་པོས་དོར་བ། སོར་བཞག་ནི་དོར་བ་ཡིན། སུབ་ཟིན་པ་གད་སྙིགས་སྒམ་ནས་སླར་གསོ་མི་ཐུབ།"
   },
   "ja": {
+    "Search features": "機能を検索",
+    "No matching features": "一致する機能はありません",
+    "Drag group": "グループをドラッグ",
     "Close management panel": "管理パネルを閉じる",
     "Minimize to tray": "通知領域に格納",
     "Exit completely": "完全に終了",
@@ -1592,6 +1601,9 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "選択したファイルやフォルダーを直接削除します。左の赤い確認ボタン、右の青いキャンセルボタンを表示し、既定はキャンセルです。削除後はごみ箱から復元できません。"
   },
   "fr": {
+    "Search features": "Rechercher des fonctions",
+    "No matching features": "Aucune fonction correspondante",
+    "Drag group": "Déplacer le groupe",
     "Close management panel": "Fermer le panneau de gestion",
     "Minimize to tray": "Réduire dans la zone de notification",
     "Exit completely": "Quitter complètement",
@@ -1964,6 +1976,9 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Supprime directement les fichiers ou dossiers sélectionnés. Confirmation rouge à gauche, annulation bleue à droite ; annulation par défaut. Restauration depuis la Corbeille impossible."
   },
   "es": {
+    "Search features": "Buscar funciones",
+    "No matching features": "No hay funciones coincidentes",
+    "Drag group": "Arrastrar grupo",
     "Close management panel": "Cerrar el panel de gestión",
     "Minimize to tray": "Minimizar a la bandeja",
     "Exit completely": "Salir por completo",
@@ -2336,6 +2351,9 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Elimina directamente los archivos o carpetas seleccionados. Confirmación roja a la izquierda, cancelación azul a la derecha; cancelar es la opción predeterminada. No se puede restaurar desde la Papelera."
   },
   "de": {
+    "Search features": "Funktionen suchen",
+    "No matching features": "Keine passenden Funktionen",
+    "Drag group": "Gruppe ziehen",
     "Close management panel": "Verwaltungsfenster schließen",
     "Minimize to tray": "In den Infobereich minimieren",
     "Exit completely": "Vollständig beenden",
@@ -2708,6 +2726,9 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Löscht ausgewählte Dateien oder Ordner direkt. Links rot bestätigen, rechts blau abbrechen; Standard ist Abbrechen. Eine Wiederherstellung aus dem Papierkorb ist nicht möglich."
   },
   "ru": {
+    "Search features": "Поиск функций",
+    "No matching features": "Совпадений не найдено",
+    "Drag group": "Перетащить группу",
     "Close management panel": "Закрыть панель управления",
     "Minimize to tray": "Свернуть в системный трей",
     "Exit completely": "Полностью выйти",
@@ -3080,6 +3101,9 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Удаляет выбранные файлы и папки напрямую. Слева красное подтверждение, справа синяя отмена; по умолчанию отмена. Восстановление из корзины невозможно."
   },
   "ko": {
+    "Search features": "기능 검색",
+    "No matching features": "일치하는 기능이 없습니다",
+    "Drag group": "그룹 끌기",
     "Close management panel": "관리 패널 닫기",
     "Minimize to tray": "시스템 트레이로 최소화",
     "Exit completely": "완전히 종료",
@@ -3506,6 +3530,10 @@ function Set-JobsPanelLanguageFont {
         foreach ($child in $control.Controls) { $controls.Enqueue($child) }
     }
     $State.LogMenu.Font = $font
+    $previousHeaderFont = $State.GroupHeaderFont
+    $State.GroupHeaderFont = New-Object Drawing.Font($font.FontFamily, ($font.SizeInPoints + 2), [Drawing.FontStyle]::Bold)
+    foreach ($group in $State.Groups) { $group.Header.Font = $State.GroupHeaderFont }
+    $previousHeaderFont.Dispose()
     $State.Font = $font
     $previous.Dispose()
 }
@@ -3863,6 +3891,568 @@ function Set-JobsManagementLogTheme {
     $State | Add-Member NoteProperty LogContrastForeground $contrastForeground -Force
 }
 
+function Initialize-JobsPanelSearchControls {
+    if ('JobsExtensionPanel.SearchBox' -as [type]) { return }
+    Add-Type -ReferencedAssemblies @('System.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll') -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+namespace JobsExtensionPanel {
+    public static class SearchText {
+        public static int[] MatchPositions(string text, string query) {
+            var positions = new List<int>();
+            if (query.Length == 0) return positions.ToArray();
+            for (int from = 0; from < text.Length;) {
+                int next = text.IndexOf(query, from, StringComparison.OrdinalIgnoreCase);
+                if (next < 0) break;
+                positions.Add(next);
+                from = next + query.Length;
+            }
+            return positions.ToArray();
+        }
+
+        public static void Draw(Graphics graphics, string text, Font font, Rectangle bounds,
+                                Color foreground, string query, bool singleLine, int titleLength = int.MaxValue) {
+            if (bounds.Width <= 0 || bounds.Height <= 0) return;
+            using (var format = new StringFormat()) {
+                format.LineAlignment = StringAlignment.Center;
+                if (singleLine) {
+                    format.FormatFlags = StringFormatFlags.NoWrap;
+                    format.Trimming = StringTrimming.EllipsisCharacter;
+                }
+                using (var brush = new SolidBrush(foreground)) {
+                    graphics.DrawString(text, font, brush, bounds, format);
+                }
+                string title = titleLength < text.Length ? text.Substring(0, titleLength) : text;
+                foreach (int start in MatchPositions(title, query)) {
+                    format.SetMeasurableCharacterRanges(new[] { new CharacterRange(start, query.Length) });
+                    using (var match = graphics.MeasureCharacterRanges(text, font, bounds, format)[0]) {
+                        GraphicsState state = graphics.Save();
+                        try {
+                            graphics.SetClip(match, CombineMode.Intersect);
+                            graphics.FillRegion(Brushes.Gold, match);
+                            graphics.DrawString(text, font, Brushes.Black, bounds, format);
+                        } finally {
+                            graphics.Restore(state);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public sealed class TitleLabel : Label {
+        private string query = "";
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string Query {
+            get { return query; }
+            set {
+                if (query == value) return;
+                query = value;
+                Invalidate();
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e) {
+            if (query.Length == 0) {
+                base.OnPaint(e);
+                return;
+            }
+            SearchText.Draw(e.Graphics, Text, Font, ClientRectangle,
+                Enabled ? ForeColor : SystemColors.GrayText, query, false);
+        }
+    }
+
+    public enum GroupIconKind { Default, Folder, Butterfly, Monitor, ReactNative, Globe, Bird }
+
+    internal static class GroupIconArt {
+        public static void Draw(Graphics graphics, Rectangle area, GroupIconKind kind, Color foreground, double progress, bool selected, bool moving) {
+            GraphicsState state = graphics.Save();
+            try {
+                graphics.TranslateTransform(area.Left + area.Width / 2f, area.Top + area.Height / 2f);
+                float scale = Math.Min(area.Width, area.Height) / 27f;
+                graphics.ScaleTransform(scale, scale);
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                double ease = progress * progress * (3 - 2 * progress);
+                double selection = moving ? (selected ? ease : 1 - ease) : (selected ? 1 : 0);
+
+                using (var outline = new Pen(foreground, 1.15f))
+                using (var ink = new SolidBrush(foreground)) {
+                    switch (kind) {
+                        case GroupIconKind.Folder:
+                            DrawFolder(graphics, selection);
+                            break;
+                        case GroupIconKind.Butterfly:
+                            DrawButterfly(graphics, progress, ink);
+                            break;
+                        case GroupIconKind.Monitor:
+                            DrawMonitor(graphics, selection, outline);
+                            break;
+                        case GroupIconKind.ReactNative:
+                            DrawReactNative(graphics, ease, outline, ink);
+                            break;
+                        case GroupIconKind.Globe:
+                            DrawGlobe(graphics, ease, outline);
+                            break;
+                        case GroupIconKind.Bird:
+                            DrawBird(graphics, progress, ink);
+                            break;
+                    }
+                }
+            } finally {
+                graphics.Restore(state);
+            }
+        }
+
+        private static void DrawFolder(Graphics g, double openness) {
+            float opening = (float)openness;
+            using (var back = new SolidBrush(Color.FromArgb(220, 149, 46)))
+            using (var front = new SolidBrush(Color.FromArgb(255, 201, 94))) {
+                g.FillPolygon(back, new[] { new PointF(-10, -7), new PointF(-3, -7), new PointF(-1, -5),
+                    new PointF(9, -5), new PointF(9, 7), new PointF(-10, 7) });
+                if (opening > 0) g.FillRectangle(Brushes.WhiteSmoke, -7, -4, 14, 7 * opening);
+                g.FillPolygon(front, new[] { new PointF(-10 + opening * 2, -4 + opening * 4),
+                    new PointF(9 + opening * 3, -4 + opening * 4), new PointF(9, 8), new PointF(-10, 8) });
+            }
+        }
+
+        private static void DrawButterfly(Graphics g, double progress, Brush ink) {
+            float span = (float)(1 - 0.58 * Math.Pow(Math.Sin(progress * Math.PI * 2), 2));
+            for (int side = -1; side <= 1; side += 2) {
+                using (var wings = new GraphicsPath())
+                using (var upper = new SolidBrush(Color.FromArgb(151, 220, 255))) {
+                    wings.AddBezier(0, 0, side * span * 15, -17, side * span * 16, -2, 0, 2);
+                    wings.AddBezier(0, 2, side * span * 11, -3, side * span * 11, 11, 0, 5);
+                    wings.CloseFigure();
+                    g.FillPath(upper, wings);
+                }
+            }
+            g.FillEllipse(ink, -1, -3, 2, 10);
+        }
+
+        private static void DrawMonitor(Graphics g, double brightness, Pen outline) {
+            int value = (int)Math.Round(255 * brightness);
+            using (var screen = new SolidBrush(Color.FromArgb(value, value, value))) {
+                g.FillRectangle(screen, -10, -8, 20, 13);
+                g.DrawRectangle(outline, -10, -8, 20, 13);
+            }
+            g.DrawLine(outline, 0, 5, 0, 9);
+            g.DrawLine(outline, -5, 9, 5, 9);
+        }
+
+        private static void DrawReactNative(Graphics g, double turn, Pen outline, Brush ink) {
+            g.RotateTransform((float)(360 * turn));
+            for (int orbit = 0; orbit < 3; orbit++) {
+                g.DrawEllipse(outline, -10, -4, 20, 8);
+                g.RotateTransform(60);
+            }
+            g.FillEllipse(ink, -2, -2, 4, 4);
+        }
+
+        private static void DrawGlobe(Graphics g, double turn, Pen outline) {
+            const float radius = 9;
+            g.DrawEllipse(outline, -radius, -radius, radius * 2, radius * 2);
+            g.DrawLine(outline, -radius, 0, radius, 0);
+            g.DrawLine(outline, -8, -4, 8, -4);
+            g.DrawLine(outline, -8, 4, 8, 4);
+
+            double phase = 2 * Math.PI * turn;
+            for (int meridian = 0; meridian < 6; meridian++) {
+                double angle = phase + (meridian + 0.5) * Math.PI / 3;
+                if (Math.Cos(angle) < 0) continue;
+                double projection = Math.Sin(angle);
+                float width = (float)(radius * Math.Abs(projection));
+                if (width > 0.2f) g.DrawArc(outline, -width, -radius, width * 2, radius * 2, -90, projection > 0 ? 180 : -180);
+                else g.DrawLine(outline, 0, -radius, 0, radius);
+            }
+        }
+
+        private static void DrawBird(Graphics g, double progress, Brush ink) {
+            using (var body = new GraphicsPath()) {
+                body.AddBezier(-11, -1, -4, -2, 1, 0, 4, -2);
+                body.AddBezier(4, -2, 7, -8, 9, -6, 10, -4);
+                body.AddLine(10, -4, 12, -3);
+                body.AddLine(12, -3, 9, -2);
+                body.AddBezier(9, -2, 7, 6, 1, 8, -5, 4);
+                body.CloseFigure();
+                g.FillPath(ink, body);
+            }
+
+            g.RotateTransform((float)(-31 * Math.Sin(progress * Math.PI * 4)));
+            using (var wing = new GraphicsPath())
+            using (var feathers = new SolidBrush(Color.FromArgb(169, 218, 250))) {
+                wing.AddBezier(1, 2, -5, 1, -10, -3, -11, -10);
+                wing.AddBezier(-11, -10, -6, -6, -1, -6, 1, 2);
+                wing.CloseFigure();
+                g.FillPath(feathers, wing);
+            }
+        }
+    }
+
+    public sealed class GroupHeader : CheckBox {
+        private const int PulseDuration = 230;
+        private GroupIconKind iconKind;
+        private int MotionDuration { get { return iconKind == GroupIconKind.Default ? PulseDuration : 440; } }
+        private const uint GetClientAreaAnimation = 0x1042;
+        private readonly Timer pulseTimer = new Timer { Interval = 16 };
+        private readonly System.Diagnostics.Stopwatch pulseClock = new System.Diagnostics.Stopwatch();
+        private string icon = "";
+        private string caption = "";
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SystemParametersInfo(uint action, uint parameter,
+            [MarshalAs(UnmanagedType.Bool)] out bool value, uint flags);
+
+        public GroupHeader() {
+            DoubleBuffered = true;
+            pulseTimer.Tick += delegate {
+                if (pulseClock.ElapsedMilliseconds >= MotionDuration || !Visible) {
+                    pulseTimer.Stop();
+                    pulseClock.Reset();
+                }
+                Invalidate();
+            };
+        }
+
+        public void SetCaption(string iconText, string title, GroupIconKind kind) {
+            icon = iconText;
+            caption = title;
+            iconKind = kind;
+            Invalidate();
+        }
+
+        public void AnimateIcon() {
+            bool enabled;
+            if (!Visible || icon.Length == 0 ||
+                !SystemParametersInfo(GetClientAreaAnimation, 0, out enabled, 0) || !enabled) return;
+            pulseClock.Restart();
+            pulseTimer.Start();
+        }
+
+        protected override void OnPaint(PaintEventArgs e) {
+            base.OnPaint(e);
+            double scale = e.Graphics.DpiX / 96.0;
+            int iconLeft = Padding.Left + (int)Math.Ceiling(20 * scale);
+            int iconWidth = (int)Math.Ceiling(29 * scale);
+            int titleLeft = iconLeft + iconWidth + (int)Math.Ceiling(4 * scale);
+            var iconArea = new Rectangle(iconLeft, 0, iconWidth, Height);
+            var titleArea = new Rectangle(titleLeft, 0, Math.Max(0, Width - titleLeft), Height);
+            const TextFormatFlags commonFlags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
+            TextRenderer.DrawText(e.Graphics, caption, Font, titleArea, ForeColor, commonFlags);
+            bool moving = pulseClock.IsRunning;
+            double progress = moving ? Math.Min(1, pulseClock.Elapsed.TotalMilliseconds / MotionDuration) : 1;
+            if (iconKind != GroupIconKind.Default) {
+                GroupIconArt.Draw(e.Graphics, iconArea, iconKind, ForeColor, progress, CheckState == CheckState.Checked, moving);
+                return;
+            }
+            float iconScale = (float)(1 + 0.16 * Math.Sin(Math.PI * progress));
+            if (pulseClock.IsRunning) {
+                using (var enlarged = new Font(Font.FontFamily, Font.Size * iconScale, Font.Style, Font.Unit)) {
+                    TextRenderer.DrawText(e.Graphics, icon, enlarged, iconArea, ForeColor,
+                        commonFlags | TextFormatFlags.HorizontalCenter);
+                }
+            } else {
+                TextRenderer.DrawText(e.Graphics, icon, Font, iconArea, ForeColor,
+                    commonFlags | TextFormatFlags.HorizontalCenter);
+            }
+        }
+
+        protected override void OnCheckStateChanged(EventArgs e) {
+            pulseTimer.Stop();
+            pulseClock.Reset();
+            base.OnCheckStateChanged(e);
+            Invalidate();
+        }
+
+        protected override void Dispose(bool disposing) {
+            if (disposing) pulseTimer.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    public sealed class DragHandle : Label {
+        private int dotRightInset;
+
+        public void SetDotRightInset(int inset) {
+            if (dotRightInset == inset) return;
+            dotRightInset = inset;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e) {
+            int diameter = Math.Max(2, (int)Math.Round(e.Graphics.DpiX / 96.0 * 2));
+            int pitch = diameter * 2 + 1;
+            int top = (Height - pitch - diameter) / 2;
+            using (var brush = new SolidBrush(ForeColor)) {
+                for (int column = 0; column < 3; column++) {
+                    int left = Width - dotRightInset - diameter - pitch * column;
+                    e.Graphics.FillEllipse(brush, left, top, diameter, diameter);
+                    e.Graphics.FillEllipse(brush, left, top + pitch, diameter, diameter);
+                }
+            }
+        }
+    }
+
+    public sealed class SearchBox : TextBox {
+        private readonly ListBox list = new ListBox();
+        private string cue = "";
+        private string[] ids = new string[0];
+        private int[] titleLengths = new int[0];
+        private string query = "";
+        private Form host;
+        private int pressedIndex = -1;
+        public event EventHandler ResultChosen;
+        public string ChosenId { get; private set; }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, string lParam);
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string Cue {
+            get { return cue; }
+            set { cue = value; if (IsHandleCreated) ApplyCue(); }
+        }
+
+        protected override void OnHandleCreated(EventArgs e) {
+            base.OnHandleCreated(e);
+            ApplyCue();
+        }
+
+        private void ApplyCue() { SendMessage(Handle, 0x1501, new IntPtr(1), cue); }
+
+        public void Attach(Form form) {
+            host = form;
+            list.Visible = false;
+            list.TabStop = false;
+            list.IntegralHeight = false;
+            list.DrawMode = DrawMode.OwnerDrawFixed;
+            list.DrawItem += DrawResult;
+            list.MouseDown += delegate(object sender, MouseEventArgs e) {
+                pressedIndex = e.Button == MouseButtons.Left ? list.IndexFromPoint(e.Location) : -1;
+            };
+            list.MouseUp += ChooseMouseResult;
+            list.PreviewKeyDown += delegate(object sender, PreviewKeyDownEventArgs e) {
+                e.IsInputKey = IsSearchKey(e.KeyData);
+            };
+            list.KeyDown += delegate(object sender, KeyEventArgs e) {
+                if (HandleSearchKey(e.KeyData)) e.SuppressKeyPress = true;
+            };
+            list.Leave += delegate { HideWhenFocusLeaves(); };
+            form.Controls.Add(list);
+            form.Deactivate += delegate { HideResults(); };
+        }
+
+        public void SetResults(string[] resultIds, string[] titles, int[] resultTitleLengths, string noResults) {
+            ids = resultIds;
+            titleLengths = resultTitleLengths;
+            string newQuery = Text.Trim();
+            bool refreshVisible = list.Visible || query != newQuery;
+            query = newQuery;
+            list.Font = Font;
+            list.AccessibleName = AccessibleName;
+            list.BeginUpdate();
+            try {
+                list.Items.Clear();
+                if (query.Length > 0) {
+                    if (titles.Length == 0) list.Items.Add(noResults);
+                    else list.Items.AddRange(titles);
+                }
+                if (Focused && refreshVisible) ShowResults();
+                else HideResults();
+            } finally {
+                list.EndUpdate();
+            }
+        }
+
+        public void StyleResults(Color background, Color foreground) {
+            list.BackColor = background;
+            list.ForeColor = foreground;
+            list.Invalidate();
+        }
+
+        public bool LayoutResults() {
+            if (host == null || Parent == null || !Visible) return false;
+            Point screenOrigin = Parent.PointToScreen(new Point(Left, Bottom));
+            using (Graphics graphics = CreateGraphics()) {
+                screenOrigin.Y += (int)Math.Round(10 * graphics.DpiY / 96.0);
+            }
+            Point origin = host.PointToClient(screenOrigin);
+            int rowHeight = Math.Max(Font.Height + 8, 24);
+            int maxHeight = Math.Min(host.ClientSize.Height - origin.Y, Screen.FromControl(this).WorkingArea.Bottom - screenOrigin.Y);
+            int height = Math.Min(maxHeight, rowHeight * Math.Min(list.Items.Count, 8) + 2);
+            if (height < rowHeight + 2) {
+                HideResults();
+                return false;
+            }
+            list.ItemHeight = rowHeight;
+            list.SetBounds(origin.X, origin.Y, Width, height);
+            return true;
+        }
+
+        private bool ShowResults() {
+            if (host == null || !host.Visible || list.Items.Count == 0) return false;
+            if (!LayoutResults()) return false;
+            list.Visible = true;
+            list.BringToFront();
+            return true;
+        }
+
+        public void HideResults() { list.Visible = false; }
+
+        protected override void OnEnter(EventArgs e) {
+            base.OnEnter(e);
+            ShowResults();
+        }
+
+        protected override void OnLeave(EventArgs e) {
+            base.OnLeave(e);
+            HideWhenFocusLeaves();
+        }
+
+        private void HideWhenFocusLeaves() {
+            if (host == null || !host.IsHandleCreated || host.IsDisposed) return;
+            host.BeginInvoke((MethodInvoker)delegate {
+                if (!IsDisposed && !Focused && !list.Focused) HideResults();
+            });
+        }
+
+        protected override bool IsInputKey(Keys keyData) {
+            return IsSearchKey(keyData) || base.IsInputKey(keyData);
+        }
+
+        protected override bool ProcessDialogKey(Keys keyData) {
+            return HandleSearchKey(keyData) || base.ProcessDialogKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e) {
+            if (HandleSearchKey(e.KeyData)) {
+                e.SuppressKeyPress = true;
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
+        private bool IsSearchKey(Keys key) {
+            return key == Keys.Enter || (query.Length > 0 &&
+                (key == Keys.Up || key == Keys.Down || key == Keys.Escape));
+        }
+
+        private bool HandleSearchKey(Keys key) {
+            if (!IsSearchKey(key)) return false;
+            if (key == Keys.Escape) {
+                if (list.Visible) HideResults();
+                else Clear();
+            } else if (key == Keys.Enter) {
+                if (list.Visible && ids.Length > 0) Choose(Math.Max(0, list.SelectedIndex));
+                else ShowResults();
+            } else if (ShowResults() && ids.Length > 0) {
+                int index = list.SelectedIndex;
+                if (index < 0) index = key == Keys.Down ? 0 : ids.Length - 1;
+                else index = Math.Max(0, Math.Min(ids.Length - 1, index + (key == Keys.Down ? 1 : -1)));
+                list.SelectedIndex = index;
+            }
+            return true;
+        }
+
+        private void DrawResult(object sender, DrawItemEventArgs e) {
+            if (e.Index < 0) return;
+            e.DrawBackground();
+            Rectangle bounds = Rectangle.Inflate(e.Bounds, -5, 0);
+            string text = list.Items[e.Index].ToString();
+            SearchText.Draw(e.Graphics, text, e.Font, bounds, e.ForeColor,
+                query, true, e.Index < titleLengths.Length ? titleLengths[e.Index] : 0);
+            e.DrawFocusRectangle();
+        }
+
+        private void ChooseMouseResult(object sender, MouseEventArgs e) {
+            if (e.Button != MouseButtons.Left) return;
+            int index = list.IndexFromPoint(e.Location);
+            if (index == pressedIndex) Choose(index);
+            pressedIndex = -1;
+            if (list.Visible) Focus();
+        }
+
+        private void Choose(int index) {
+            if (index < 0 || index >= ids.Length) return;
+            ChosenId = ids[index];
+            Focus();
+            HideResults();
+            var handler = ResultChosen;
+            if (handler != null) handler(this, EventArgs.Empty);
+        }
+    }
+}
+'@
+}
+
+function Update-JobsPanelFeatureSearch {
+    param($State)
+    if ($null -eq $State.PSObject.Properties['SearchBox'] -or $null -eq $State.SearchBox) { return }
+    $query = $State.SearchBox.Text.Trim()
+    $ids = New-Object 'Collections.Generic.List[string]'
+    $titles = New-Object 'Collections.Generic.List[string]'
+    $titleLengths = New-Object 'Collections.Generic.List[int]'
+    $titleCounts = @{}
+    foreach ($check in $State.Checks) {
+        $id = [string]$check.Tag
+        $title = $State.FeatureRows[$id].Title
+        if ($query.Length -eq 0 -or $title.Text.IndexOf($query, [StringComparison]::OrdinalIgnoreCase) -lt 0) {
+            $title.Query = ''
+            continue
+        }
+        $title.Query = $query
+        $ids.Add($id)
+        $titleCounts[$title.Text]++
+    }
+    foreach ($id in $ids) {
+        $row = $State.FeatureRows[$id]
+        $title = $row.Title.Text
+        $titleLengths.Add($title.Length)
+        if ($titleCounts[$title] -gt 1) {
+            $groupTitle = Split-JobsFeatureLabel (Get-JobsPanelText $row.GroupName $State.Language)
+            $title += '  ·  ' + $groupTitle.Title
+        }
+        $titles.Add($title)
+    }
+    $State.SearchBox.SetResults($ids.ToArray(), $titles.ToArray(), $titleLengths.ToArray(), (Get-JobsPanelText '没有匹配的功能' $State.Language))
+}
+
+function Get-JobsPanelGroupIconKind {
+    param([string]$Name)
+    switch -Wildcard ($Name) {
+        '其它右键功能' { return 'Folder' }
+        '*文件与通用工具*' { return 'Folder' }
+        '*模拟器工具*' { return 'Monitor' }
+        '*Flutter 开发辅助*' { return 'Butterfly' }
+        '*Flutter 工具*' { return 'Butterfly' }
+        '*RN开发相关辅助工具*' { return 'ReactNative' }
+        '*Web开发相关辅助工具*' { return 'Globe' }
+        '*鸿蒙开发相关辅助工具*' { return 'Bird' }
+        default { return 'Default' }
+    }
+}
+
+function Get-JobsPanelGroupTitle {
+    param([string]$Name)
+    $parts = Split-JobsFeatureLabel $Name
+    if ($parts.Icon) { return $Name }
+    $icon = switch -Wildcard ($Name) {
+        'Flutter*' { '🦋'; break }
+        'Git*' { '🔀'; break }
+        '*模拟器*' { '📱'; break }
+        '*文件*' { '📁'; break }
+        default { '🧰' }
+    }
+    return $icon + ' ' + $Name
+}
+
 # 仅使用公开 DWM 和 UI 语言 API；旧系统不支持暗色标题栏时保留系统标题栏。
 function Initialize-JobsPanelNative {
     if ($null -ne ('JobsPanelNative' -as [type])) { return }
@@ -3896,6 +4486,19 @@ function Set-JobsPanelControlTheme {
     if ([Windows.Forms.SystemInformation]::HighContrast) { $back = [Drawing.SystemColors]::Control; $front = [Drawing.SystemColors]::ControlText; $surface = [Drawing.SystemColors]::Window }
     $Control.BackColor = $back
     $Control.ForeColor = $front
+    if ($Control -is [JobsExtensionPanel.SearchBox]) {
+        $Control.BackColor = $surface
+        $Control.StyleResults($surface, $front)
+    }
+    if ($Control.Tag -eq 'JobsGroupHeader') {
+        $Control.BackColor = [Drawing.Color]::FromArgb(16, 78, 150)
+        $Control.ForeColor = [Drawing.Color]::White
+        if ($dark) { $Control.BackColor = [Drawing.Color]::FromArgb(30, 86, 149) }
+        if ([Windows.Forms.SystemInformation]::HighContrast) {
+            $Control.BackColor = [Drawing.SystemColors]::Highlight
+            $Control.ForeColor = [Drawing.SystemColors]::HighlightText
+        }
+    }
     if ($Control -is [Windows.Forms.Button] -or $Control -is [Windows.Forms.ComboBox]) { $Control.BackColor = $surface; $Control.FlatStyle = 'Flat' }
     if ([object]::ReferenceEquals($Control, $State.CleanupButton)) { $Control.BackColor = [Drawing.Color]::Firebrick; $Control.ForeColor = [Drawing.Color]::White }
     if ($Control -is [Windows.Forms.LinkLabel]) {
@@ -3916,7 +4519,7 @@ function Add-JobsPanelTextBindings {
     $excluded = @($State.StatusLabel, $State.ConfirmButton, $State.CancelButton, $State.LogView, $State.ThemeBox, $State.LanguageBox)
     $excluded += @($State.FeatureLabels.Values) + @($State.Groups | ForEach-Object { $_.Counter })
     if ($null -ne $State.PSObject.Properties['FeatureRows']) { foreach ($row in $State.FeatureRows.Values) { $excluded += @($row.Icon, $row.Title) } }
-    if ($Control -isnot [Windows.Forms.ComboBox] -and $Control.Text -and $Control -notin $excluded) {
+    if ($Control -isnot [Windows.Forms.ComboBox] -and $Control -isnot [Windows.Forms.TextBox] -and $Control.Text -and $Control -notin $excluded) {
         $State.TextBindings.Add([pscustomobject]@{ Control = $Control; Source = [string]$Control.Text })
     }
     $tip = $State.ToolTip.GetToolTip($Control)
@@ -4018,7 +4621,18 @@ function Set-JobsPanelGroupLayout {
                 $statusWidth = [Math]::Max($statusWidth,(Measure-JobsFeatureText (Get-JobsPanelText $text $State.Language) $State.Font).Width+10*$State.Scale)
             }
             $statusWidth = [int][Math]::Min($statusWidth,[Math]::Max(90*$State.Scale,$width*0.34))
-            $top = [int][Math]::Max(66*$State.Scale,[Math]::Max($group.All.Bottom,$group.Counter.Bottom)+8*$State.Scale)
+            $inset = [int](8 * $State.Scale)
+            $headerHeight = [int][Math]::Max(32 * $State.Scale, $group.Header.Font.Height + 8 * $State.Scale)
+            $handleWidth = [int](34 * $State.Scale)
+            $headerWidth = $group.Box.ClientSize.Width
+            $group.Header.Padding = New-Object Windows.Forms.Padding(([int](13 * $State.Scale)), 0, 0, 0)
+            $group.Header.SetBounds(0, 0, ($headerWidth - $handleWidth), $headerHeight)
+            $group.MoveHandle.SetBounds($group.Header.Right, 0, $handleWidth, $headerHeight)
+            $group.MoveHandle.SetDotRightInset($inset)
+            $group.All.Top = $headerHeight + $inset
+            $group.None.Top = $group.All.Top
+            $group.Counter.Top = $group.All.Top
+            $top = [int][Math]::Max($group.All.Bottom,$group.Counter.Bottom) + $inset
             foreach ($check in $group.Checks) {
                 $label=$State.FeatureLabels[[string]$check.Tag]
                 $label.Width=$statusWidth; $label.Left=$width-$statusWidth-[int](8*$State.Scale)
@@ -4062,6 +4676,7 @@ function Get-JobsPanelGroupDrop {
     foreach ($entry in $candidates) {
         $group = @($State.Groups | Where-Object { $_.Key -ceq $entry.Key })[0]
         $band = [int][Math]::Max(24*$State.Scale,$State.Font.Height+8*$State.Scale)
+        if ($null -ne $group.PSObject.Properties['Header']) { $band = $group.Header.Height }
         if ($Y -le $group.Box.Top+$band/2) {
             $before=[string]$entry.Key; $column=[int]$entry.Column; $markerTop=$group.Box.Top
             break
@@ -4125,28 +4740,36 @@ function Initialize-JobsPanelGroupDrag {
             catch { Add-JobsManagementLog $State ('Card layout: '+$_.Exception.Message) }
         }
     }.GetNewClosure()
-    foreach ($control in @($State.ContentPanel)+@($State.Groups | ForEach-Object { $_.Box })) {
+    foreach ($control in @($State.ContentPanel)+@($State.Groups | ForEach-Object { $_.Box; $_.Header; $_.MoveHandle })) {
         $control.AllowDrop=$true
         $control.Add_DragEnter($over); $control.Add_DragOver($over); $control.Add_DragDrop($drop)
     }
     foreach ($group in $State.Groups) {
         $localGroup=$group
-        $group.Box.Add_MouseDown({
+        $group.MoveHandle.Add_MouseDown({
             param($sender,$eventArgs)
-            if ($eventArgs.Button -eq [Windows.Forms.MouseButtons]::Left -and $eventArgs.Y -le [Math]::Max(24*$State.Scale,$State.Font.Height+8*$State.Scale)) { $State.GroupDragKey=$localGroup.Key; $State.GroupDragOrigin=$eventArgs.Location }
+            if ($eventArgs.Button -eq [Windows.Forms.MouseButtons]::Left) {
+                $State.GroupDragKey = $localGroup.Key
+                $State.GroupDragOrigin = $eventArgs.Location
+                $sender.Capture = $true
+            }
         }.GetNewClosure())
-        $group.Box.Add_MouseMove({
+        $group.MoveHandle.Add_MouseMove({
             param($sender,$eventArgs)
-            $title=$eventArgs.Y -le [Math]::Max(24*$State.Scale,$State.Font.Height+8*$State.Scale)
-            $sender.Cursor=if ($title) { [Windows.Forms.Cursors]::SizeAll } else { [Windows.Forms.Cursors]::Default }
             if ($eventArgs.Button -ne [Windows.Forms.MouseButtons]::Left -or $State.GroupDragKey -cne $localGroup.Key -or $null -eq $State.GroupDragOrigin) { return }
             if ([Math]::Abs($eventArgs.X-$State.GroupDragOrigin.X)+[Math]::Abs($eventArgs.Y-$State.GroupDragOrigin.Y) -lt 8*$State.Scale) { return }
             $data=New-Object Windows.Forms.DataObject
             $data.SetData('Jobs.ExtensionGroup',($State.GroupDragToken+':'+$localGroup.Key))
+            $sender.Capture = $false
             try { [void]$sender.DoDragDrop($data,[Windows.Forms.DragDropEffects]::Move) }
             finally { $State.GroupDragKey=''; $State.GroupDragOrigin=$null; $State.GroupDrop=$null; $State.GroupDropMarker.Visible=$false }
         }.GetNewClosure())
-        $group.Box.Add_MouseUp({ $State.GroupDragKey=''; $State.GroupDragOrigin=$null }.GetNewClosure())
+        $group.MoveHandle.Add_MouseUp({
+            param($sender,$eventArgs)
+            $sender.Capture = $false
+            $State.GroupDragKey = ''
+            $State.GroupDragOrigin = $null
+        }.GetNewClosure())
     }
     $State.ContentPanel.Add_SizeChanged({ Set-JobsPanelGroupLayout $State }.GetNewClosure())
     Set-JobsPanelGroupLayout $State
@@ -4275,10 +4898,26 @@ function Set-JobsPanelHeaderLayout {
         $layout = Get-JobsPanelHeaderLayout -Width $width -Padding $padding -Scale $scale -TitleWidth $title.Width -TitleHeight $wrappedTitle.Height -ThemeLabelWidth $themeWidth -LanguageLabelWidth $languageWidth -ChoiceWidth $choiceWidth -ControlHeight $controlHeight
         $State.PreferencePanel.Top = $layout.PreferenceTop
     }
-    $State.HeaderLabel.SetBounds($padding, $layout.TitleTop, $layout.TitleWidth, $wrappedTitle.Height)
+    $hasSearch = $null -ne $State.PSObject.Properties['SearchBox'] -and $null -ne $State.SearchBox
+    $titleArea = $layout.TitleWidth
+    $detailsTop = $layout.DetailsTop
+    if ($hasSearch) {
+        $searchWidth = [int][Math]::Min(360 * $scale, $width - 2 * $padding)
+        $gap = [int](12 * $scale)
+        $searchLeft = $width - $padding - $searchWidth
+        $searchTop = $layout.PreferenceTop + $layout.PreferenceHeight + [int](8 * $scale)
+        if ($layout.Inline -and $title.Width + $gap + $searchWidth -le $titleArea) {
+            $searchLeft = $layout.PreferenceLeft - $gap - $searchWidth
+            $searchTop = $layout.PreferenceTop
+            $titleArea = $searchLeft - $padding - $gap
+        }
+        $State.SearchBox.SetBounds($searchLeft, $searchTop, $searchWidth, $controlHeight)
+        $detailsTop = [Math]::Max($detailsTop, $State.SearchBox.Bottom + [int](8 * $scale))
+    }
+    $State.HeaderLabel.SetBounds($padding, $layout.TitleTop, $titleArea, $wrappedTitle.Height)
     $detailsWidth = $width - 2 * $padding
     $detailsHeight = $State.HeaderDetailsLabel.GetPreferredSize((New-Object Drawing.Size($detailsWidth, 0))).Height
-    $State.HeaderDetailsLabel.SetBounds($padding, $layout.DetailsTop, $detailsWidth, $detailsHeight)
+    $State.HeaderDetailsLabel.SetBounds($padding, $detailsTop, $detailsWidth, $detailsHeight)
     $next = $State.HeaderDetailsLabel.Bottom + [int](8 * $scale)
     if ($State.OperationBox) {
         $State.OperationBox.Top = $next
@@ -4294,6 +4933,7 @@ function Set-JobsPanelHeaderLayout {
     $State.LogToolbar.MaximumSize = New-Object Drawing.Size($width, 0)
     $State.LogToolbar.Size = $State.LogToolbar.GetPreferredSize((New-Object Drawing.Size($width, 0)))
     $State.HeaderTopLayout = $layout
+    if ($hasSearch) { [void]$State.SearchBox.LayoutResults() }
 }
 # 语言切换只重排既有控件，不重建窗口、清空勾选或重启后台任务。
 function Update-JobsPanelPresentation {
@@ -4312,6 +4952,10 @@ function Update-JobsPanelPresentation {
         $State.LanguageLabel.Text = '🌐 ' + (Get-JobsPanelText '语言' $language)
         $State.ThemeBox.AccessibleName = Get-JobsPanelText '主题' $language
         $State.LanguageBox.AccessibleName = Get-JobsPanelText '语言' $language
+        if ($null -ne $State.PSObject.Properties['SearchBox'] -and $State.SearchBox) {
+            $State.SearchBox.AccessibleName = Get-JobsPanelText '搜索功能' $language
+            $State.SearchBox.Cue = $State.SearchBox.AccessibleName
+        }
         foreach ($binding in $State.ToolTipBindings) { $State.ToolTip.SetToolTip($binding.Control, (Get-JobsPanelText $binding.Source $language)) }
         $State.CopySelectionItem.Text = Get-JobsPanelText '复制' $language
         $State.SelectLogItem.Text = Get-JobsPanelText '全选' $language
@@ -4336,7 +4980,16 @@ function Update-JobsPanelPresentation {
         foreach ($group in $State.Groups) {
             $count = @($group.Checks | Where-Object { $_.Checked }).Count
             $group.Counter.Text = (Get-JobsPanelText '已选 {0} / {1}' $language) -f $count, $group.Checks.Count
-            $groupTop = [int][Math]::Max(22*$State.Scale, $State.Font.Height+8*$State.Scale)
+            $groupTitle = Get-JobsPanelGroupTitle (Get-JobsPanelText $group.Name $language)
+            $groupCaption = Split-JobsFeatureLabel $groupTitle
+            $iconKind = [JobsExtensionPanel.GroupIconKind](Get-JobsPanelGroupIconKind $group.Key)
+            $group.Header.SetCaption($groupCaption.Icon, $groupCaption.Title, $iconKind)
+            $group.Header.AccessibleName = $groupTitle
+            $group.Box.AccessibleName = $groupTitle
+            $State.ToolTip.SetToolTip($group.Header, $groupTitle)
+            $group.MoveHandle.AccessibleName = Get-JobsPanelText '拖动分组' $language
+            $State.ToolTip.SetToolTip($group.MoveHandle, $group.MoveHandle.AccessibleName)
+            $groupTop = $group.Header.Bottom + [int](8 * $State.Scale)
             foreach ($button in @($group.All, $group.None)) {
                 $metrics = Measure-JobsFeatureText $button.Text $State.Font
                 $button.Width = [int][Math]::Max(74*$State.Scale, $metrics.Width+16*$State.Scale)
@@ -4390,6 +5043,7 @@ function Update-JobsPanelPresentation {
         }
         $State.LogSplit.AccessibleName = Get-JobsPanelText '功能与日志分隔条' $language
         $State.LogSplit.AccessibleDescription = Get-JobsPanelText '上下拖动调节日志高度' $language
+        Update-JobsPanelFeatureSearch $State
     } finally { $State.Form.ResumeLayout($true); $State.PreferenceUpdating = $false }
 }
 
@@ -4989,12 +5643,14 @@ function New-JobsFeatureSelectionForm {
     Add-Type -AssemblyName System.Drawing
     [System.Windows.Forms.Application]::EnableVisualStyles()
     Initialize-JobsPanelNative
+    Initialize-JobsPanelSearchControls
     $preferences = Read-JobsPanelPreferences $PreferencesPath
     $languageCodes = $script:PanelLanguageCodes
     $features = @($Packages)
     if ($features.Count -eq 0) { throw '没有可供选择的功能包。' }
     $form = New-Object System.Windows.Forms.Form
     $font = New-Object System.Drawing.Font('Microsoft YaHei UI', 10)
+    $headerFont = New-Object System.Drawing.Font($font.FontFamily, 12, [Drawing.FontStyle]::Bold)
     $toolTip = New-Object System.Windows.Forms.ToolTip
     try {
         $form.Font = $font
@@ -5091,6 +5747,11 @@ function New-JobsFeatureSelectionForm {
         $languageBox.SelectedIndex = [array]::IndexOf($script:PanelLanguageCodes, $preferences.Language)
         $preferencePanel.Controls.AddRange(@($themeLabel, $themeBox, $languageLabel, $languageBox))
         $header.Controls.Add($preferencePanel)
+        $searchBox = $null
+        if ($features.Count -gt 1) {
+            $searchBox = New-Object JobsExtensionPanel.SearchBox
+            $header.Controls.Add($searchBox)
+        }
         $headerLabel = New-Object System.Windows.Forms.Label
         $headerLabel.Font = $font
         $headerLabel.AutoEllipsis = $false
@@ -5191,7 +5852,7 @@ function New-JobsFeatureSelectionForm {
             })
             $box = New-Object System.Windows.Forms.GroupBox
             $box.Font = $font
-            $box.Text = $groupName
+            $box.AccessibleName = $groupName
             $box.Size = New-Object System.Drawing.Size($panelWidth, ([int](76 * $scale) + $items.Count * $rowHeight))
             $box.Margin = New-Object System.Windows.Forms.Padding(0, 0, 8, 10)
             $all = New-Object System.Windows.Forms.Button
@@ -5207,8 +5868,24 @@ function New-JobsFeatureSelectionForm {
             $counter.AutoEllipsis = $false
             $counterHeight = [int][Math]::Max(24 * $scale, (Measure-JobsFeatureText ('已选 {0} / {0}' -f $items.Count) $font).Height)
             $counter.SetBounds(($none.Right + [int](6 * $scale)), ([int](29 * $scale)), $counterWidth, $counterHeight)
-            $box.Controls.AddRange(@($all, $none, $counter))
-            $group = [pscustomobject]@{ Name = $groupName; Key = $groupName; IsFlutter = @($items | Where-Object { $_.Id -cnotlike 'flutter-*' }).Count -eq 0; Box = $box; Checks = @(); All = $all; None = $none; Counter = $counter; RowHeight = $rowHeight }
+            $groupHeader = New-Object JobsExtensionPanel.GroupHeader
+            $groupHeader.Font = $headerFont
+            $groupHeader.Tag = 'JobsGroupHeader'
+            $groupHeader.ThreeState = $true
+            $groupHeader.AutoCheck = $false
+            $groupHeader.UseMnemonic = $false
+            $groupHeader.UseVisualStyleBackColor = $false
+            $groupHeader.Cursor = [Windows.Forms.Cursors]::Hand
+            $moveHandle = New-Object JobsExtensionPanel.DragHandle
+            $moveHandle.Tag = 'JobsGroupHeader'
+            $moveHandle.Cursor = [Windows.Forms.Cursors]::SizeAll
+            $box.Controls.AddRange(@($groupHeader, $moveHandle, $all, $none, $counter))
+            $group = [pscustomobject]@{
+                Name = $groupName; Key = $groupName; Box = $box; Checks = @()
+                IsFlutter = @($items | Where-Object { $_.Id -cnotlike 'flutter-*' }).Count -eq 0
+                Header = $groupHeader; MoveHandle = $moveHandle
+                All = $all; None = $none; Counter = $counter; RowHeight = $rowHeight
+            }
             foreach ($item in $items) { $groupForId[$item.Id] = $group }
             $groupStates += $group
             $grid.Controls.Add($box)
@@ -5238,10 +5915,12 @@ function New-JobsFeatureSelectionForm {
             $icon = New-Object Windows.Forms.Label
             $icon.Font = $font; $icon.Text = $parts.Icon; $icon.AutoSize = $false; $icon.TextAlign = 'MiddleCenter'
             $icon.SetBounds($columns.IconLeft, 0, $columns.IconWidth, $rowHeight)
-            $title = New-Object Windows.Forms.Label
+            $title = New-Object JobsExtensionPanel.TitleLabel
+            $title.UseMnemonic = $false
+            $title.UseCompatibleTextRendering = $true
             $title.Font = $font; $title.Text = $parts.Title; $title.AutoSize = $false; $title.TextAlign = 'MiddleLeft'
             $title.SetBounds($columns.TitleLeft, 0, $columns.TitleWidth, $rowHeight)
-            $row = [pscustomobject]@{ Check=$check; Icon=$icon; Title=$title; Source=[string]$feature.Label }
+            $row = [pscustomobject]@{ Check=$check; Icon=$icon; Title=$title; Source=[string]$feature.Label; GroupName=$group.Name }
             $featureRows[$feature.Id] = $row
             $localRow = $row
             $check.Add_EnabledChanged({ $localRow.Icon.Enabled=$localRow.Check.Enabled; $localRow.Title.Enabled=$localRow.Check.Enabled }.GetNewClosure())
@@ -5392,7 +6071,8 @@ function New-JobsFeatureSelectionForm {
             Form = $form; Checks = $checks; ConfirmButton = $buttons[2]
             SelectAllButton = $buttons[0]; ClearButton = $buttons[1]; CancelButton = $buttons[3]
             StatusLabel = $status; Layout = $layout; Mode = $Mode; ToolTip = $toolTip; Font = $font
-            Groups = $groupStates; ContentPanel = $grid; Footer = $footer
+            Groups = $groupStates; ContentPanel = $grid; Footer = $footer; GroupHeaderFont = $headerFont
+            SearchBox = $searchBox
             GroupLayout = @(); GroupLayoutPath = ''; GroupColumns = 1; GroupPanelWidth = $panelWidth
             GroupLayoutUpdating = $false; GroupDragToken = [guid]::NewGuid().ToString('N'); GroupDragKey = ''; GroupDragOrigin = $null; GroupDrop = $null; GroupDropMarker = $null
             Header = $header; HeaderLabel = $headerLabel; HeaderDetailsLabel = $headerDetails; LogToolbar = $logToolbar; Padding = $padding; Scale = $scale
@@ -5432,6 +6112,12 @@ function New-JobsFeatureSelectionForm {
                 $group.Counter.Text = (Get-JobsPanelText '已选 {0} / {1}' $state.Language) -f $groupCount, $group.Checks.Count
                 $group.All.Enabled = $groupCount -lt $group.Checks.Count
                 $group.None.Enabled = $groupCount -gt 0
+                if ($null -ne $group.PSObject.Properties['Header']) {
+                    $eligible = @($group.Checks | Where-Object { $_.Enabled })
+                    $checked = @($eligible | Where-Object { $_.Checked }).Count
+                    $group.Header.Enabled = $eligible.Count -gt 0
+                    $group.Header.CheckState = if ($checked -eq 0) { 'Unchecked' } elseif ($checked -eq $eligible.Count) { 'Checked' } else { 'Indeterminate' }
+                }
             }
         }.GetNewClosure()
         $state | Add-Member -NotePropertyName Refresh -NotePropertyValue $refresh
@@ -5440,6 +6126,14 @@ function New-JobsFeatureSelectionForm {
             $localGroup = $group
             $group.All.Add_Click({ foreach ($check in $localGroup.Checks) { if ($check.Enabled) { $check.Checked = $true } } }.GetNewClosure())
             $group.None.Add_Click({ foreach ($check in $localGroup.Checks) { $check.Checked = $false } }.GetNewClosure())
+            $group.Header.Add_Click({
+                if ($state.Running -or $state.Started) { return }
+                $eligible = @($localGroup.Checks | Where-Object { $_.Enabled })
+                if ($eligible.Count -eq 0) { return }
+                $select = @($eligible | Where-Object { -not $_.Checked }).Count -gt 0
+                foreach ($check in $eligible) { $check.Checked = $select }
+                $localGroup.Header.AnimateIcon()
+            }.GetNewClosure())
         }
         $buttons[0].Add_Click({ foreach ($check in $state.Checks) { if ($check.Enabled) { $check.Checked = $true } } }.GetNewClosure())
         $buttons[1].Add_Click({ foreach ($check in $state.Checks) { $check.Checked = $false } }.GetNewClosure())
@@ -5498,6 +6192,16 @@ function New-JobsFeatureSelectionForm {
         $state.Timer.Interval = 100
         $state.Timer.Add_Tick((New-JobsManagementTimerCallback $state))
         $panelModule = $ExecutionContext.SessionState.Module
+        if ($searchBox) {
+            $searchBox.Attach($form)
+            $searchBox.Add_TextChanged({ & $panelModule { param($s) Update-JobsPanelFeatureSearch $s } $state }.GetNewClosure())
+            $searchBox.Add_ResultChosen({
+                param($sender,$eventArgs)
+                $row = $state.FeatureRows[$sender.ChosenId]
+                $state.ContentPanel.ScrollControlIntoView($row.Title)
+            }.GetNewClosure())
+            $header.Add_Scroll({ [void]$state.SearchBox.LayoutResults() }.GetNewClosure())
+        }
         $buttons[3].Add_Click({ $state.Form.Close() }.GetNewClosure())
         $form.Add_FormClosing({ param($sender,$eventArgs) & $panelModule { param($s,$e) Request-JobsPanelClose $s $e } $state $eventArgs }.GetNewClosure())
         $logView.Add_UserNavigation({ $state.FollowLog.Checked = $false }.GetNewClosure())
@@ -5556,7 +6260,7 @@ function New-JobsFeatureSelectionForm {
         $state.PreferenceTimer.Interval = 1000
         $state.PreferenceTimer.Add_Tick({ Update-JobsPanelPresentation $state; & $panelModule { param($s) Update-JobsPanelTray $s } $state }.GetNewClosure())
         $form.Add_Shown({ Update-JobsPanelPresentation $state -Force; $state.PreferenceTimer.Start() }.GetNewClosure())
-        $form.Add_Disposed({ $state.PreferenceTimer.Stop(); $state.PreferenceTimer.Dispose(); & $panelModule { param($s) Stop-JobsPanelTray $s } $state }.GetNewClosure())
+        $form.Add_Disposed({ $state.GroupHeaderFont.Dispose(); $state.PreferenceTimer.Stop(); $state.PreferenceTimer.Dispose(); & $panelModule { param($s) Stop-JobsPanelTray $s } $state }.GetNewClosure())
         $form.Add_ClientSizeChanged({
             if ($state.HeaderLayoutUpdating -or $state.Form.IsDisposed) { return }
             $state.HeaderLayoutUpdating = $true
@@ -5574,6 +6278,7 @@ function New-JobsFeatureSelectionForm {
         $form.Dispose()
         $toolTip.Dispose()
         $font.Dispose()
+        $headerFont.Dispose()
         throw
     }
 }
@@ -5995,7 +6700,11 @@ function Start-JobsManagementRun {
     $State.ClearButton.Enabled = $false
     if ($State.OperationBox) { $State.OperationBox.Enabled = $false }
     foreach ($check in $State.Checks) { $check.Enabled = $false }
-    foreach ($group in $State.Groups) { $group.All.Enabled = $false; $group.None.Enabled = $false }
+    foreach ($group in $State.Groups) {
+        $group.All.Enabled = $false
+        $group.None.Enabled = $false
+        if ($null -ne $group.PSObject.Properties['Header']) { $group.Header.Enabled = $false }
+    }
     foreach ($operation in $plan) {
         foreach ($id in @($operation.FeatureIds)) { $State.FeatureStates[$id] = 'Pending'; $State.FeatureOperations[$id] = [string]$operation.Mode }
     }

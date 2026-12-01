@@ -41,7 +41,7 @@
 | [ProxyInstaller.psm1](./ProxyInstaller.psm1) | 用户 PATH 和独立 Git 运行态的安装、私有快照、幂等、检查与精确恢复。 |
 | [GitShim.cs](./GitShim.cs) | 编译真实 `git.exe`，参数经数据编码传递；原生 Git 继承输入输出句柄并返回其退出码。 |
 | [Policy.ps1](./Policy.ps1/Policy.ps1) | 动态 Git 的内部入口，加载当前运行态桥接程序集和选路模块。 |
-| [NetworkPolicy.psm1](./NetworkPolicy.psm1) | 原生 Git 配置解析、WinINET 静态代理发现、旁路匹配、短预检及一次业务转交。 |
+| [NetworkPolicy.psm1](./NetworkPolicy.psm1) | 原生 Git 配置解析、WinINET 静态代理发现、旁路匹配、短预检、推送前等待线路恢复及一次业务转交。 |
 
 ## 二、<span id="dependencies">依赖与执行边界</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

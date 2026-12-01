@@ -1,0 +1,9 @@
+{
+  "Id": "frontend-tools",
+  "Name": "JobsFrontendTools",
+  "Label": "🧰 前端开发相关辅助工具",
+  "Description": "在 RN、Android、鸿蒙、Web 和 uni-app 工程目录右键，选择运行、配置环境、依赖维护、打包、体检或清理。RN 的 Windows 原生运行目标为 Android。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": ["PackageInstaller.psm1", "Invoke.ps1", "Manage.ps1", "SelectionPanel.psm1", "ManagementWorker.ps1"]
+}

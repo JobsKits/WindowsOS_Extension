@@ -1,6 +1,9 @@
 ﻿# Architecture.Tests.ps1 | WindowsOS@Extension 独立包架构回归
 # Created by Jobs on 2026年10月18日，星期日.
 
+[CmdletBinding()]
+param([string]$PackageId)
+
 # JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
 
 # 源包装与已发布 flat 布局共用路径，兼容旧收据且不跟随包装目录链接。
@@ -310,6 +313,11 @@ $parsedCatalog = Get-Content -LiteralPath (Join-Path $root 'Extensions.json') -R
 $expectedCount = @($parsedCatalog).Count
 Assert-Architecture ($packages.Count -eq $expectedCount) '登记的功能工程单独列出'
 Assert-Architecture (@($packages.Name | Select-Object -Unique).Count -eq $expectedCount) '功能目录唯一'
+if ($PackageId) {
+    $packages = @($packages | Where-Object Id -CEQ $PackageId)
+    Assert-Architecture ($packages.Count -eq 1) ('选择已登记的单包：' + $PackageId)
+    $expectedCount = 1
+}
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('JobsStandalone-' + [guid]::NewGuid().ToString('N'))
 $savedLocal = $env:LOCALAPPDATA
 try {
@@ -356,7 +364,7 @@ try {
         if ($package.Id -in @('flutter-package', 'flutter-doctor', 'flutter-codegen', 'git-rollback')) { $expected = 5 }
         if ($package.Id -in @('android-simulator-create', 'android-simulator-repair', 'harmony-simulator-create', 'harmony-simulator-repair')) { $expected = 2 }
         if ($package.Id -in @('run-authorize', 'run-authorization-revoke', 'file-content-viewer', 'file-hash', 'file-volumes')) { $expected = 2 }
-        if ($package.Id -eq 'command-shortcut-create') { $expected = 3 }
+        if ($package.Id -in @('command-shortcut-create', 'frontend-tools')) { $expected = 3 }
         if ($package.Id -in @('file-visibility', 'permanent-delete')) { $expected = 3 }
         if ($package.Id -eq 'hidden-files-toggle') { $expected = 2 }
         if ($package.Id -eq 'disk-space-info') { $expected = 6 }
@@ -425,6 +433,15 @@ try {
                 Assert-Architecture ($item.Key -cin $allowed) '永久删除仅登记本包文件/目录 handler 和 CLSID'
                 continue
             }
+            if ($package.Id -eq 'frontend-tools') {
+                $allowed = @('Directory', 'lnkfile') | ForEach-Object { 'Software\Classes\' + $_ + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.frontend-tools' }
+                $clsidKey = 'Software\Classes\CLSID\{C7AC160B-0BA5-43DF-9E54-D44518560700}'
+                Assert-Architecture ($item.Key -cin $allowed -or $item.Key -ceq $clsidKey) '前端工具只登记选中目录和其快捷方式，不登记桌面或文件夹空白处'
+                if ($item.Key -ceq $clsidKey) {
+                    Assert-Architecture ($item.InProcServer -eq (Join-Path $release 'bin/JobsFrontendToolsContextMenu.dll')) '前端工具注册的 DLL 在本次 release 内'
+                }
+                continue
+            }
             if ($package.Id -eq 'command-shortcut-create') {
                 $clsid = '{A29030C5-2C96-48BF-BBF2-75D80CC8AF80}'
                 $allowed = @('Directory', 'lnkfile') | ForEach-Object { 'Software\Classes\' + $_ + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $package.Id }
@@ -443,6 +460,22 @@ try {
             Assert-Architecture ($item.Key.EndsWith('Jobs.WindowsExtension.' + $package.Id)) '菜单计划不包含其它功能'
             Assert-Architecture ($item.Command -notmatch '\s-Action\s' -and $item.Command -match 'Invoke\.ps1') '菜单直接启动本功能'
             Assert-Architecture ($item.Command.Contains($release)) '注册命令使用本包独立运行版本'
+        }
+        if ($package.Id -eq 'frontend-tools') {
+            foreach ($relative in @('Scripts/FrontendProject.h', 'Scripts/Build.ps1', 'Scripts/ContextMenu.cpp', 'Support/JobsFrontendTools.ps1')) {
+                Assert-Architecture ([IO.File]::Exists((Join-Path $release $relative))) ('前端工具可独立运行：' + $relative)
+            }
+            $isolatedSupport = Join-Path $release 'Support/JobsFrontendTools.ps1'
+            Assert-Architecture ((Get-FileHash -LiteralPath $isolatedSupport).Hash -eq (Get-FileHash -LiteralPath (Join-Path $standalone 'Support/JobsFrontendTools.ps1')).Hash) '前端业务原样进入隔离 release'
+            $exitStub = 'param($Project, $Kind, $Action)' + [Environment]::NewLine +
+                'if ($Project -cne "C:\带空格 项目!%" -or $Kind -cne "rn" -or $Action -cne "run") { exit 91 }' + [Environment]::NewLine +
+                'exit 43'
+            [IO.File]::WriteAllText($isolatedSupport, $exitStub, (New-Object Text.UTF8Encoding($true)))
+            $releaseAction = Import-Module (Join-Path $release 'Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
+            $failureMessage = $null
+            try { & $releaseAction { Invoke-JobsFeature -Target 'C:\带空格 项目!%' -Kind rn -Action run } }
+            catch { $failureMessage = $_.Exception.Message }
+            Assert-Architecture ($failureMessage -match '43$') '前端动作的路径、类别、操作和退出状态可从发布入口透传'
         }
         $copied = Get-Content -LiteralPath (Join-Path $release 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-Architecture ($copied.Id -eq $package.Id) '部署只包含所选包的清单'
@@ -463,6 +496,10 @@ try {
 
     }
     Assert-Architecture (@($roots | Select-Object -Unique).Count -eq $expectedCount) '登记的功能安装状态彼此独立'
+    if ($PackageId) {
+        Write-Host ('PASS: Architecture.Tests.ps1 (' + $PackageId + ', ' + $script:assertions + ' assertions)')
+        return
+    }
     $single = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @($packages[2].Id) -Installed @() -Mode Install)
     Assert-Architecture ($single.Count -eq 1 -and $single[0].Id -eq $packages[2].Id) '首次只选一项只部署一项'
     $configure = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @($packages[2].Id) -Installed @($packages[0].Id, $packages[2].Id) -Mode Configure)

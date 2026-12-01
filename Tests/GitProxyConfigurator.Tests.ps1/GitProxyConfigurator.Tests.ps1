@@ -305,6 +305,7 @@ $package=Join-Path $root '【WindowsOS】JobsGitProxyConfigurator'
 $temporary=Join-Path ([IO.Path]::GetTempPath()) ('JobsGitProxy-'+[guid]::NewGuid().ToString('N'))
 $savedLocal=$env:LOCALAPPDATA
 $savedPriority=$env:JOBS_GIT_ROUTE_PRIORITY
+$savedPushWait=$env:JOBS_GIT_PUSH_WAIT_FOR_NETWORK
 $savedNoProxy=$env:NO_PROXY
 $savedGitDir=$env:GIT_DIR
 function Assert-Proxy {
@@ -394,10 +395,27 @@ try {
     }
     & $policy {
         $script:FixtureTarget=@{Url='https://example.test/repo.git';Root='https://example.test/';Host='example.test';Port=443;Remote='origin'}
-        function script:Get-JobsGitTarget {param($Git,$Invocation) return $script:FixtureTarget}
-        function script:Test-JobsGitExplicitProxy {param($Git,$Invocation,$Target) return $script:Explicit}
+        function script:Get-JobsGitTarget {
+            param($Git,$Invocation)
+            if ($script:RemoteChanges -and $script:Waits.Count) {
+                return @{Url='https://other.test/repo.git';Root='https://other.test/';Host='other.test';Port=443;Remote='origin'}
+            }
+            return $script:FixtureTarget
+        }
+        function script:Test-JobsGitExplicitProxy {
+            param($Git,$Invocation,$Target)
+            return ($script:Explicit -or ($script:ProxyChanges -and $script:Waits.Count))
+        }
         function script:Get-JobsGitCurl {param($Git) return 'fixture-curl'}
-        function script:Get-JobsGitSystemProxy {return @{Enabled=$true;Server='proxy.test:7654';Bypass=$script:Bypass}}
+        function script:Get-JobsGitSystemProxy {
+            $result = $script:Snapshots[[Math]::Min($script:SnapshotReads, $script:Snapshots.Count - 1)]
+            $script:SnapshotReads++
+            return $result
+        }
+        function script:Start-Sleep {
+            param([int]$Seconds)
+            $script:Waits += $Seconds
+        }
         function script:Invoke-JobsGitProbe {
             param($Curl,$Target,$Proxy)
             $script:Probes+=@{Proxy=$Proxy;Root=$Target.Root}
@@ -413,29 +431,68 @@ try {
         function script:Write-JobsGitRouteAudit {param($Mode,$Target,$Code)}
     }
     $env:NO_PROXY=''
+    $unreachable = @{ExitCode=7;Output='000|000'}
+    $timeout = @{ExitCode=28;Output='000|000'}
+    $ready = @{ExitCode=0;Output='200|000'}
+    $connectAuth = @{ExitCode=56;Output='000|407'}
     $routes=@(
-        @{Name='default-system';Priority='';Queue=@(@{ExitCode=0;Output='200'});Mode='proxy';Count=1;Exit=17;Explicit=$false;Bypass=''},
-        @{Name='proxy-failure-direct';Priority='system';Queue=@(@{ExitCode=7;Output='000'},@{ExitCode=0;Output='401'});Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass=''},
-        @{Name='proxy-auth-direct';Priority='system';Queue=@(@{ExitCode=0;Output='407'},@{ExitCode=0;Output='200'});Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass=''},
-        @{Name='proxy-tls-native';Priority='system';Queue=@(@{ExitCode=60;Output='000'});Mode='proxy';Count=1;Exit=17;Explicit=$false;Bypass=''},
-        @{Name='both-fail';Priority='system';Queue=@(@{ExitCode=7;Output='000'},@{ExitCode=28;Output='000'});Mode='';Count=0;Exit=128;Explicit=$false;Bypass=''},
+        @{Name='default-system';Priority='';Queue=@($ready);Mode='proxy';Count=1;Exit=17;Explicit=$false;Bypass=''},
+        @{Name='proxy-failure-direct';Priority='system';Queue=@($unreachable,@{ExitCode=0;Output='401|000'});Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass=''},
+        @{Name='proxy-auth-direct';Priority='system';Queue=@(@{ExitCode=0;Output='407|000'},$ready);Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass=''},
+        @{Name='proxy-tls-native';Priority='system';Queue=@(@{ExitCode=60;Output='000|200'});Mode='proxy';Count=1;Exit=17;Explicit=$false;Bypass=''},
+        @{Name='both-fail';Priority='system';Queue=@($unreachable,$timeout);Mode='';Count=0;Exit=128;Explicit=$false;Bypass=''},
         @{Name='explicit';Priority='system';Queue=@();Mode='explicit';Count=1;Exit=17;Explicit=$true;Bypass=''},
-        @{Name='bypass';Priority='system';Queue=@(@{ExitCode=0;Output='200'});Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass='example.test'},
-        @{Name='direct-first';Priority='direct';Queue=@(@{ExitCode=0;Output='200'});Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass=''}
+        @{Name='bypass';Priority='system';Queue=@($ready);Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass='example.test'},
+        @{Name='direct-first';Priority='direct';Queue=@($ready);Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass=''},
+        @{Name='push-proxy-returns';Command='push';Priority='system';Queue=@($timeout,$unreachable,$timeout,$unreachable,$timeout,$unreachable,$timeout,$unreachable,$timeout,$ready);
+          Mode='proxy';Count=1;Exit=17;Explicit=$false;Bypass='';Waits='2,4,8,15,15';Reads=6;
+          Snapshots=@(@{Enabled=$false;Server='';Bypass=''},@{Enabled=$true;Server='old-proxy.test:7654';Bypass=''},
+                      @{Enabled=$true;Server='new-proxy.test:8765';Bypass=''})},
+        @{Name='push-direct-first-recovers';Command='push';Priority='direct';Queue=@($timeout,$unreachable,$ready);
+          Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass='';Waits='2';Reads=1},
+        @{Name='push-opt-out';Command='push';Priority='system';Queue=@($unreachable,$timeout);
+          Mode='';Count=0;Exit=128;Explicit=$false;Bypass='';WaitSetting='0';Reads=1},
+        @{Name='push-connect-407';Command='push';Priority='system';Queue=@($connectAuth,$timeout);
+          Mode='';Count=0;Exit=128;Explicit=$false;Bypass='';Reads=1},
+        @{Name='push-connect-407-direct';Command='push';Priority='system';Queue=@($connectAuth,$ready);
+          Mode='direct';Count=1;Exit=17;Explicit=$false;Bypass='';Reads=1},
+        @{Name='push-bypass';Command='push';Priority='system';Queue=@($timeout);
+          Mode='';Count=0;Exit=128;Explicit=$false;Bypass='example.test';Reads=1},
+        @{Name='push-remote-changed';Command='push';Priority='system';Queue=@($unreachable,$timeout);
+          Mode='';Count=0;Exit=128;Explicit=$false;Bypass='';Reads=1;Waits='2';RemoteChanges=$true},
+        @{Name='push-explicit-proxy-changed';Command='push';Priority='system';Queue=@($unreachable,$timeout);
+          Mode='';Count=0;Exit=128;Explicit=$false;Bypass='';Reads=1;Waits='2';ProxyChanges=$true}
     )
     foreach($case in $routes) {
         $env:JOBS_GIT_ROUTE_PRIORITY=$case.Priority
+        $env:JOBS_GIT_PUSH_WAIT_FOR_NETWORK=$case['WaitSetting']
         $result=& $policy {
             param($Case)
-            $script:Explicit=$Case.Explicit;$script:Bypass=$Case.Bypass;$script:Queue=@($Case.Queue);$script:Probes=@();$script:Businesses=@()
-            $code=Invoke-JobsGitNetworkPolicy 'git' @('fetch','origin')
-            return @{Code=$code;Probes=@($script:Probes);Businesses=@($script:Businesses)}
+            $script:Explicit=$Case.Explicit
+            $script:RemoteChanges=[bool]$Case['RemoteChanges']
+            $script:ProxyChanges=[bool]$Case['ProxyChanges']
+            $script:Snapshots=@(@{Enabled=$true;Server='proxy.test:7654';Bypass=$Case.Bypass})
+            if ($Case.ContainsKey('Snapshots')) { $script:Snapshots=@($Case.Snapshots) }
+            $script:SnapshotReads=0
+            $script:Queue=@($Case.Queue)
+            $script:Probes=@()
+            $script:Businesses=@()
+            $script:Waits=@()
+            $command=if ($Case.ContainsKey('Command')) { $Case.Command } else { 'fetch' }
+            $code=Invoke-JobsGitNetworkPolicy 'git' @('--no-optional-locks','-c','credential.helper=sourcetree',$command,'-v','origin','refs/heads/main:refs/heads/main')
+            return @{Code=$code;Probes=@($script:Probes);Businesses=@($script:Businesses);Waits=@($script:Waits);Reads=$script:SnapshotReads}
         } $case
         Assert-Proxy ($result.Code -eq $case.Exit) ($case.Name+' exit preserved')
         Assert-Proxy ($result.Businesses.Count -eq $case.Count) ($case.Name+' at most one business')
+        Assert-Proxy (($result.Waits -join ',') -ceq [string]$case['Waits']) ($case.Name+' waits only for push route recovery')
+        if($case.ContainsKey('Reads')){Assert-Proxy ($result.Reads -eq $case.Reads) ($case.Name+' fresh snapshots')}
         if($case.Count){Assert-Proxy ($result.Businesses[0].Mode -eq $case.Mode) ($case.Name+' route')}
         if($case.Name -eq 'default-system'){Assert-Proxy ($result.Probes.Count -eq 1 -and $result.Probes[0].Proxy) 'default never probes direct first'}
         if($case.Name -eq 'explicit'){Assert-Proxy ($result.Probes.Count -eq 0) 'explicit proxy never probes'}
+        if($case.Name -eq 'push-proxy-returns'){
+            Assert-Proxy ($result.Businesses[0].Proxy -ceq 'http://new-proxy.test:8765') 'recovered proxy comes from refreshed WinINET settings'
+            Assert-Proxy (($result.Businesses[0].Original -join '|') -ceq '--no-optional-locks|-c|credential.helper=sourcetree|push|-v|origin|refs/heads/main:refs/heads/main') 'original push argument vector is preserved'
+        }
     }
     $configuration=Import-Module (Join-Path $package 'Scripts/ProxyInstaller.psm1') -PassThru -DisableNameChecking
     $env:LOCALAPPDATA=Join-Path $temporary 'UserData'
@@ -519,6 +576,7 @@ try {
 } finally {
     $env:LOCALAPPDATA=$savedLocal
     $env:JOBS_GIT_ROUTE_PRIORITY=$savedPriority
+    $env:JOBS_GIT_PUSH_WAIT_FOR_NETWORK=$savedPushWait
     $env:NO_PROXY=$savedNoProxy
     $env:GIT_DIR=$savedGitDir
     if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Recurse -Force}

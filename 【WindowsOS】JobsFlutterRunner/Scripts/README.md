@@ -55,7 +55,7 @@ Build.ps1\Build.ps1 `
 
 ## 二、<span id="lifecycle">后台生命周期与排障</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-先在 CMD 选择设备，随后只通过文件日志和原子控制请求与后台通信。后台持有 Flutter 标准输入 / 输出 / 错误及每项目排他锁，CMD 不持有 Flutter 进程。会话 PID 必须同时匹配进程开始时间才重连，避免 PID 复用；`r` / `R` 使用 `app.restart`，`s` 使用 `app.stop`，超时只终止本会话 Job；`e` 仅停止本工程已核验身份的后台环境准备及其下载子树，当前 Flutter 会话保留。
+CMD 启动时先突出显示实际项目目录名与路径，单文件 Demo 同时显示入口文件。请在 CMD 中选择设备，随后只通过文件日志和原子控制请求与后台通信。运行会话的 `run.log` 首行记录项目目录名。后台持有 Flutter 标准输入 / 输出 / 错误及每项目排他锁，CMD 不持有 Flutter 进程。会话 PID 必须同时匹配进程开始时间才重连，避免 PID 复用；`r` / `R` 使用 `app.restart`，`s` 使用 `app.stop`，超时只终止本会话 Job；`e` 仅停止本工程已核验身份的后台环境准备及其下载子树，当前 Flutter 会话保留。
 
 CMD 首屏打印日志位置。`run.log` 用于阅读，`machine.jsonl` 用于协议排障，`state.json` 用于检查开始 / 运行 / 停止 / 失败，`startup-error.log` 用于定位后台启动失败。没有设备时仍保留虚拟设备和重新加载入口。Android / Harmony 各自清单先列已有实例、最后提供对应的新建虚拟设备入口；Windows 不提供 iOS。创建调用随包桌面原入口，保留工具准备、官方许可、型号 / 镜像选择及日志，选定后直接创建并启动，创建且启动成功后通过本轮结果文件返回精确设备 ID，最长等待 Flutter 识别 180 秒，随后自动运行当前工程；取消或失败不运行。子层 ← 返回，Esc 取消整个运行选择；平台清单不额外插入取消行，确保新建始终位于末尾；创建失败不自动运行应用。安装器缺 MSVC / SDK 时会在写注册表之前停止，按提示补齐现有开发工具后重试。
 
