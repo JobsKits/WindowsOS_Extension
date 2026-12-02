@@ -268,7 +268,7 @@ Pub 使用工程当前 Flutter SDK，在 `pubspec.yaml` 约束内更新 `pubspec
 
 Harmony 体检先检查同一套 **FVM 管理的 Harmony Flutter SDK 的基础环境**，再检查 `hap` 构建能力、DevEco/CLT、Node、OHPM、Hvigor、HDC、Java、SDK 编译组件、项目 `ohos/` 结构及已解析原生插件的 `ohos` 声明。只有全部通过才报告健康；不会仅凭模拟器已启动就报告项目可运行。静态插件声明检查不能代替实际构建，联邦插件的替代实现需按失败列表核对。
 
-Harmony Flutter 是适配分支，普通 Flutter 安装并不会自动带来 Harmony 构建能力。“安装/切换Flutter@OpenHarmony SDK”从 [CPF-Flutter 适配仓库](https://gitcode.com/CPF-Flutter/flutter_flutter) 读取带 `ohos` 的正式或预发布 tag（兼容 `v` 前缀），稳定 tag 优先、同组按基础版本倒序，以 fzf 单选；Esc 取消，最终确认默认取消，← 返回版本列表并保留查询，明确执行项回车才继续。显示完整来源、tag、不可变 commit 和缓存位置，不默认安装浮动最新版。原生 SDK 选择器仍使用原生 Flutter 发布清单。
+Harmony Flutter 是适配分支，普通 Flutter 安装并不会自动带来 Harmony 构建能力。“安装/切换Flutter@OpenHarmony SDK”从 [CPF-Flutter 适配仓库](https://gitcode.com/CPF-Flutter/flutter_flutter) 读取带 `ohos` 的正式或预发布 tag（兼容 `v` 前缀），稳定 tag 优先、同组按基础版本倒序，以 fzf 单选；Esc／Ctrl+C 取消，← 返回版本列表并保留查询。最终选中明确执行项后按空格继续。显示完整来源、tag、不可变 commit 和缓存位置，不默认安装浮动最新版。原生 SDK 选择器仍使用原生 Flutter 发布清单。
 
 OpenHarmony SDK 下载到当前用户本地应用数据中的 `JobsFlutter/fvm/harmony/versions/custom_jobs_ohos_<commit>`，仅复用来源、commit 及源码状态相符的缓存；冲突目录和已有源码改动会阻断，不覆盖。克隆使用完整 Git 历史，所选 tag 在选择期间改变、与分支同名或缺少 `build hap` 能力时停止。缺 Git/FVM/fzf 时沿用原生选版入口的健康检查与分别确认安装；FVM 独立 ZIP 核对官方 SHA-256。
 
@@ -356,6 +356,8 @@ SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 Dev
 
 **一键配置运行门禁：** 最终实际运行阶段在选择设备前检查基础环境，并在本人输入 `RUN` 后重新检查所选平台；复用独立运行器的[本地环境体检](./Scripts/Actions/run/Scripts/RunPreflight.ps1/README.md)。其它平台缺项不阻断健康目标；失败不能进入应用启动器，只准备模式不启动应用。
 
+**鸿蒙 Flutter SDK 标签校验。** 新下载保留上游标签对象，并校验标签指向的实际提交。旧缓存只有提交时，先复用已有且与远端记录一致的标签对象，缺失才补取精确标签。缓存标签冲突会停止。仅备份匹配本次提交的未知版本缓存，由 Flutter 重新生成版本清单。
+
 **已连接设备的诊断展示：** HDC 目标和当前 Windows 原生 USB 调试接口也会独立检查；即使 SDK 尚不支持、工程没有 `ohos/` 或 HDC 工具缺失，已确认连接的设备仍显示“鸿蒙USB设备—已连接，环境未就绪”。选中该行会在当前运行流程自动准备兼容正式鸿蒙 SDK、项目 FVM 绑定、CLT 工具、缺失的 `ohos/` 及依赖；不需要另找配置入口。官方许可由本人确认，不下载模拟器镜像，不切换全局 SDK，不覆盖已有业务源码。准备后必须通过原有平台体检，并精确确认最初选中的设备才运行；插件缺实现、取消或失败会停止本轮。仅凭华为厂商名、普通 ADB、存储或键盘记录不会判为鸿蒙设备。
 
 **面板标题与对齐：** 主标题为“自定义Explorer右键菜单”；原有图标和功能名分别放入固定图标列、文字列，逐行对齐，长文字按可用空间换行。点击复选框、图标、文字、普通状态区和行内空白均仅切换对应项一次，失败日志链接保留原动作，主题及语言切换继续保留窗口、勾选与运行状态。未安装项在卸载操作下保留勾选但禁用，不进入卸载计划；本人全不选仍可清空选择。
@@ -368,7 +370,7 @@ SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 Dev
 <!-- JOBS_SOURCE_SCRIPT_PACKAGES -->
 **同名脚本包：** [Manage.vbs](./Manage.vbs/README.md)。源码路径与发布目录的 flat 资源名分开维护。
 <!-- /JOBS_SOURCE_SCRIPT_PACKAGES -->
-**键盘选择依赖：** 仅实际进入多项选择或最终执行确认时准备 fzf；健康路径、版本和真实选项探针通过就复用。缺失或损坏时沿当前流程调用当前用户 WinGet 安装／修复并刷新本进程 PATH；App Installer 缺失时仅打开一次官方界面并等待本流程复检，许可与系统权限由本人处理。网络失败持续重试至成功或 Ctrl+C；明确权限、磁盘、许可、版本阻塞停止。选择器不继承用户执行选项；默认取消，↑／↓／Tab 导航，← 返回真正上一层，Esc／Ctrl+C 取消。未进入选择、单一可复用目标、只读检查和管理 GUI 不因此安装依赖。
+**键盘选择依赖：** 仅实际进入多项选择或最终执行确认时准备 fzf；健康路径、版本和真实选项探针通过就复用。缺失或损坏时沿当前流程调用当前用户 WinGet 安装／修复并刷新本进程 PATH；App Installer 缺失时仅打开一次官方界面并等待本流程复检，许可与系统权限由本人处理。网络失败持续重试至成功或 Ctrl+C；明确权限、磁盘、许可、版本阻塞停止。选择器不继承用户执行选项。↑／↓／Tab 导航，← 返回上一层，Esc／Ctrl+C 取消。未进入选择、单一可复用目标、只读检查和管理 GUI 不因此安装依赖。
 
 **代码生成必需依赖：** 计划与确认前只读，取消不准备 SDK 或生成工具。明确同意后复用所选项目 Flutter 与同源 Dart；精确 FVM 版本缺失时，Git／FVM 按需准备，FVM 官方独立 ZIP 核对发布摘要，在私有影子项目获取该版本并复检来源、缓存和真实配置 SHA，不执行 `fvm use` 或改写项目绑定。健康 custom SDK 保留；缺 SDK 又没有精确版本、未知 fork／channel 或来源冲突时要求先明确配置，不猜测任意最新版。只有计划确实包含 Protobuf 才准备当前用户 `Google.Protobuf` 和所选 Dart 的私有 `PUB_CACHE` 中的 `protoc_plugin`，通过明确 `--plugin` 路径及子进程环境使用，不覆盖全局插件／缓存。原生许可、系统权限仍由本人处理；网络失败沿当前流程重试，确定阻塞停止。Doctor 仍为只读检查，不因此安装工具。
 

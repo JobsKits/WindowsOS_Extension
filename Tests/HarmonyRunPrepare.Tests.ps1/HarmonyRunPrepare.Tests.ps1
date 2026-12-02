@@ -47,7 +47,7 @@ function Invoke-PrepareTests {
                         function Get-JobsHarmonyCache {return $script:Root}
                         function Get-JobsHarmonyBindingStamp {return 'stamp'}
                         function Invoke-JobsHarmonyGit {return 'fixture refs'}
-                        function Get-JobsHarmonyTagChoices {return [pscustomobject]@{Ref='3.41.9+ohos-1.0.2';Commit=('a'*40);Version=('custom_jobs_ohos_'+('a'*40));BaseVersion=[version]'3.41.9';Prerelease=$false}}
+                        function Get-JobsHarmonyTagChoices {return [pscustomobject]@{Ref='3.41.9+ohos-1.0.2';Commit=('a'*40);TagObject=('a'*40);Version=('custom_jobs_ohos_'+('a'*40));BaseVersion=[version]'3.41.9';Prerelease=$false}}
                         function Resolve-JobsHarmonyCommit {return ('a'*40)}
                         function Install-JobsHarmonySdk {return (Join-Path $script:Root 'candidate')}
                         function Assert-JobsHarmonySdk {}

@@ -391,7 +391,6 @@ function Select-JobsFzfItems {
     }
     while ($true) {
         $rows = New-Object 'Collections.Generic.List[string]'
-        $rows.Add("C`t× 取消本轮")
         if ($Child) { $rows.Add("B`t← 返回上一层") }
         if ($Multiple) {
             $rows.Add("K`t确认已勾选（$($selected.Count) 项）")
@@ -421,7 +420,6 @@ function Select-JobsFzfItems {
         $position = $rows.IndexOf($record) + 1
         if ($null -ne $State) { $State.Position = $position }
         $tag = ($record -split "`t", 2)[0]
-        if ($tag -ceq 'C') { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($tag -ceq 'B') { return [pscustomobject]@{ Action = 'back'; Items = @() } }
         if ($Multiple) {
             if ($tag -ceq 'K' -or $key -ceq 'space') {

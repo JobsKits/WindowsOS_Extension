@@ -34,7 +34,7 @@ function Assert-DeviceRouting {
         $errors = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($entry, [ref]$null, [ref]$errors)
         if ($errors.Count) { throw ($errors -join "`n") }
-        $names = @('Get-Field', 'Get-OnlineAndroidDevices', 'Get-RunningAndroidAvd', 'Select-AndroidDevice', 'Get-HarmonySimulatorInstances', 'Get-OnlineHarmonyDevices', 'Select-HarmonyDevice', 'Invoke-ReactNative')
+        $names = @('Get-Field', 'Get-OnlineAndroidDevices', 'Get-RunningAndroidAvd', 'Select-AndroidDevice', 'Get-HarmonySimulatorInstances', 'Get-OnlineHarmonyDevices', 'Select-HarmonyDevice', 'Get-HarmonyIdentifier', 'Start-HarmonyApp', 'Invoke-ReactNative')
         foreach ($function in $ast.EndBlock.Statements) {
             if ($function -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $function.Name -cin $names) {
                 . ([scriptblock]::Create($function.Extent.Text))
@@ -46,6 +46,18 @@ function Assert-DeviceRouting {
             AndroidStarted = $false
             AndroidName = ''
             HarmonyStarted = $false
+            HarmonyAuto = $false
+            HarmonyAutoConnected = $false
+            HarmonyGuestName = '停止的鸿蒙'
+            HarmonyLaunchExit = 0
+            HarmonyLaunch = $null
+            HarmonyLaunchCount = 0
+            HarmonyGuestReads = 0
+            HarmonyForeignGuestReads = 0
+            HarmonyReplaceUuid = $false
+            HarmonyCalls = [Collections.Generic.List[string]]::new()
+            HarmonyInstallResult = '[Info]App install path:fixture msg:install bundle successfully. AppMod finish.'
+            HarmonyStartResult = 'start ability successfully.'
             Refreshed = @{}
             LastLaunch = @()
         }
@@ -54,9 +66,33 @@ function Assert-DeviceRouting {
         function Start-Sleep { param($Seconds) }
         function Find-Tool { 'emulator.exe' }
         function Assert-HarmonyTool { param($File, $Name) }
+        function Assert-RegularPath { param($Path) }
+        function Invoke-HarmonyProbe {
+            param($File, $Arguments, $TimeoutSeconds, [switch]$AllowFailure)
+            return (Invoke-Tool $File $Arguments -Capture -Quiet).Lines
+        }
+        function Get-HarmonyAutoPort {
+            param($Emulator, $InstancePath)
+            if ($Emulator -ceq 'DevEcoEmulator.exe' -and $InstancePath -ceq (Join-Path $fixture 'HarmonyStopped')) { return '5570' }
+        }
+        function Start-HarmonyEmulatorProcess {
+            param($Emulator, $Arguments)
+            if ($Emulator -cne 'DevEcoEmulator.exe' -or $Arguments.Count -ne 4 -or
+                $Arguments[0] -cne '-start' -or $Arguments[1] -cne '停止的鸿蒙' -or
+                $Arguments[2] -cne '-instancePath' -or $Arguments[3] -cne (Join-Path $fixture 'HarmonyStopped')) {
+                throw '没有并行启动选定的 DevEco 模拟器。'
+            }
+            $state.HarmonyStarted = $true
+            $state.HarmonyLaunchCount++
+            $mockProcess = [pscustomobject]@{ HasExited = ($state.HarmonyLaunchExit -ne 0); ExitCode = $state.HarmonyLaunchExit; Disposed = $false }
+            $mockProcess | Add-Member ScriptMethod Dispose { $this.Disposed = $true }
+            $state.HarmonyLaunch = $mockProcess
+            return [pscustomobject]@{ Process = $mockProcess; StandardError = 'fixture stderr' }
+        }
         function Select-Candidate {
             param($Label, $Choices, $Requested, [switch]$AlwaysAsk)
             $state.Menus[$Label] = @($Choices)
+            if ($Label -ceq '鸿蒙调试 HAP' -and $Choices.Count -eq 1) { return $Choices[0] }
             $choice = $state.Selections.Dequeue()
             if ($choice -cnotin $Choices) { throw "找不到测试选项：$choice" }
             if ($choice -ceq '刷新设备') { $state.Refreshed[$Label] = $true }
@@ -98,19 +134,36 @@ function Assert-DeviceRouting {
                 '^-s emulator-5560 shell getprop sys\.boot_completed$' { $output = @('1') }
                 '^-list -details$' {
                     $instancePath = Join-Path $fixture 'HarmonyStopped'
+                    $selectedPort = if ($state.HarmonyAuto) { 'notset' } else { 5570 }
+                    $selectedUuid = if ($state.HarmonyReplaceUuid -and $state.HarmonyStarted) { 'replacement-instance' } else { 'instance-stopped' }
                     $states = @(
                         @{ name = '运行中的鸿蒙'; instancePath = (Join-Path $fixture 'HarmonyReady'); uuid = 'instance-ready'; isRunning = $true; 'hw.hdc.port' = 5670 },
-                        @{ name = '停止的鸿蒙'; instancePath = $instancePath; uuid = 'instance-stopped'; isRunning = $state.HarmonyStarted; hw = @{hdc = @{port = 5570}} }
+                        @{ name = '停止的鸿蒙'; instancePath = $instancePath; uuid = $selectedUuid; isRunning = $state.HarmonyStarted; hw = @{hdc = @{port = $selectedPort}} }
                     )
                     if ($state.Refreshed['选择鸿蒙模拟器']) { $states = @($states[1]) }
                     $output = @(ConvertTo-Json -InputObject $states -Depth 6 -Compress)
                 }
-                '^-start 停止的鸿蒙 -instancePath ' { $state.HarmonyStarted = $true }
                 '^list targets$' {
                     $output = @('127.0.0.1:5670')
                     if ($state.Refreshed['选择鸿蒙真机']) { $output += 'new-hardware-id' }
                     else { $output += 'hardware-id' }
-                    if ($state.HarmonyStarted) { $output += '127.0.0.1:5570' }
+                    if ($state.HarmonyStarted -and (-not $state.HarmonyAuto -or $state.HarmonyAutoConnected)) { $output += '127.0.0.1:5570' }
+                }
+                '^tconn 127[.]0[.]0[.]1:5570$' { $state.HarmonyAutoConnected = $true }
+                '^-t 127[.]0[.]0[.]1:5570 shell param get ohos[.]qemu[.]hvd[.]name$' {
+                    $state.HarmonyGuestReads++
+                    if ($state.HarmonyForeignGuestReads -gt 0) {
+                        $state.HarmonyForeignGuestReads--
+                        $output = @('其他模拟器')
+                    } else { $output = @($state.HarmonyGuestName + ' ') }
+                }
+                '^-t .+ install -r ' {
+                    $state.HarmonyCalls.Add($command)
+                    $output = @($state.HarmonyInstallResult)
+                }
+                '^-t .+ shell aa start ' {
+                    $state.HarmonyCalls.Add($command)
+                    $output = @($state.HarmonyStartResult)
                 }
                 '^run:android --device phone-1$' { $state.LastLaunch = @($File, $command, $env:ANDROID_SERIAL) }
                 default { throw "意外的测试命令：$command" }
@@ -134,16 +187,115 @@ function Assert-DeviceRouting {
         if ((Select-AndroidDevice $android) -cne 'emulator-5560') { throw 'Android 未等待新建模拟器回执中的目标。' }
 
         $state.Selections.Enqueue('真机'); $state.Selections.Enqueue('hardware-id')
-        if ((Select-HarmonyDevice $harmony) -cne 'hardware-id' -or ($state.Menus['选择鸿蒙真机'] -join '|') -cne 'hardware-id|刷新设备') {
+        $physicalTarget = Select-HarmonyDevice $harmony
+        if ($physicalTarget.Id -cne 'hardware-id' -or $physicalTarget.Virtual -or ($state.Menus['选择鸿蒙真机'] -join '|') -cne 'hardware-id|刷新设备') {
             throw '鸿蒙真机菜单混进了模拟器或选错设备。'
         }
         $state.Selections.Enqueue('模拟器'); $state.Selections.Enqueue('停止的鸿蒙')
-        if ((Select-HarmonyDevice $harmony) -cne '127.0.0.1:5570' -or $state.Menus['选择鸿蒙模拟器'][-1] -cne '新建模拟器…') {
+        $virtualTarget = Select-HarmonyDevice $harmony
+        if ($virtualTarget.Id -cne '127.0.0.1:5570' -or -not $virtualTarget.Virtual -or
+            $state.HarmonyLaunch.HasExited -or -not $state.HarmonyLaunch.Disposed -or $state.Menus['选择鸿蒙模拟器'][-1] -cne '新建模拟器…') {
             throw '鸿蒙未确认原实例的 HDC 目标，或创建项没有位于最后。'
         }
         $state.HarmonyStarted = $false
         $state.Selections.Enqueue('模拟器'); $state.Selections.Enqueue('新建模拟器…')
-        if ((Select-HarmonyDevice $harmony) -cne '127.0.0.1:5570') { throw '鸿蒙未使用新建实例的 HDC 目标。' }
+        $newVirtual = Select-HarmonyDevice $harmony
+        if ($newVirtual.Id -cne '127.0.0.1:5570' -or -not $newVirtual.Virtual) { throw '鸿蒙未使用新建实例的 HDC 目标。' }
+
+        foreach ($exitCode in @(37, -1073741510)) {
+            $state.HarmonyStarted = $false
+            $state.HarmonyLaunchExit = $exitCode
+            $state.Selections.Enqueue('模拟器'); $state.Selections.Enqueue('停止的鸿蒙')
+            $launchError = ''
+            try { Select-HarmonyDevice $harmony | Out-Null }
+            catch { $launchError = $_.Exception.Message }
+            if ($launchError -notmatch "$exitCode.*fixture stderr" -or -not $state.HarmonyLaunch.Disposed) {
+                throw "鸿蒙启动进程提前退出未上报诊断：$launchError"
+            }
+        }
+
+        $state.HarmonyStarted = $false
+        $state.HarmonyLaunchExit = 137
+        $state.HarmonyForeignGuestReads = 1
+        $guestReads = $state.HarmonyGuestReads
+        $launches = $state.HarmonyLaunchCount
+        $state.Selections.Enqueue('模拟器'); $state.Selections.Enqueue('停止的鸿蒙')
+        $recoveredTarget = Select-HarmonyDevice $harmony
+        if ($recoveredTarget.Id -cne '127.0.0.1:5570' -or $recoveredTarget.SimulatorName -cne '停止的鸿蒙' -or
+            $state.HarmonyGuestReads -ne ($guestReads + 2) -or $state.HarmonyLaunchCount -ne ($launches + 1) -or
+            -not $state.HarmonyLaunch.Disposed) {
+            throw 'DevEco 退出 137 后应等固定端口再次属于所选模拟器，且不能重复启动。'
+        }
+
+        $state.HarmonyStarted = $false
+        $state.HarmonyReplaceUuid = $true
+        $state.Selections.Enqueue('模拟器'); $state.Selections.Enqueue('停止的鸿蒙')
+        $savedStatus = $script:Status
+        try {
+            $launchError = ''
+            try { Select-HarmonyDevice $harmony | Out-Null }
+            catch { $launchError = $_.Exception.Message }
+            if ($launchError -notmatch '137.*身份已变化.*fixture stderr' -or $script:Status -ne 137 -or -not $state.HarmonyLaunch.Disposed) {
+                throw "模拟器恢复时 UUID 已变化，应拒绝该实例并保留原退出码：$launchError"
+            }
+        } finally {
+            $script:Status = $savedStatus
+            $state.HarmonyReplaceUuid = $false
+        }
+        $state.HarmonyLaunchExit = 0
+        $state.HarmonyStarted = $false
+        $state.HarmonyAuto = $true
+        $state.Selections.Enqueue('模拟器'); $state.Selections.Enqueue('停止的鸿蒙')
+        $virtualTarget = Select-HarmonyDevice $harmony
+        if ($virtualTarget.Id -cne '127.0.0.1:5570' -or $virtualTarget.SimulatorName -cne '停止的鸿蒙' -or -not $state.HarmonyAutoConnected) {
+            throw '官方端口为 notset 时，未连接并验证所选模拟器身份。'
+        }
+
+        $savedRoot = $script:Root
+        $script:Root = Join-Path $fixture 'harmony'
+        try {
+            Set-FixtureFile 'harmony/AppScope/app.json5' 'bundleName: "dev.jobs.fixture"'
+            Set-FixtureFile 'harmony/entry/src/main/module.json5' 'mainElement: "EntryAbility"'
+            Set-FixtureFile 'harmony/entry/build/default/outputs/default/entry-default-unsigned.hap' 'fixture'
+            $state.HarmonyCalls.Clear()
+            $state.HarmonyGuestName = '其他模拟器'
+            $mismatch = ''
+            try { Start-HarmonyApp $harmony 'default' $virtualTarget }
+            catch { $mismatch = $_.Exception.Message }
+            if ($mismatch -notmatch '身份已变化' -or $state.HarmonyCalls.Count) { throw '自动端口被复用时仍安装了 HAP。' }
+            $state.HarmonyGuestName = '停止的鸿蒙'
+            Start-HarmonyApp $harmony 'default' $virtualTarget
+            if ($state.HarmonyCalls.Count -ne 2 -or $state.HarmonyCalls[0] -cnotmatch '127[.]0[.]0[.]1:5570 .*unsigned[.]hap$' -or
+                $state.HarmonyCalls[1] -cnotmatch '127[.]0[.]0[.]1:5570 shell aa start .*dev[.]jobs[.]fixture') {
+                throw "模拟器未安装运行所选的无签名调试 HAP：$($state.HarmonyCalls -join '|')"
+            }
+            $state.HarmonyCalls.Clear()
+            $signatureError = ''
+            try { Start-HarmonyApp $harmony 'default' $physicalTarget }
+            catch { $signatureError = $_.Exception.Message }
+            if ($signatureError -notmatch '调试签名' -or $state.HarmonyCalls.Count) { throw '真机未拒绝无签名调试 HAP。' }
+
+            Set-FixtureFile 'harmony/entry/build/default/outputs/default/entry-default-signed.hap' 'signed fixture'
+            $state.HarmonyInstallResult = '[Fail]install bundle failed.'
+            $installError = ''
+            try { Start-HarmonyApp $harmony 'default' $physicalTarget }
+            catch { $installError = $_.Exception.Message }
+            if ($installError -notmatch '未确认 HAP 安装成功' -or $state.HarmonyCalls.Count -ne 1 -or
+                $state.HarmonyCalls[0] -cnotmatch 'hardware-id .*[-]signed[.]hap$') {
+                throw 'HDC 零退出码加安装失败回显仍进入了 aa start。'
+            }
+
+            $state.HarmonyCalls.Clear()
+            $state.HarmonyInstallResult = 'install bundle successfully.'
+            $state.HarmonyStartResult = 'error: failed to start ability.'
+            $abilityError = ''
+            try { Start-HarmonyApp $harmony 'default' $physicalTarget }
+            catch { $abilityError = $_.Exception.Message }
+            if ($abilityError -notmatch '未确认应用启动成功' -or $state.HarmonyCalls.Count -ne 2) {
+                throw 'HDC 零退出码加启动失败回显被误判为成功。'
+            }
+        } finally { $script:Root = $savedRoot }
+        $state.HarmonyAuto = $false
 
         $state.Selections.Enqueue('真机'); $state.Selections.Enqueue('刷新设备'); $state.Selections.Enqueue('Phone（phone-2）')
         if ((Select-AndroidDevice $android) -cne 'phone-2' -or
@@ -153,11 +305,11 @@ function Assert-DeviceRouting {
         if ((Select-AndroidDevice $android) -cne 'emulator-5560' -or
             ($state.Menus['选择 Android 模拟器'] -join '|') -cne 'Stopped_AVD|刷新设备|新建模拟器…') { throw 'Android 模拟器刷新未移除旧实例。' }
         $state.Selections.Enqueue('真机'); $state.Selections.Enqueue('刷新设备'); $state.Selections.Enqueue('new-hardware-id')
-        if ((Select-HarmonyDevice $harmony) -cne 'new-hardware-id' -or
+        if ((Select-HarmonyDevice $harmony).Id -cne 'new-hardware-id' -or
             ($state.Menus['选择鸿蒙真机'] -join '|') -cne 'new-hardware-id|刷新设备') { throw '鸿蒙真机刷新未展现新设备。' }
         $state.Selections.Enqueue('模拟器'); $state.Selections.Enqueue('刷新设备'); $state.Selections.Enqueue('停止的鸿蒙')
         $state.HarmonyStarted = $false
-        if ((Select-HarmonyDevice $harmony) -cne '127.0.0.1:5570' -or
+        if ((Select-HarmonyDevice $harmony).Id -cne '127.0.0.1:5570' -or
             ($state.Menus['选择鸿蒙模拟器'] -join '|') -cne '停止的鸿蒙|刷新设备|新建模拟器…') { throw '鸿蒙模拟器刷新未移除旧实例。' }
         $state.Refreshed.Clear()
 

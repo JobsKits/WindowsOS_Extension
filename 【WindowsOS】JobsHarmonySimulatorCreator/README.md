@@ -92,18 +92,18 @@ powershell.exe `
   -NoStart
 ```
 
-进入终端后，直接回车继续、任意非空输入取消；选择器复用健康的 [**fzf**](https://github.com/junegunn/fzf)，缺失或损坏才沿本流程准备；多项默认取消，取消或 EOF 停止。选择器临时隔离用户 execute 配置并使用 UTF-8，退出后恢复。工具会查询镜像元数据，可能访问华为服务；缺少工具时安装 SDL 镜像依赖；缺镜像时通过官方 CLI 下载所选项；不配置代理或持久 PATH，仅当前流程刷新工具搜索路径。
+进入终端后，直接回车继续、任意非空输入取消；选择器复用健康的 [**fzf**](https://github.com/junegunn/fzf)，缺失或损坏才沿本流程准备；列表可按 Esc／Ctrl+C 取消，取消或 EOF 停止。选择器临时隔离用户 execute 配置并使用 UTF-8，退出后恢复。工具会查询镜像元数据，可能访问华为服务；缺少工具时安装 SDL 镜像依赖；缺镜像时通过官方 CLI 下载所选项；不配置代理或持久 PATH，仅当前流程刷新工具搜索路径。
 
 ## 三、<span id="workflow">创建、验证与许可</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 流程只使用官方公开命令，参数依据[通过命令行使用模拟器](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-emulator-command-line)：
 
 - 先检查 `Emulator -help`，再通过 `-imageList -downloaded true` 获取可选择的已下载镜像，并通过 `-list -details` 读取现有实例。
-- 缺本地镜像时调用 `-imageList -downloaded false`，手机优先、数字版本降序；多项通过默认取消的键盘列表明确选择，许可仍单独确认。展示 Emulator 随附 `agreement/` 中两份许可原文，用户在明确的“本人同意”提示下回车后才调用 `-license accept`。任意非空输入取消，每次任务最多确认一次。然后用 `-install -deviceType TYPE -osVersion VERSION -force` 下载；仅已确认的新镜像安装省略重复提示，创建与启动不用 `-force`。必须在本地清单验证到所选类型和版本才继续，返回 0 但未安装也视为失败，不无限复检。
+- 缺本地镜像时调用 `-imageList -downloaded false`，手机优先、数字版本降序；多项在键盘列表中明确选择，许可仍单独确认。展示 Emulator 随附 `agreement/` 中两份许可原文，用户在明确的“本人同意”提示下回车后才调用 `-license accept`。任意非空输入取消，每次任务最多确认一次。然后用 `-install -deviceType TYPE -osVersion VERSION -force` 下载；仅已确认的新镜像安装省略重复提示，创建与启动不用 `-force`。必须在本地清单验证到所选类型和版本才继续，返回 0 但未安装也视为失败，不无限复检。
 - 选择镜像后生成唯一名称，显示计划并等待创建确认；调用 `-create NAME -deviceType TYPE -osVersion VERSION`。实例 / 镜像路径沿用 DevEco 已配置默认值，机型使用官方最新默认模板。
 - 确认后再次读取清单并复检重名，再执行创建；创建命令必须成功，且回读清单必须包含唯一、名称 / 产品类型 / 系统版本均匹配的新实例，才报告验证完成。不会覆盖或删除既有实例，也不传 `-force`。
 - 独立 CLT 创建完成后，若新实例缺少 SDK 字段，验证同包 `sdk/default/openharmony/toolchains/hdc.exe` 后补入该实例的 `sdkPath`；保留官方已有路径，不改全局环境或旧实例。
-- 创建前默认取消，← 可返回镜像列表并保留查询；创建后启动独立默认取消，只保留实例时不会启动；启动使用 `-start NAME`，保留原生控制台及官方额外交互；若本次尚未确认许可，先展示许可原文并本人回车同意。
+- 创建和单独启动均需选中对应项并按空格确认。创建前可按 ← 返回镜像列表并保留查询，只保留实例时可按 Esc 取消启动。启动使用 `-start NAME`，保留原生控制台及官方额外交互；若本次尚未确认许可，先展示许可原文并本人回车同意。
 
 官方镜像查询示例使用 JSON 数组；实例详情文档只给字段说明，未提供实际顶层样例。当前解析器接受数组或单个包含无控制字符的字符串 `name` 的 JSON 对象，拒绝重复或大小写冲突的名称，针对同版本 Mac CLI 实测的空结果，仅将退出码为 0 的精确 `No images matching the criteria were found.` / `[Empty]` 转为空数组；其它容器、非 JSON、缺字段或验证不匹配均停止。命令返回后无法验证时，会保留现场并提示去 Device Manager 核对，避免把日志文案或仅打开 IDE 当成成功。
 
@@ -151,6 +151,6 @@ macOS PowerShell 7.6.8 隔离验证基线：镜像流程 17、业务 64、SDL �
 **同名脚本包：** [Manage.vbs](./Manage.vbs/README.md)、[Run.cmd](./Run.cmd/README.md)。源码路径与发布目录的 flat 资源名分开维护。
 <!-- /JOBS_SOURCE_SCRIPT_PACKAGES -->
 
-**键盘选择依赖：** 仅实际进入多项选择或最终执行确认时准备 fzf；健康路径、版本和真实选项探针通过就复用。缺失或损坏时沿当前流程调用当前用户 WinGet 安装／修复并刷新本进程 PATH；App Installer 缺失时仅打开一次官方界面并等待本流程复检，许可与系统权限由本人处理。网络失败持续重试至成功或 Ctrl+C；明确权限、磁盘、许可、版本阻塞停止。选择器不继承用户执行选项；默认取消，↑／↓／Tab 导航，← 返回真正上一层，Esc／Ctrl+C 取消。未进入选择、单一可复用目标、只读检查和管理 GUI 不因此安装依赖。
+**键盘选择依赖：** 仅实际进入多项选择或最终执行确认时准备 fzf；健康路径、版本和真实选项探针通过就复用。缺失或损坏时沿当前流程调用当前用户 WinGet 安装／修复并刷新本进程 PATH；App Installer 缺失时仅打开一次官方界面并等待本流程复检，许可与系统权限由本人处理。网络失败持续重试至成功或 Ctrl+C；明确权限、磁盘、许可、版本阻塞停止。选择器不继承用户执行选项。↑／↓／Tab 导航，← 返回上一层，Esc／Ctrl+C 取消。未进入选择、单一可复用目标、只读检查和管理 GUI 不因此安装依赖。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

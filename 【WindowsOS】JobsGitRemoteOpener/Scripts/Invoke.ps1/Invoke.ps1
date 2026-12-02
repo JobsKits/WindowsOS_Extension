@@ -446,7 +446,7 @@ try {
     $actionModule = Import-Module (Join-Path ${script:JobsLayoutInvokeRoot} 'Action.psm1') -DisableNameChecking -PassThru
     if ($SelectRemote) {
         Write-Host '打开 Git 远程地址：只读取当前工作树配置，选择一个远端后通过默认浏览器打开。'
-        Write-Host '↑/↓ 或 Tab 选择，回车确认；取消本轮 / ← / Esc / Ctrl+C 退出，不修改 Git 配置。'
+        Write-Host '↑/↓ 或 Tab 选择，回车确认；← / Esc / Ctrl+C 退出，不修改 Git 配置。'
     }
     & $actionModule { param($Path, $Interactive) Invoke-JobsFeature -Target $Path -Interactive:$Interactive } $path $SelectRemote
 } catch {

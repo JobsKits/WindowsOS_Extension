@@ -302,6 +302,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutSyncPackageInfrastructureRoot}
 $parsed = Get-Content -LiteralPath (Join-Path $root 'Extensions.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $packages = @($parsed)
+$registeredPackageFolders = @{}
 $different = @()
 # 总面板的 Installer.psm1 支持多叶包状态；单功能基础模板保持独立。
 $panelSource = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
@@ -317,7 +318,9 @@ foreach ($relative in @('Scripts/SelectionPanel.psm1')) {
 }
 foreach ($package in $packages) {
     if ($package.Name -notmatch '^Jobs[A-Za-z0-9]+$') { throw '包名不合法。' }
-    $packageRoot = Join-Path $root ('【WindowsOS】' + $package.Name)
+    $folderName = '【WindowsOS】' + $package.Name
+    $registeredPackageFolders[$folderName] = $true
+    $packageRoot = Join-Path $root $folderName
     $manifest = Get-Content -LiteralPath (Join-Path $packageRoot 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $overrides = @()
     if ($null -ne $manifest.PSObject.Properties['InfrastructureOverrides']) {
@@ -368,11 +371,13 @@ foreach ($folder in $managementFolders) {
         }
     }
     # 旧 Flutter 管理目录也会独立使用面板，不让基础设施包清单漏掉它们。
-    $panelDestination = Join-Path $folder.FullName 'Scripts/SelectionPanel.psm1'
-    if ($Write) { Copy-Item -LiteralPath $panelSource -Destination $panelDestination -Force }
-    if (-not (Test-Path -LiteralPath $panelDestination -PathType Leaf) -or
-        (Get-FileHash -LiteralPath $panelSource).Hash -ne (Get-FileHash -LiteralPath $panelDestination).Hash) {
-        $different += ($folder.Name + '/SelectionPanel.psm1')
+    if (-not $registeredPackageFolders.ContainsKey($folder.Name)) {
+        $panelDestination = Join-Path $folder.FullName 'Scripts/SelectionPanel.psm1'
+        if ($Write) { Copy-Item -LiteralPath $panelSource -Destination $panelDestination -Force }
+        if (-not (Test-Path -LiteralPath $panelDestination -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $panelSource).Hash -ne (Get-FileHash -LiteralPath $panelDestination).Hash) {
+            $different += ($folder.Name + '/SelectionPanel.psm1')
+        }
     }
     foreach ($entry in @('Manage.cmd', 'Manage.vbs')) {
         $source = Resolve-JobsScriptLayoutPath (Join-Path $root ('Infrastructure/' + $entry))

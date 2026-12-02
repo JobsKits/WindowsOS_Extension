@@ -458,6 +458,21 @@ foreach ($feature in $features) {
         Assert-JobsTest (@($native | Where-Object { $_.Key -match '\\shell\\|DesktopBackground|\\Drive|\\Directory\\Background' }).Count -eq 0) '快捷入口不注册始终可见的静态或背景菜单'
         continue
     }
+    if ($feature.Id -ceq 'frontend-tools') {
+        $clsid = '{C7AC160B-0BA5-43DF-9E54-D44518560700}'
+        $clsidKey = 'Software\Classes\CLSID\' + $clsid
+        $suffix = '\Jobs.WindowsExtension.frontend-tools'
+        $native = @($all | Where-Object { $_.Key.EndsWith($suffix) -or $_.Key -ceq $clsidKey })
+        Assert-JobsTest ($native.Count -eq 3) '前端工具只登记两个选中项原生 handler 和独立 CLSID'
+        foreach ($class in @('Directory', 'lnkfile')) {
+            $key = 'Software\Classes\' + $class + '\shellex\ContextMenuHandlers' + $suffix
+            Assert-JobsTest (@($native | Where-Object { $_.Key -ceq $key -and $_.Values[''] -ceq $clsid -and $_.Enabled }).Count -eq 1) ('前端工具精确上下文：' + $class)
+        }
+        $server = @($native | Where-Object { $_.Key -ceq $clsidKey })
+        Assert-JobsTest ($server.Count -eq 1 -and $server[0].InProcServer -ceq (Join-Path $release 'bin/JobsFrontendToolsContextMenu.dll')) '前端工具 CLSID 精确归属于本包 DLL'
+        Assert-JobsTest (@($native | Where-Object { $_.Owner -cne 'Jobs.WindowsExtension.v1' -or $null -ne $_.PSObject.Properties['Command'] }).Count -eq 0) '前端工具保留注册归属且不启用静态执行命令'
+        continue
+    }
     if ($feature.Id -in @('run-authorize', 'run-authorization-revoke', 'file-content-viewer', 'file-hash', 'file-volumes')) {
         $clsid = '{AE09A13F-EF17-4CE3-8BA1-F557C34280DE}'
         if ($feature.Id -eq 'run-authorization-revoke') { $clsid = '{6AC50F49-6915-4130-8474-F99DA4D074D6}' }

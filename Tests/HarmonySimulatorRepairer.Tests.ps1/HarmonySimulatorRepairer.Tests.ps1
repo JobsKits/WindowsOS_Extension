@@ -272,12 +272,24 @@ $root = Split-Path -Parent ${script:JobsLayoutHarmonySimulatorRepairerTestsRoot}
 $module = Import-Module (Join-Path $root '【WindowsOS】JobsHarmonySimulatorRepairer/Scripts/Action.psm1') -PassThru -DisableNameChecking
 $script:count = 0
 function Assert { param([bool]$Value, [string]$Why); if (-not $Value) { throw ('FAIL: ' + $Why) }; $script:count++ }
-function Throws { param([scriptblock]$Body, [string]$Why); $caught = $false; try { & $Body | Out-Null } catch { $caught = $true }; Assert $caught $Why }
+function Throws { param([scriptblock]$Body, [string]$Why, [string]$Pattern = '.'); $caught = ''; try { & $Body | Out-Null } catch { $caught = $_.Exception.Message }; Assert ($caught -match $Pattern) ($Why + ' | ' + $caught) }
+if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+    Throws { & $module { Select-JobsFzfItems '确认' @('冷启动') -ConfirmWithSpace } } 'headless confirmation must stop before trying fzf' '键盘菜单需要完整交互终端'
+}
 function Reset-Fixture {
     & $module {
         $script:Calls = @(); $script:Running = $false; $script:Fail = ''; $script:Unknown = $false; $script:Race = $false; $script:Cancel = $false; $script:NoTransition = $false; $script:FileIdentity = 'directory-file-id|configuration-file-id'
         function script:Get-JobsHarmonyRepairFileIdentity { param($Directory); return $script:FileIdentity }
         function script:Read-JobsHarmonyInput { param($Prompt); if ($script:Cancel) { return 'no' }; if ($Prompt -match 'YES') { return 'YES' }; return '' }
+        function script:Select-JobsFzfItems {
+            param($Title, $Items, [switch]$ConfirmWithSpace)
+            if ($Title -cne '确认冷启动 Jobs phone（按空格确认）' -or -not $ConfirmWithSpace -or
+                $Items.Count -ne 1 -or $Items[0] -cne '冷启动以上明确实例') {
+                throw 'fixture: unexpected stopped-instance confirmation menu'
+            }
+            if ($script:Cancel) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
+            return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) }
+        }
         function script:Start-Sleep { param($Milliseconds) }
         function script:Invoke-JobsProcess {
             param($FilePath, $Arguments, $TimeoutSeconds)
@@ -321,6 +333,10 @@ try {
     & $module { param($Identity) Invoke-JobsHarmonyRepairOperation 'Emulator.exe' $Identity } $identity
     $calls = & $module { ,$script:Calls }
     Assert ($calls.Count -eq 1 -and ($calls[0] -join '|') -ceq '-start|Jobs phone|-bootMode|coldboot') 'stopped instance uses official coldboot preserving data'
+    Reset-Fixture
+    & $module { $script:Cancel = $true }
+    Throws { & $module { param($Identity) Invoke-JobsHarmonyRepairOperation 'Emulator.exe' $Identity } $identity } 'cancel stopped-instance keyboard confirmation' '已取消，未启动实例'
+    Assert (@(& $module { $script:Calls }).Count -eq 0) 'cancel stopped-instance keyboard confirmation invokes no CLI mutation'
     Reset-Fixture
     & $module { $script:Running = $true }
     $running = & $module { Get-JobsHarmonyRepairIdentity (@(Get-JobsHarmonyInstances 'Emulator.exe')[0]) }

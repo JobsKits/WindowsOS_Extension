@@ -6,11 +6,6 @@ Created by Jobs on 2026年10月28日，星期三.
 #>
 [CmdletBinding()]
 param([ValidateSet('Manage', 'Install', 'Uninstall')][string]$Mode = 'Manage', [switch]$Preview)
-
-
-# JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
-$script:JobsLayoutManageRoot = $(if ([IO.Path]::GetFileName($PSScriptRoot) -ceq 'Manage.ps1') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot })
-
 # 源包装与已发布 flat 布局共用路径，兼容旧收据且不跟随包装目录链接。
 function Resolve-JobsScriptLayoutPath {
     param([Parameter(Mandatory=$true)][string]$Path)
@@ -41,6 +36,9 @@ function Convert-JobsReleaseLayoutRelativePath {
     }
     return $Relative
 }
+
+# JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
+$script:JobsLayoutManageRoot = $(if ([IO.Path]::GetFileName($PSScriptRoot) -ceq 'Manage.ps1') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot })
 
 # BEGIN JOBS_TERMINAL_STYLE_V1 - session-only colors; no profile or registry changes.
 function New-JobsTerminalStyleState {
@@ -305,7 +303,14 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-function Main {
+# 展示固定自述；GUI 最终确认由面板承担，不追加终端阻塞。
+function Show-ManagementPurpose {
+    Write-Host 'Jobs 独立扩展管理：在面板选择安装 / 更新、卸载或构建清理。'
+    Write-Host '范围：当前用户的本功能菜单、配置及已核验产物；未选功能和业务数据保留。'
+    Write-Host '取消、关闭或空选不执行；面板操作按钮为最终确认，后台不重复等待输入。'
+}
+# 核验宿主并读取本包清单与状态，不执行安装或卸载。
+function Initialize-ManagementContext {
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or $PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion -lt [version]'5.1') { throw '请使用 Windows 系统 PowerShell 5.1 或本包 Manage.vbs。' }
     if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') { throw '请通过本包 Manage.vbs 或 powershell.exe -STA 启动。' }
     $package = Split-Path -Parent ${script:JobsLayoutManageRoot}
@@ -316,6 +321,9 @@ function Main {
     if ($state.Enabled) { $installed = @($manifest.Id) }
     $features = @([pscustomobject]@{ Id = $manifest.Id; Label = $manifest.Label; Group = '本功能'; Description = $manifest.Description; PackagePath = $package })
     Import-Module (Join-Path ${script:JobsLayoutManageRoot} 'SelectionPanel.psm1') -DisableNameChecking
+}
+# 在入口作用域建立计划闭包并打开本功能管理面板。
+function Open-ManagementSelection {
     $buildPlan = {
         param($Choice)
         if (@($Choice.Features).Count -eq 0) { return }
@@ -340,6 +348,12 @@ function Main {
         $operation
     }.GetNewClosure()
     Show-JobsFeatureSelection -Packages $features -Selected @() -Installed $installed -Mode $Mode -Preview:$Preview -BuildPlan $buildPlan -PanelId $manifest.Id -WorkerPath (Resolve-JobsScriptLayoutPath (Join-Path ${script:JobsLayoutManageRoot} 'ManagementWorker.ps1')) | Out-Null
+}
+# dot-source 保持原 Main 局部变量和 GetNewClosure 的捕获范围。
+function Main {
+    . Show-ManagementPurpose # 首先说明本功能管理范围及确认方式。
+    . Initialize-ManagementContext # 验证原生宿主并取得清单与安装状态。
+    . Open-ManagementSelection # 显示面板并保留原有计划、取消和预览协议。
 }
 try { Main } catch {
     $message = $_.Exception.Message

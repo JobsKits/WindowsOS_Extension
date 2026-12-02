@@ -35,7 +35,7 @@
 | --- | --- |
 | 右键仓库子目录 → 打开 Git 远程地址 | 将 `git@github.com:org/repo.git` 转成 `https://github.com/org/repo` 后打开。 |
 | 仓库只配置一个 remote | 直接打开，不要求安装 fzf，也不弹选择窗口。 |
-| 仓库配置多个 remote | 在可见 PowerShell 中用 [**fzf**](https://github.com/junegunn/fzf) 选择远端名与网页地址；↑/↓ 或 Tab 选择，回车确认。取消行、←、Esc、Ctrl+C 或空选不打开浏览器。 |
+| 仓库配置多个 remote | 在可见 PowerShell 中用 [**fzf**](https://github.com/junegunn/fzf) 选择远端名与网页地址；↑/↓ 或 Tab 选择，回车确认。按 ←、Esc 或 Ctrl+C 取消，空选时也不会打开浏览器。 |
 | 在 `Manage.cmd` 选择“安装 / 更新” | 仅安装或更新 `open-git-remote`。 |
 | 在 `Manage.cmd` 选择“卸载” | 仅移除本包菜单，保留其他包。 |
 
@@ -132,6 +132,6 @@
 **同名脚本包：** [Manage.vbs](./Manage.vbs/README.md)。源码路径与发布目录的 flat 资源名分开维护。
 <!-- /JOBS_SOURCE_SCRIPT_PACKAGES -->
 
-**键盘选择依赖：** 仅实际进入多项选择或最终执行确认时准备 fzf；健康路径、版本和真实选项探针通过就复用。缺失或损坏时沿当前流程调用当前用户 WinGet 安装／修复并刷新本进程 PATH；App Installer 缺失时仅打开一次官方界面并等待本流程复检，许可与系统权限由本人处理。网络失败持续重试至成功或 Ctrl+C；明确权限、磁盘、许可、版本阻塞停止。选择器不继承用户执行选项；默认取消，↑／↓／Tab 导航，← 返回真正上一层，Esc／Ctrl+C 取消。未进入选择、单一可复用目标、只读检查和管理 GUI 不因此安装依赖。
+**键盘选择依赖：** 仅实际进入多项选择或最终执行确认时准备 fzf；健康路径、版本和真实选项探针通过就复用。缺失或损坏时沿当前流程调用当前用户 WinGet 安装／修复并刷新本进程 PATH；App Installer 缺失时仅打开一次官方界面并等待本流程复检，许可与系统权限由本人处理。网络失败持续重试至成功或 Ctrl+C；明确权限、磁盘、许可、版本阻塞停止。选择器不继承用户执行选项。↑／↓／Tab 导航，← 返回上一层，Esc／Ctrl+C 取消。未进入选择、单一可复用目标、只读检查和管理 GUI 不因此安装依赖。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

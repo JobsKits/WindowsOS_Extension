@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { checkMarkdown, cleanMarkdown, inspectMarkdown, sameDirectory, smudgeMarkdown } from '../../Scripts/MarkdownToc.mjs';
+import { sameDirectory as sameDistributedDirectory } from '../../.jobs-markdown-toc/MarkdownToc.mjs';
 
 const scriptPath = fileURLToPath(new URL('../../Scripts/MarkdownToc.mjs', import.meta.url));
 const start = '<!-- jobs-toc:start -->';
@@ -67,17 +68,19 @@ function temporaryRepository(t, toolDirectory = 'Scripts') {
 
 test('repository boundaries compare directory identity instead of path spelling', t => {
   const repo = temporaryRepository(t);
-  assert.equal(sameDirectory(repo.root, path.join(repo.root, 'Scripts', '..')), true);
-  assert.equal(sameDirectory(repo.root, path.join(repo.root, 'Scripts')), false);
-  assert.equal(sameDirectory(repo.root, path.join(repo.root, 'global.gitconfig')), false);
-  const alternate = path.join(path.dirname(repo.root), path.basename(repo.root).toUpperCase());
-  if (fs.existsSync(alternate)) assert.equal(sameDirectory(repo.root, alternate), true);
-  if (process.platform === 'win32') {
-    assert.match(repo.root, /^[a-z]:/i);
-    const driveAlias = repo.root[0] === repo.root[0].toLowerCase()
-      ? repo.root[0].toUpperCase() + repo.root.slice(1)
-      : repo.root[0].toLowerCase() + repo.root.slice(1);
-    assert.equal(sameDirectory(repo.root, driveAlias), true);
+  for (const compare of [sameDirectory, sameDistributedDirectory]) {
+    assert.equal(compare(repo.root, path.join(repo.root, 'Scripts', '..')), true);
+    assert.equal(compare(repo.root, path.join(repo.root, 'Scripts')), false);
+    assert.equal(compare(repo.root, path.join(repo.root, 'global.gitconfig')), false);
+    const alternate = path.join(path.dirname(repo.root), path.basename(repo.root).toUpperCase());
+    if (fs.existsSync(alternate)) assert.equal(compare(repo.root, alternate), true);
+    if (process.platform === 'win32') {
+      assert.match(repo.root, /^[a-z]:/i);
+      const driveAlias = repo.root[0] === repo.root[0].toLowerCase()
+        ? repo.root[0].toUpperCase() + repo.root.slice(1)
+        : repo.root[0].toLowerCase() + repo.root.slice(1);
+      assert.equal(compare(repo.root, driveAlias), true);
+    }
   }
 });
 

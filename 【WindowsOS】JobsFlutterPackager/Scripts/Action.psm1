@@ -214,9 +214,9 @@ function Ensure-JobsFzf {
 }
 # 单选与复选使用同一键盘表面；操作行独立解析，空选不回退为高亮对象。
 function Select-JobsFzfItems {
-    param([string]$Title, [object[]]$Items, [switch]$Multiple, [switch]$Child, [switch]$RequireConfirmation, [hashtable]$State = $null)
+    param([string]$Title, [object[]]$Items, [switch]$Multiple, [switch]$Child, [switch]$RequireConfirmation, [switch]$ConfirmWithSpace, [hashtable]$State = $null)
     if ($Items.Count -eq 0) { return [pscustomobject]@{ Action = 'empty'; Items = @() } }
-    if ($Items.Count -eq 1 -and -not $Multiple -and -not $RequireConfirmation) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) } }
+    if ($Items.Count -eq 1 -and -not $Multiple -and -not $RequireConfirmation -and -not $ConfirmWithSpace) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) } }
     if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) { throw '键盘菜单需要完整交互终端；未安装依赖或继续业务。' }
     $environment = [Environment]::GetEnvironmentVariables('Process')
     foreach ($key in $environment.Keys) { if ([string]$key -match '^(?i:SOURCE_?TREE)') { throw 'Sourcetree 动作进程不能等待菜单；请按已声明的终端入口或明确参数执行。' } }
@@ -234,7 +234,6 @@ function Select-JobsFzfItems {
     }
     while ($true) {
         $rows = New-Object 'Collections.Generic.List[string]'
-        $rows.Add("C`t× 取消本轮")
         if ($Child) { $rows.Add("B`t← 返回上一层") }
         if ($Multiple) {
             $rows.Add("K`t确认已勾选（$($selected.Count) 项）")
@@ -247,7 +246,8 @@ function Select-JobsFzfItems {
             $rows.Add("D$index`t$display")
         }
         $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
-        $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
+        $confirmKey = if ($ConfirmWithSpace) { '空格确认' } else { '回车确认' }
+        $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；$confirmKey；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
         $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
@@ -264,7 +264,6 @@ function Select-JobsFzfItems {
         $position = $rows.IndexOf($record) + 1
         if ($null -ne $State) { $State.Position = $position }
         $tag = ($record -split "`t", 2)[0]
-        if ($tag -ceq 'C') { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($tag -ceq 'B') { return [pscustomobject]@{ Action = 'back'; Items = @() } }
         if ($Multiple) {
             if ($tag -ceq 'K' -or $key -ceq 'space') {
@@ -277,7 +276,10 @@ function Select-JobsFzfItems {
         }
         if ($tag -notmatch '^D([0-9]+)$') { throw '选择器返回无效操作行。' }
         $index = [int]$Matches[1]
-        if (-not $Multiple) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[$index]) } }
+        if (-not $Multiple) {
+            if ($ConfirmWithSpace -and $key -cne 'space') { continue }
+            return [pscustomobject]@{ Action = 'selected'; Items = @($Items[$index]) }
+        }
         if ($selected.Contains($index)) { [void]$selected.Remove($index) } else { [void]$selected.Add($index) }
         if ($null -ne $State) { $State.Checked = @($selected) }
     }
@@ -1044,11 +1046,11 @@ function Invoke-JobsFlutterHarmonyAction {
     Invoke-JobsPackagerHarmonyBuild -Project $Target -Type 'all' -Mode 'release' -Flavor '' -FlutterSdk ''
     Write-JobsPackagerMessage '鸿蒙 HAP + APP 打包完成；两种产物均已检查，未签名产物需要先完成签名才能安装。'
 }
-# 逐级选择平台与产物，默认取消最终构建并保留返回层级状态。
+# 逐级选择平台与产物，最终须用空格确认构建并可返回上一级。
 function Invoke-JobsFlutterPackageAction {
     param([string]$Target)
     Write-JobsEnterChoiceText 'Flutter打包：所选工程使用键盘选择平台和产物；缺失 fzf 才在当前流程准备，许可仍由本人确认。'
-    Write-JobsEnterChoiceText '构建会执行 pub get/build 并写入工程；最终默认取消。模式默认 release，BUILD_MODE 和 FLAVOR 保留。'
+    Write-JobsEnterChoiceText '构建会执行 pub get/build 并写入工程。选中构建项后按空格确认。模式默认 release，BUILD_MODE 和 FLAVOR 保留。'
     Assert-JobsFlutterProject $Target
     $logDirectory = Join-Path (Get-JobsInstallRoot) 'logs'
     [void][IO.Directory]::CreateDirectory($logDirectory)
@@ -1073,7 +1075,7 @@ function Invoke-JobsFlutterPackageAction {
             if ($product.Action -ceq 'back') { break }
             if ($product.Action -cne 'selected') { Write-JobsPackagerMessage '已取消，没有开始打包。'; return }
             $choice = [string]$product.Items[0]
-            $confirmation = Select-JobsFzfItems ('确认构建 ' + $choice + '（默认取消）') @('构建并写入所选工程') -Child -RequireConfirmation
+            $confirmation = Select-JobsFzfItems ('确认构建 ' + $choice + '（按空格确认）') @('构建并写入所选工程') -Child -ConfirmWithSpace
             if ($confirmation.Action -ceq 'back') { continue }
             if ($confirmation.Action -cne 'selected') { Write-JobsPackagerMessage '已取消，没有开始打包。'; return }
             if ($platform -ceq 'OpenHarmony') {

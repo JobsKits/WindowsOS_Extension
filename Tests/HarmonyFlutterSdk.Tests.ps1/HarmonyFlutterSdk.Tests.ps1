@@ -269,10 +269,10 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $script:count = 0
 function Assert-HarmonySdk($Value, [string]$Message) { $script:count++; if (-not $Value) { throw ('FAIL: ' + $Message) } }
-function Assert-HarmonyThrows([scriptblock]$Action, [string]$Message) {
-    $blocked = $false
-    try { & $Action | Out-Null } catch { $blocked = $true }
-    Assert-HarmonySdk $blocked $Message
+function Assert-HarmonyThrows([scriptblock]$Action, [string]$Message, [string]$Pattern = '.') {
+    $caught = ''
+    try { & $Action | Out-Null } catch { $caught = $_.Exception.Message }
+    Assert-HarmonySdk ($caught -match $Pattern) ($Message + ' | ' + $caught)
 }
 $root = Split-Path -Parent ${script:JobsLayoutHarmonyFlutterSdkTestsRoot}
 $temporaryRoot = [IO.Path]::GetTempPath()
@@ -290,7 +290,7 @@ try {
     $ref = '3.35.7+ohos-1.0.5'
     $remote = $tagSha + "`trefs/tags/" + $ref + "`n" + $sha + "`trefs/tags/" + $ref + '^{}'
     $choices = @(& $module { param($Text) ConvertFrom-JobsHarmonyTags $Text } $remote)
-    Assert-HarmonySdk ($choices.Count -eq 1 -and $choices[0].Commit -ceq $sha) 'annotated tag resolves peeled commit'
+    Assert-HarmonySdk ($choices.Count -eq 1 -and $choices[0].Commit -ceq $sha -and $choices[0].TagObject -cne $sha) 'annotated tag preserves its raw object and resolves its peeled commit'
     Assert-HarmonySdk ($choices[0].Version -ceq ('custom_jobs_ohos_' + $sha)) 'custom cache key uses immutable commit'
     Assert-HarmonySdk ((& $module { param($Text,$Ref) Resolve-JobsHarmonyCommit $Text $Ref } $remote $ref) -ceq $sha) 'selection commit resolves exact tag'
     Assert-HarmonyThrows { & $module { param($Text,$Ref) Resolve-JobsHarmonyCommit $Text $Ref } ($remote + "`n" + $sha + "`trefs/heads/" + $ref) $ref } 'same-name tag and branch rejected'
@@ -343,6 +343,12 @@ try {
     Assert-HarmonySdk ([string]@(Get-Item -LiteralPath (Join-Path $project '.fvm/flutter_sdk')).Target -ceq $oldSdk) 'failed native-to-OH switch restores original SDK link'
     Assert-HarmonySdk ([IO.File]::ReadAllText((Join-Path $project '.vscode/settings.json')) -ceq $beforeIde -and [IO.File]::ReadAllText((Join-Path $project '.gitignore')) -ceq $beforeIgnore) 'failure preserves IDE and ignore'
     $module = Import-Module $path -PassThru -Force -DisableNameChecking
+    if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+        $terminalGuard = ''
+        try { & $module { & $script:HarmonyManager { Select-JobsFzfItems '确认' @('应用') -ConfirmWithSpace } } | Out-Null }
+        catch { $terminalGuard = $_.Exception.Message }
+        Assert-HarmonySdk ($terminalGuard -like '*键盘菜单需要完整交互终端*') 'redirected console cannot approve a real SDK switch'
+    }
     & $module { param($Project,$Sdk,$Config,$Stamp) Publish-JobsHarmonyBinding $Project $Sdk $Config $Stamp } $project $sdk $body $stamp
     Assert-HarmonySdk ((Get-Content -LiteralPath (Join-Path $project '.fvmrc') -Raw -Encoding UTF8 | ConvertFrom-Json).flutter -ceq ('custom_jobs_ohos_' + $sha)) 'successful project config published'
     Assert-HarmonySdk ([string]@(Get-Item -LiteralPath (Join-Path $project '.fvm/flutter_sdk')).Target -ceq $sdk) 'published SDK link is absolute selected cache'
@@ -353,12 +359,101 @@ try {
     [void][IO.Directory]::CreateDirectory((Join-Path $guard '.fvm/flutter_sdk'))
     Copy-Item -LiteralPath (Join-Path $project 'pubspec.yaml') -Destination (Join-Path $guard 'pubspec.yaml')
     Assert-HarmonyThrows { & $module { param($Project) Assert-JobsHarmonyBindingPaths $Project } $guard } 'real SDK source directory never overwritten'
+    # 仅将夹具的 fetch 指向本地仓库，其余操作保留真实的 Git ref 和对象行为。
+    $git = (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $origin = Join-Path $temporary 'real-tag-origin'
+    [void][IO.Directory]::CreateDirectory((Join-Path $origin 'bin'))
+    [IO.File]::WriteAllText((Join-Path $origin 'bin/flutter.bat'), '@echo off')
+    $tag = 'v3.44.9+ohos-1.0.0'
+    & $git -C $origin init --quiet
+    if ($LASTEXITCODE -ne 0) { throw 'Git fixture init failed' }
+    & $git -C $origin add bin/flutter.bat
+    if ($LASTEXITCODE -ne 0) { throw 'Git fixture add failed' }
+    & $git -C $origin -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet -m first
+    if ($LASTEXITCODE -ne 0) { throw 'Git fixture commit failed' }
+    $commit = & $git -C $origin rev-parse HEAD
+    $taglessOrigin = Join-Path $temporary 'tagless-origin'
+    & $git clone --quiet --no-tags ([Uri]::new($origin, [UriKind]::Absolute).AbsoluteUri) $taglessOrigin
+    if ($LASTEXITCODE -ne 0) { throw 'Git fixture tagless origin failed' }
+    & $git -C $origin -c user.name=Fixture -c user.email=fixture@example.invalid tag -a $tag -m release
+    if ($LASTEXITCODE -ne 0) { throw 'Git fixture tag failed' }
+    $tagRef = 'refs/tags/' + $tag
+    $tagObject = & $git -C $origin rev-parse $tagRef
+    & $module {
+        param($Origin)
+        $script:FixtureOrigin = [Uri]::new($Origin, [UriKind]::Absolute).AbsoluteUri
+        $script:FixtureFetches = 0
+        function script:Invoke-JobsHarmonyGit {
+            param($Git,$Arguments,$Directory,$TimeoutSeconds,[switch]$LiveCapture,[switch]$AllowMissingObject)
+            if ($Arguments.Count -gt 2 -and $Arguments[2] -ceq 'fetch') {
+                $script:FixtureFetches++
+                $Arguments = @($Arguments | ForEach-Object { if ($_ -ceq $script:HarmonyRepository) { $script:FixtureOrigin } else { $_ } })
+            }
+            $output = & $Git @Arguments 2>$null
+            if ($AllowMissingObject -and $LASTEXITCODE -eq 1) { return '' }
+            if ($LASTEXITCODE -ne 0) { throw ('Git fixture failed: ' + ($Arguments -join ' ')) }
+            return $output -join "`n"
+        }
+    } $origin
+    $realCache = Join-Path $temporary 'real-tag-cache'
+    $choice = [pscustomobject]@{Ref=$tag; Commit=$commit; TagObject=$tagObject; Version=('custom_jobs_ohos_'+$commit)}
+    $realSdk = & $module { param($Git,$Choice,$Cache,$Project) Install-JobsHarmonySdk $Git $Choice $Cache $Project -VerifiedRemoteTag } $git $choice $realCache $project
+    Assert-HarmonySdk ((& $git -C $realSdk rev-parse $tagRef) -ceq $tagObject) 'fresh download preserves the annotated Git tag object'
+    Assert-HarmonySdk ((& $git -C $realSdk describe --tags --exact-match HEAD) -ceq $tag) 'fresh checkout version can be described by its actual tag'
+    & $git -C $realSdk update-ref -d $tagRef
+    if ($LASTEXITCODE -ne 0) { throw 'Git fixture tag deletion failed' }
+    Assert-HarmonyThrows { & $module { param($Git,$Choice,$Cache,$Project) Install-JobsHarmonySdk $Git $Choice $Cache $Project } $git $choice $realCache $project } 'a tagless cache without a verified upstream ref is preserved' '没有已核验'
+    Assert-HarmonySdk ((& $module { $script:FixtureFetches }) -eq 1) 'offline cache refuses to fetch without upstream evidence'
+    $versionFile = Join-Path $realSdk 'bin/cache/flutter.version.json'
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $versionFile))
+    $unknownVersion = @{frameworkVersion='0.0.0-unknown'; frameworkRevision=$commit} | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText($versionFile, $unknownVersion)
+    $dartFile = Join-Path $realSdk 'bin/cache/dart-sdk/bin/dart.exe'
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $dartFile))
+    [IO.File]::WriteAllText($dartFile, 'cached Dart fixture')
+    $healedSdk = & $module { param($Git,$Choice,$Cache,$Project) Install-JobsHarmonySdk $Git $Choice $Cache $Project -VerifiedRemoteTag } $git $choice $realCache $project
+    Assert-HarmonySdk ($healedSdk -ceq $realSdk -and (& $git -C $realSdk rev-parse $tagRef) -ceq $tagObject) 'legacy cache retains its SDK and exact annotated Git tag'
+    Assert-HarmonySdk ((& $module { $script:FixtureFetches }) -eq 1) 'legacy cache reuses an already-downloaded tag object without fetching'
+    $backups = @(Get-ChildItem -LiteralPath (Split-Path -Parent $versionFile) -Filter 'flutter.version.json.jobs-before-*')
+    Assert-HarmonySdk ((-not [IO.File]::Exists($versionFile)) -and $backups.Count -eq 1 -and [IO.File]::ReadAllText($backups[0].FullName) -ceq $unknownVersion) 'stale version JSON is backed up for Flutter to regenerate'
+    Assert-HarmonySdk ([IO.File]::ReadAllText($dartFile) -ceq 'cached Dart fixture') 'legacy cache repair retains pre-existing Dart'
+    Assert-HarmonySdk (-not (& $git -C $realSdk for-each-ref --format='%(refname)' refs/jobs/openharmony)) 'successful repair leaves no private Git ref'
+    [IO.File]::WriteAllText($versionFile, (@{frameworkVersion='0.0.0-unknown'; frameworkRevision=('0' * 40)} | ConvertTo-Json -Compress))
+    $null = & $module { param($Git,$Choice,$Cache,$Project) Install-JobsHarmonySdk $Git $Choice $Cache $Project } $git $choice $realCache $project
+    Assert-HarmonySdk ([IO.File]::Exists($versionFile)) 'unknown version JSON from a different revision is retained'
+    $fallbackCache = Join-Path $temporary 'fallback-tag-cache'
+    $noTagCache = Join-Path $temporary 'no-tag-object-cache'
+    $originUri = [Uri]::new($taglessOrigin, [UriKind]::Absolute).AbsoluteUri
+    $officialOrigin = & $module { $script:HarmonyRepository }
+    foreach ($testCache in @($fallbackCache, $noTagCache)) {
+        $testSdk = Join-Path (Join-Path $testCache 'versions') $choice.Version
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $testSdk))
+        & $git clone --quiet --no-tags --depth 1 $originUri $testSdk
+        if ($LASTEXITCODE -ne 0) { throw 'tagless Git fixture clone failed' }
+        & $git -C $testSdk remote set-url origin $officialOrigin
+        if ($LASTEXITCODE -ne 0) { throw 'Git fixture origin update failed' }
+    }
+    $fallbackSdk = & $module { param($Git,$Choice,$Cache,$Project) Install-JobsHarmonySdk $Git $Choice $Cache $Project -VerifiedRemoteTag } $git $choice $fallbackCache $project
+    Assert-HarmonySdk ((& $git -C $fallbackSdk rev-parse $tagRef) -ceq $tagObject -and (& $module { $script:FixtureFetches }) -eq 2) 'missing tag object falls back to one exact tag fetch'
+    $noTagSdk = Join-Path (Join-Path $noTagCache 'versions') $choice.Version
+    & $git -C $origin -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet --allow-empty -m second
+    if ($LASTEXITCODE -ne 0) { throw 'second Git fixture commit failed' }
+    $movedCommit = & $git -C $origin rev-parse HEAD
+    & $git -C $origin -c user.name=Fixture -c user.email=fixture@example.invalid tag -f -a $tag -m moved | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'moved Git fixture tag failed' }
+    Assert-HarmonyThrows { & $module { param($Git,$Choice,$Cache,$Project) Install-JobsHarmonySdk $Git $Choice $Cache $Project -VerifiedRemoteTag } $git $choice $noTagCache $project } 'upstream tag move after verification cannot replace repaired cache ref' '远端标签已变化'
+    Assert-HarmonySdk ((-not (& $git -C $noTagSdk tag --list $tag)) -and -not (& $git -C $noTagSdk for-each-ref --format='%(refname)' refs/jobs/openharmony)) 'failed repair clears only its private ref and leaves the cache tag absent'
+    & $git -C $noTagSdk update-ref $tagRef $movedCommit
+    if ($LASTEXITCODE -ne 0) { throw 'conflicting Git fixture tag failed' }
+    Assert-HarmonyThrows { & $module { param($Git,$Choice,$Cache,$Project) Install-JobsHarmonySdk $Git $Choice $Cache $Project -VerifiedRemoteTag } $git $choice $noTagCache $project } 'existing local Git ref conflict is rejected' '本地标签与锁定提交或标签对象冲突'
+    Assert-HarmonySdk ((& $git -C $noTagSdk rev-parse $tagRef) -ceq $movedCommit) 'existing conflicting local Git tag is preserved'
+
     & $module {
         $script:TestCommit = '0123456789abcdef0123456789abcdef01234567'
-        function script:Read-Host { param($Prompt) return '' }
         function script:Invoke-JobsHarmonyGit {
             param($Git,$Arguments,$Directory,$TimeoutSeconds)
             if ($Arguments[0] -ceq 'ls-remote') { return $script:TestCommit + "`trefs/tags/3.35.7+ohos-1.0.5" }
+            if ($Arguments[2] -ceq 'for-each-ref') { return 'refs/tags/3.35.7+ohos-1.0.5' }
             if ($Arguments[2] -ceq 'rev-parse') { return $script:TestCommit }
             if ($Arguments[2] -ceq 'remote') { return 'https://gitcode.com/CPF-Flutter/flutter_flutter.git' }
             if ($Arguments[2] -ceq 'status') { return '' }
@@ -369,6 +464,20 @@ try {
             $script:FailHap = $true
             function script:Get-JobsFvmToolchain { param($Directory,$InspectionDirectory) return [pscustomobject]@{Git='fake-git';Fvm='fake-fvm';Fzf='fake-fzf'} }
             function script:Select-JobsFlutterVersion { param($Fzf,$Choices,$Directory) return @($Choices)[0] }
+            function script:Select-JobsFzfItems {
+                param($Title, $Items, [switch]$ConfirmWithSpace, [switch]$Child)
+                $expected = switch -CaseSensitive ($Title) {
+                    '确认安装/切换 OpenHarmony SDK（按空格确认）' { '按以上精确 tag、commit 与写入范围继续' }
+                    '确认切回原生 Flutter（按空格确认）' { '按以上精确版本、来源与写入范围继续' }
+                    default { throw ('fixture: unexpected SDK menu: ' + $Title) }
+                }
+                if (-not $ConfirmWithSpace -or $Child -or $Items.Count -ne 1 -or $Items[0] -cne $expected) {
+                    throw 'fixture: unexpected SDK confirmation menu'
+                }
+                if ($script:CancelSdkConfirmation) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
+                return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) }
+            }
+            $script:CancelSdkConfirmation = $false
             function script:Invoke-JobsFvmTool {
                 param($File,$Arguments,$Directory,[switch]$Visible,$TimeoutSeconds)
                 if ($Arguments[0] -ceq 'use') {
@@ -390,7 +499,11 @@ try {
     $env:FVM_CACHE_PATH = $existingCache; $env:FVM_FLUTTER_URL = 'keep-existing-url'; $env:FVM_USE_GIT_CACHE = 'true'
     $pathBefore = $env:PATH
     $currentBeforeFailure = [IO.File]::ReadAllText((Join-Path $project '.fvmrc'))
-    Assert-HarmonyThrows { & $module { param($Project) Invoke-JobsHarmonySdkAction -Target $Project } $project } 'SDK without hap capability fails before real project publication'
+    & $module { & $script:HarmonyManager { $script:CancelSdkConfirmation = $true } }
+    & $module { param($Project) Invoke-JobsHarmonySdkAction -Target $Project } $project
+    Assert-HarmonySdk ([IO.File]::ReadAllText((Join-Path $project '.fvmrc')) -ceq $currentBeforeFailure) 'cancelled SDK confirmation leaves the project binding unchanged'
+    & $module { & $script:HarmonyManager { $script:CancelSdkConfirmation = $false } }
+    Assert-HarmonyThrows { & $module { param($Project) Invoke-JobsHarmonySdkAction -Target $Project } $project } 'SDK without hap capability fails before real project publication' '不提供 build hap'
     Assert-HarmonySdk ([IO.File]::ReadAllText((Join-Path $project '.fvmrc')) -ceq $currentBeforeFailure) 'failed shadow capability check leaves live binding bytes'
     Assert-HarmonySdk ($env:FVM_CACHE_PATH -ceq $existingCache -and $env:FVM_FLUTTER_URL -ceq 'keep-existing-url' -and $env:FVM_USE_GIT_CACHE -ceq 'true' -and $env:PATH -ceq $pathBefore) 'failure restores all process environment'
     & $module { & $script:HarmonyManager { $script:FailHap = $false } }
@@ -437,7 +550,7 @@ try {
         }
     }
     $beforeNativeFailure = [IO.File]::ReadAllText((Join-Path $project '.fvmrc'))
-    Assert-HarmonyThrows { & $module { param($Project) Invoke-JobsNativeSdkFromHarmony -Target $Project } $project } 'native return initialization failure reported'
+    Assert-HarmonyThrows { & $module { param($Project) Invoke-JobsNativeSdkFromHarmony -Target $Project } $project } 'native return initialization failure reported' '官方 SDK 实际版本不匹配'
     Assert-HarmonySdk ([IO.File]::ReadAllText((Join-Path $project '.fvmrc')) -ceq $beforeNativeFailure -and [string]@(Get-Item -LiteralPath (Join-Path $project '.fvm/flutter_sdk')).Target -ceq $sdk) 'failed OH-to-native initialization preserves complete OH binding'
     & $module { & $script:HarmonyManager { $script:NativeFails = $false } }
     & $module { param($Project) Invoke-JobsNativeSdkFromHarmony -Target $Project } $project
@@ -462,10 +575,11 @@ try {
     Assert-HarmonySdk ($native.Contains('JobsFlutterTools::IsActionAvailable(index, IsHarmonyProject(target))') -and $native.Contains('return E_ACCESSDENIED;')) 'Harmony build remains visible while invocation rechecks adaptation and rejects unavailable targets'
     Assert-HarmonySdk ($menu.Contains('!SelectedGroupEntries(group, selected).empty()') -and $native.Contains('GetMenuItemCount(repairs) > 0')) 'empty diagnostic and repair submenus stay hidden'
     foreach ($file in @('【WindowsOS】JobsFlutterTools/Scripts/HarmonySdk.psm1','【WindowsOS】JobsFlutterTools/Scripts/CheckHarmonySdk.ps1')) {
+        $scriptFile = & $module { param($Path) Resolve-JobsScriptLayoutPath $Path } (Join-Path $root $file)
         $tokens = $null; $errors = $null
-        [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $root $file), [ref]$tokens, [ref]$errors)
+        [void][Management.Automation.Language.Parser]::ParseFile($scriptFile, [ref]$tokens, [ref]$errors)
         Assert-HarmonySdk (@($errors).Count -eq 0) ('PowerShell syntax: ' + $file)
-        $bytes = [IO.File]::ReadAllBytes((Join-Path $root $file))
+        $bytes = [IO.File]::ReadAllBytes($scriptFile)
         Assert-HarmonySdk ($bytes[0] -eq 0xef -and $bytes[1] -eq 0xbb -and $bytes[2] -eq 0xbf) ('PowerShell 5.1 UTF-8 BOM: ' + $file)
     }
     Write-Host ('PASS: ' + $script:count + ' OpenHarmony SDK assertions; no network or registry changes')

@@ -214,9 +214,9 @@ function Ensure-JobsFzf {
 }
 # 单选与复选使用同一键盘表面；操作行独立解析，空选不回退为高亮对象。
 function Select-JobsFzfItems {
-    param([string]$Title, [object[]]$Items, [switch]$Multiple, [switch]$Child, [switch]$RequireConfirmation, [hashtable]$State = $null)
+    param([string]$Title, [object[]]$Items, [switch]$Multiple, [switch]$Child, [switch]$RequireConfirmation, [switch]$ConfirmWithSpace, [hashtable]$State = $null)
     if ($Items.Count -eq 0) { return [pscustomobject]@{ Action = 'empty'; Items = @() } }
-    if ($Items.Count -eq 1 -and -not $Multiple -and -not $RequireConfirmation) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) } }
+    if ($Items.Count -eq 1 -and -not $Multiple -and -not $RequireConfirmation -and -not $ConfirmWithSpace) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) } }
     if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) { throw '键盘菜单需要完整交互终端；未安装依赖或继续业务。' }
     $environment = [Environment]::GetEnvironmentVariables('Process')
     foreach ($key in $environment.Keys) { if ([string]$key -match '^(?i:SOURCE_?TREE)') { throw 'Sourcetree 动作进程不能等待菜单；请按已声明的终端入口或明确参数执行。' } }
@@ -234,7 +234,6 @@ function Select-JobsFzfItems {
     }
     while ($true) {
         $rows = New-Object 'Collections.Generic.List[string]'
-        $rows.Add("C`t× 取消本轮")
         if ($Child) { $rows.Add("B`t← 返回上一层") }
         if ($Multiple) {
             $rows.Add("K`t确认已勾选（$($selected.Count) 项）")
@@ -247,7 +246,8 @@ function Select-JobsFzfItems {
             $rows.Add("D$index`t$display")
         }
         $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
-        $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
+        $confirmKey = if ($ConfirmWithSpace) { '空格确认' } else { '回车确认' }
+        $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；$confirmKey；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
         $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
@@ -264,7 +264,6 @@ function Select-JobsFzfItems {
         $position = $rows.IndexOf($record) + 1
         if ($null -ne $State) { $State.Position = $position }
         $tag = ($record -split "`t", 2)[0]
-        if ($tag -ceq 'C') { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($tag -ceq 'B') { return [pscustomobject]@{ Action = 'back'; Items = @() } }
         if ($Multiple) {
             if ($tag -ceq 'K' -or $key -ceq 'space') {
@@ -277,7 +276,10 @@ function Select-JobsFzfItems {
         }
         if ($tag -notmatch '^D([0-9]+)$') { throw '选择器返回无效操作行。' }
         $index = [int]$Matches[1]
-        if (-not $Multiple) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[$index]) } }
+        if (-not $Multiple) {
+            if ($ConfirmWithSpace -and $key -cne 'space') { continue }
+            return [pscustomobject]@{ Action = 'selected'; Items = @($Items[$index]) }
+        }
         if ($selected.Contains($index)) { [void]$selected.Remove($index) } else { [void]$selected.Add($index) }
         if ($null -ne $State) { $State.Checked = @($selected) }
     }
@@ -479,7 +481,7 @@ $script:HarmonyRepository = 'https://gitcode.com/CPF-Flutter/flutter_flutter.git
 $script:HarmonyManager = Import-Module (Join-Path $PSScriptRoot 'Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
 
 function Invoke-JobsHarmonyGit {
-    param([string]$Git, [string[]]$Arguments, [string]$Directory, [int]$TimeoutSeconds = 120, [switch]$LiveCapture)
+    param([string]$Git, [string[]]$Arguments, [string]$Directory, [int]$TimeoutSeconds = 120, [switch]$LiveCapture, [switch]$AllowMissingObject)
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = $Git
     $quoted = & $script:HarmonyManager { param($Values) @($Values | ForEach-Object { Quote-JobsArgument $_ }) -join ' ' } $Arguments
@@ -492,6 +494,7 @@ function Invoke-JobsHarmonyGit {
     $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
     $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
     $start.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
+    $start.EnvironmentVariables['GIT_NO_LAZY_FETCH'] = '1'
     foreach ($key in @('GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR','GIT_INDEX_FILE','GIT_OBJECT_DIRECTORY','GIT_ALTERNATE_OBJECT_DIRECTORIES')) { $start.EnvironmentVariables.Remove($key) }
     $acquire = @($Arguments | Where-Object { $_ -in @('fetch','ls-remote') }).Count -gt 0
     if ($LiveCapture -or $acquire) {
@@ -514,6 +517,7 @@ function Invoke-JobsHarmonyGit {
         if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdout, $stderr), 5000)) { throw 'Git 输出管道未关闭。' }
         $output = $stdout.GetAwaiter().GetResult()
         $errors = $stderr.GetAwaiter().GetResult()
+        if ($AllowMissingObject -and $process.ExitCode -eq 1 -and [string]::IsNullOrWhiteSpace($errors)) { return '' }
         if ($process.ExitCode -ne 0) { throw ('Git 失败（' + $process.ExitCode + '）：' + $errors.Trim()) }
         return $output.TrimEnd("`r", "`n")
     } finally { $process.Dispose() }
@@ -537,7 +541,7 @@ function ConvertFrom-JobsHarmonyTags {
         $base = [version]([regex]::Match($tag, '\d+\.\d+\.\d+').Value)
         $pre = $tag -match '(?:[.+-])(?:beta|alpha|rc|pre|dev|canary)(?:[.0-9+-]|$)'
         $natural = [regex]::Replace(($tag -replace '^v',''), '\d+', { param($match) $match.Value.PadLeft(12, '0') })
-        [pscustomobject]@{ Ref = $tag; Commit = $commit; Version = ('custom_jobs_ohos_' + $commit); BaseVersion = $base; Prerelease = $pre; NaturalRef = $natural; Label = ($tag + ' | ' + $commit.Substring(0,12) + ' | CPF-Flutter') }
+        [pscustomobject]@{ Ref = $tag; Commit = $commit; TagObject = $tags[$tag]; Version = ('custom_jobs_ohos_' + $commit); BaseVersion = $base; Prerelease = $pre; NaturalRef = $natural; Label = ($tag + ' | ' + $commit.Substring(0,12) + ' | CPF-Flutter') }
     }
 }
 
@@ -547,7 +551,7 @@ function Get-JobsHarmonyTagChoices {
 }
 
 function Resolve-JobsHarmonyCommit {
-    param([string]$Text, [string]$Ref)
+    param([string]$Text, [string]$Ref, [switch]$RawTag)
     $tag = ''; $peeled = ''; $branch = ''
     foreach ($line in @($Text -split '\r?\n')) {
         if ([string]::IsNullOrWhiteSpace($line)) { continue }
@@ -559,7 +563,7 @@ function Resolve-JobsHarmonyCommit {
         else { throw '远端返回了未请求的 ref。' }
     }
     if (-not $tag -or $branch) { throw '所选 tag 不存在或与同名分支冲突。' }
-    if ($peeled) { return $peeled }
+    if ($peeled -and -not $RawTag) { return $peeled }
     return $tag
 }
 
@@ -629,16 +633,80 @@ function Assert-JobsHarmonySdk {
     if (-not [string]::IsNullOrWhiteSpace((Invoke-JobsHarmonyGit $Git @('-C', $Sdk, 'status', '--porcelain', '--untracked-files=no') $Directory))) { throw 'SDK 缓存有源码改动，未覆盖或复用。' }
 }
 
+function Get-JobsHarmonyTagCommit {
+    param([string]$Git, [string]$Sdk, [string]$Ref, [string]$Directory)
+    $refs = Invoke-JobsHarmonyGit $Git @('-C', $Sdk, 'for-each-ref', '--format=%(refname)', '--', $Ref) $Directory
+    if (($refs -split '\r?\n') -cnotcontains $Ref) { return '' }
+    return Invoke-JobsHarmonyGit $Git @('-C', $Sdk, 'rev-parse', '--verify', ($Ref + '^{commit}')) $Directory
+}
+
+# 先校验临时 ref，避免远端标签变化后写入已有缓存。
+function Restore-JobsHarmonyCacheTag {
+    param([string]$Git, [string]$Sdk, [string]$Ref, [string]$Commit, [string]$TagObject, [string]$Directory)
+    $localCommit = Invoke-JobsHarmonyGit $Git @('-C', $Sdk, 'rev-parse', '--verify', '--quiet', ($TagObject + '^{commit}')) $Directory -AllowMissingObject
+    if (-not $localCommit) {
+        $pending = 'refs/jobs/openharmony/' + [guid]::NewGuid().ToString('N')
+        try {
+            [void](Invoke-JobsHarmonyGit $Git @('-C', $Sdk, 'fetch', '--no-tags', '--progress', '--depth', '1', $script:HarmonyRepository, ($Ref + ':' + $pending)) $Directory 120 -LiveCapture)
+            $fetched = Invoke-JobsHarmonyGit $Git @('-C', $Sdk, 'rev-parse', '--verify', $pending) $Directory
+            if ($fetched -cne $TagObject) { throw '远端标签已变化，未修复缓存。' }
+            $localCommit = Get-JobsHarmonyTagCommit $Git $Sdk $pending $Directory
+        } finally {
+            try { [void](Invoke-JobsHarmonyGit $Git @('-C', $Sdk, 'update-ref', '-d', $pending) $Directory) }
+            catch { Write-Warning ('本轮临时 Git ref 清理失败：' + $pending) }
+        }
+    }
+    if ($localCommit -cne $Commit) { throw '标签对象与锁定提交不一致，未修复缓存。' }
+    [void](Invoke-JobsHarmonyGit $Git @('-C', $Sdk, 'update-ref', '--no-deref', $Ref, $TagObject, ('0' * 40)) $Directory)
+    if ((Get-JobsHarmonyTagCommit $Git $Sdk $Ref $Directory) -cne $Commit) { throw '缓存标签修复后的提交不一致。' }
+}
+
+function Backup-JobsHarmonyUnknownVersion {
+    param([string]$Git, [string]$Sdk, [string]$Commit, [string]$Directory)
+    $relative = 'bin/cache/flutter.version.json'
+    $metadata = Join-Path $Sdk $relative
+    if (-not (& $script:HarmonyManager { param($Path) Test-JobsFvmPathEntry $Path } $metadata)) { return }
+    & $script:HarmonyManager {
+        param($Path)
+        [void](Assert-JobsFvmDirectory (Split-Path -Parent $Path))
+        Assert-JobsFvmPlainFile $Path
+    } $metadata
+    $contents = [IO.File]::ReadAllText($metadata)
+    try { $version = $contents | ConvertFrom-Json -ErrorAction Stop }
+    catch { return }
+    if ($null -eq $version -or $null -eq $version.PSObject.Properties['frameworkVersion'] -or
+        $null -eq $version.PSObject.Properties['frameworkRevision'] -or
+        $version.frameworkVersion -cne '0.0.0-unknown' -or $version.frameworkRevision -cne $Commit) { return }
+    $tracked = Invoke-JobsHarmonyGit $Git @('-C', $Sdk, 'ls-files', '--', $relative) $Directory
+    if (-not [string]::IsNullOrWhiteSpace($tracked)) { throw '未知版本清单由 SDK 追踪，保留源码并停止。' }
+    if ([IO.File]::ReadAllText($metadata) -cne $contents) { throw 'Flutter 版本清单在检查期间变化，保留当前文件。' }
+    $backup = $metadata + '.jobs-before-' + [guid]::NewGuid().ToString('N')
+    [IO.File]::Move($metadata, $backup)
+    Write-Host ('已备份旧 Flutter 版本清单，本轮由 SDK 重新生成：' + $backup)
+}
+
 function Install-JobsHarmonySdk {
-    param([string]$Git, [object]$Choice, [string]$Cache, [string]$Directory)
+    param([string]$Git, [object]$Choice, [string]$Cache, [string]$Directory, [switch]$VerifiedRemoteTag)
+    $tagRef = 'refs/tags/' + $Choice.Ref
+    if ($Choice.TagObject -cnotmatch '^[0-9a-f]{40}$') { throw '缺少可验证的标签对象。' }
     $versions = Join-Path $Cache 'versions'
     [void][IO.Directory]::CreateDirectory($versions)
     [void](& $script:HarmonyManager { param($Path) Assert-JobsFvmDirectory $Path } $versions)
     $target = Join-Path $versions $Choice.Version
     if (& $script:HarmonyManager { param($Path) Test-JobsFvmPathEntry $Path } $target) {
         Assert-JobsHarmonySdk $Git $target $Choice.Commit $Directory
+        $localCommit = Get-JobsHarmonyTagCommit $Git $target $tagRef $Directory
+        if (-not $localCommit) {
+            if (-not $VerifiedRemoteTag) { throw '缓存缺少本地标签，当前没有已核验的远端标签，保留 SDK 并停止。' }
+            Restore-JobsHarmonyCacheTag $Git $target $tagRef $Choice.Commit $Choice.TagObject $Directory
+        } elseif ($localCommit -cne $Choice.Commit -or
+            (Invoke-JobsHarmonyGit $Git @('-C', $target, 'rev-parse', '--verify', $tagRef) $Directory) -cne $Choice.TagObject) {
+            throw '缓存本地标签与锁定提交或标签对象冲突，未覆盖。'
+        }
+        Backup-JobsHarmonyUnknownVersion $Git $target $Choice.Commit $Directory
         return $target
     }
+    if (-not $VerifiedRemoteTag) { throw '当前没有已核验的远端标签，未下载 SDK。' }
     $stage = Join-Path $versions ('.jobs-download-' + [guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($stage)
     $candidate = Join-Path $stage 'sdk'
@@ -646,7 +714,12 @@ function Install-JobsHarmonySdk {
         Write-Host ('下载 SDK 来源：' + $script:HarmonyRepository + '；tag：' + $Choice.Ref + '；commit：' + $Choice.Commit)
         [void](Invoke-JobsHarmonyGit $Git @('init', $candidate) $Directory)
         [void](Invoke-JobsHarmonyGit $Git @('-C',$candidate,'remote','add','origin',$script:HarmonyRepository) $Directory)
-        [void](Invoke-JobsHarmonyGit $Git @('-C',$candidate,'fetch','--progress','--depth','1','origin',('refs/tags/' + $Choice.Ref)) $Directory 120 -LiveCapture)
+        $refspec = $tagRef + ':' + $tagRef
+        [void](Invoke-JobsHarmonyGit $Git @('-C', $candidate, 'fetch', '--no-tags', '--progress', '--depth', '1', $script:HarmonyRepository, $refspec) $Directory 120 -LiveCapture)
+        if ((Get-JobsHarmonyTagCommit $Git $candidate $tagRef $Directory) -cne $Choice.Commit -or
+            (Invoke-JobsHarmonyGit $Git @('-C', $candidate, 'rev-parse', '--verify', $tagRef) $Directory) -cne $Choice.TagObject) {
+            throw '下载标签的提交或对象与锁定值不一致，未发布缓存。'
+        }
         [void](Invoke-JobsHarmonyGit $Git @('-C', $candidate, 'checkout', '--detach', $Choice.Commit) $Directory 120 -LiveCapture)
         Assert-JobsHarmonySdk $Git $candidate $Choice.Commit $Directory
         # 同文件系统无覆盖发布；其它会话先创建目标时 Directory.Move 失败。
@@ -784,17 +857,18 @@ function Invoke-JobsHarmonySdkAction {
             $choice = & $script:HarmonyManager { param($Fzf,$Choices,$Path,$State) Select-JobsFlutterVersion $Fzf $Choices $Path -State $State } $chain.Fzf $choices $project $versionState
             if ($null -eq $choice) { if ($RequireCompletion) { throw '已取消鸿蒙 SDK 准备，未继续依赖操作。' }; Write-JobsEnterChoiceText '已取消，项目未修改。'; return }
             $refs = Invoke-JobsHarmonyGit $chain.Git @('ls-remote', $script:HarmonyRepository, ('refs/tags/' + $choice.Ref), ('refs/tags/' + $choice.Ref + '^{}'), ('refs/heads/' + $choice.Ref)) $project
-            if ((Resolve-JobsHarmonyCommit $refs $choice.Ref) -cne $choice.Commit) { throw '所选 tag 在选择期间改变，请重新选择。' }
+            if ((Resolve-JobsHarmonyCommit $refs $choice.Ref) -cne $choice.Commit -or
+                (Resolve-JobsHarmonyCommit $refs $choice.Ref -RawTag) -cne $choice.TagObject) { throw '所选 tag 在选择期间改变，请重新选择。' }
             Write-JobsEnterChoiceText ('计划：' + $choice.Ref + ' → ' + $choice.Commit + '；缓存：' + $cache)
             Write-JobsEnterChoiceText 'FVM 先在影子项目初始化并核验；真实项目仅更新 .fvmrc 和 .fvm/flutter_sdk。IDE、ignore、业务源码及其它元数据保持原样。'
-            $confirmation = & $script:HarmonyManager { param($Child) Select-JobsFzfItems '确认安装/切换 OpenHarmony SDK（默认取消）' @('按以上精确 tag、commit 与写入范围继续') -RequireConfirmation -Child:$Child } ($choices.Count -gt 1)
+            $confirmation = & $script:HarmonyManager { param($Child) Select-JobsFzfItems '确认安装/切换 OpenHarmony SDK（按空格确认）' @('按以上精确 tag、commit 与写入范围继续') -ConfirmWithSpace -Child:$Child } ($choices.Count -gt 1)
             if ($confirmation.Action -ceq 'back') { continue }
             if ($confirmation.Action -cne 'selected') { if ($RequireCompletion) { throw '已取消鸿蒙 SDK 准备，未继续依赖操作。' }; Write-JobsEnterChoiceText '已取消，项目未修改。'; return }
             break
         }
         Assert-JobsHarmonyBindingPaths $project
         if ((Get-JobsHarmonyBindingStamp $project) -cne $stamp) { throw '选版期间项目配置已改变，请重新打开。' }
-        $sdk = Install-JobsHarmonySdk $chain.Git $choice $cache $project
+        $sdk = Install-JobsHarmonySdk $chain.Git $choice $cache $project -VerifiedRemoteTag
         $pinned = Set-JobsHarmonyConfig $inspection $choice.Version $cache
         $env:FVM_CACHE_PATH = $cache; $env:FVM_FLUTTER_URL = $script:HarmonyRepository; $env:FVM_USE_GIT_CACHE = 'false'
         $use = & $script:HarmonyManager { param($Fvm,$Version,$Path) Invoke-JobsFvmTool $Fvm @('use',$Version,'--skip-setup','--skip-pub-get') $Path -Visible -TimeoutSeconds 300 } $chain.Fvm $choice.Version $inspection
@@ -814,6 +888,7 @@ function Invoke-JobsHarmonySdkAction {
         if ($version.ExitCode -ne 0) { throw '所选 SDK 初始化或版本体检失败。' }
         $actual = ConvertFrom-JobsSdkMachineOutput $version.StdOut
         if ($actual.frameworkRevision -cne $choice.Commit) { throw '实际 Flutter commit 与锁定版本不一致。' }
+        if ([string]::IsNullOrWhiteSpace([string]$actual.frameworkVersion) -or $actual.frameworkVersion -ceq '0.0.0-unknown') { throw '所选 SDK 未报告有效 Flutter 版本，未发布项目绑定。' }
         $help = & $script:HarmonyManager { param($Fvm,$Path) Invoke-JobsFvmTool $Fvm @('flutter','build','hap','--help') $Path -TimeoutSeconds 120 } $chain.Fvm $inspection
         if ($help.ExitCode -ne 0 -or ($help.StdOut + $help.StdErr) -notmatch '\bhap\b') { throw '所选 SDK 不提供 build hap；已停止。' }
         Assert-JobsHarmonySdk $chain.Git $sdk $choice.Commit $project
@@ -879,7 +954,7 @@ function Invoke-JobsNativeSdkFromHarmony {
             $choice = & $script:HarmonyManager { param($Fzf,$Choices,$Path,$State) Select-JobsFlutterVersion $Fzf $Choices $Path -State $State } $chain.Fzf $choices $inspection $versionState
             if ($null -eq $choice) { Write-JobsEnterChoiceText '已取消，OpenHarmony 绑定保持原样。'; return }
             Write-JobsEnterChoiceText ('计划：OpenHarmony → 官方 Flutter ' + $choice.Version + '；来源：' + $official + '；缓存：' + $cache)
-            $confirmation = & $script:HarmonyManager { param($Child) Select-JobsFzfItems '确认切回原生 Flutter（默认取消）' @('按以上精确版本、来源与写入范围继续') -RequireConfirmation -Child:$Child } ($choices.Count -gt 1)
+            $confirmation = & $script:HarmonyManager { param($Child) Select-JobsFzfItems '确认切回原生 Flutter（按空格确认）' @('按以上精确版本、来源与写入范围继续') -ConfirmWithSpace -Child:$Child } ($choices.Count -gt 1)
             if ($confirmation.Action -ceq 'back') { continue }
             if ($confirmation.Action -cne 'selected') { Write-JobsEnterChoiceText '已取消，OpenHarmony 绑定保持原样。'; return }
             break

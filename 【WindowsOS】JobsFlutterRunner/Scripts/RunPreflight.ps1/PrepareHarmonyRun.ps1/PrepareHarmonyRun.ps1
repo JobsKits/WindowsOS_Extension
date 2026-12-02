@@ -78,11 +78,12 @@ function Initialize-JobsPrepareSdk {
                 $base=&$Compatibility $CurrentFlutter $Project ([string]$choice.BaseVersion) '' 'flutter'
                 if(-not$base.compatible){continue}
                 $refs=Invoke-JobsHarmonyGit $Git @('ls-remote',$script:HarmonyRepository,('refs/tags/'+$choice.Ref),('refs/tags/'+$choice.Ref+'^{}'),('refs/heads/'+$choice.Ref)) $Project
-                if((Resolve-JobsHarmonyCommit $refs $choice.Ref)-cne$choice.Commit){throw '正式 tag 在准备期间变化，未发布 SDK。'}
+                if ((Resolve-JobsHarmonyCommit $refs $choice.Ref) -cne $choice.Commit -or
+                    (Resolve-JobsHarmonyCommit $refs $choice.Ref -RawTag) -cne $choice.TagObject) { throw '正式 tag 在准备期间变化，未发布 SDK。' }
                 & $Display ('自动选择兼容正式候选：'+$choice.Ref+'；来源：'+$script:HarmonyRepository+'；commit：'+$choice.Commit)
                 & $Display '目标 Dart 将在对应 engine 自举后核验；此时尚不宣称版本兼容。'
                 if($CurrentReady-and$choice.Commit-ceq$CurrentRevision){return [pscustomobject]@{Flutter=$CurrentFlutter;ProjectName=$base.projectName}}
-                $sdk=Install-JobsHarmonySdk $Git $choice $cache $Project
+                $sdk=Install-JobsHarmonySdk $Git $choice $cache $Project -VerifiedRemoteTag
                 $candidate=Join-Path $sdk 'bin/flutter.bat'
                 # 在调用方作用域执行可见 SDK 自举，不重放项目发布或业务构建。
                 $actual=&$Compatibility $candidate $Project '' '' 'bootstrap'

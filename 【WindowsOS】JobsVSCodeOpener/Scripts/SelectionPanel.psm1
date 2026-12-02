@@ -10,6 +10,8 @@ $panelTextData = @'
   "搜索功能": ["搜尋功能", "Search features"],
   "没有匹配的功能": ["沒有符合的功能", "No matching features"],
   "拖动分组": ["拖曳分組", "Drag group"],
+  "永久删除（不进回收站）": ["永久刪除（不進資源回收筒）", "Permanently delete (skip Recycle Bin)"],
+  "直接删除所选文件或文件夹；确认框左红确认、右蓝取消，默认取消，删除后无法从回收站恢复。": ["直接刪除所選檔案或資料夾；確認框左紅確認、右藍取消，預設取消，刪除後無法從資源回收筒復原。", "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin."],
   "🫥 隐藏 / 显示所选项目": ["🫥 隱藏 / 顯示所選項目", "🫥 Hide / show selected items"],
   "设置所选文件或文件夹的隐藏属性，支持多选；不递归、不改名、不改变全局显示偏好。": ["設定所選檔案或資料夾的隱藏屬性，支援多選；不遞迴、不改名、不改變全域顯示偏好。", "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences."],
   "关闭管理面板": ["關閉管理面板", "Close management panel"],
@@ -1219,7 +1221,9 @@ $panelExtendedJson = @'
     "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} བྱེད་བཞིན། གྲུབ་པ {1} / {2}（གྲུབ་པའི་ཚན་པ་ལྟར {3}%）། {4} {5}",
     "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} གྲུབ་པ {1} / {2}（གྲུབ་པའི་ཚན་པ་ལྟར {3}%）། {4} {5}",
     "🫥 Hide / show selected items": "🫥 བདམས་པའི་རྣམ་གྲངས་སྦེད / སྟོན།",
-    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "བདམས་པའི་ཡིག་ཆ་དང་སྣོད་ཀྱི་སྦས་པའི་ཁྱད་ཆོས་སྒྲིག མང་པོ་འདེམས་ཆོག ནང་གསེས་མི་བསྒྱུར། མིང་དང་སྤྱིའི་མངོན་སྟངས་མི་བསྒྱུར།"
+    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "བདམས་པའི་ཡིག་ཆ་དང་སྣོད་ཀྱི་སྦས་པའི་ཁྱད་ཆོས་སྒྲིག མང་པོ་འདེམས་ཆོག ནང་གསེས་མི་བསྒྱུར། མིང་དང་སྤྱིའི་མངོན་སྟངས་མི་བསྒྱུར།",
+    "Permanently delete (skip Recycle Bin)": "རྒྱུན་གཏན་དུ་སུབ་པ།",
+    "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "བདམས་པའི་ཡིག་ཆ་དང་ཡིག་སྣོད་ཐད་ཀར་སུབ། གཡོན་གྱི་མཐེབ་དམར་པོས་གཏན་འཁེལ་དང་གཡས་ཀྱི་མཐེབ་སྔོན་པོས་དོར་བ། སོར་བཞག་ནི་དོར་བ་ཡིན། སུབ་ཟིན་པ་གད་སྙིགས་སྒམ་ནས་སླར་གསོ་མི་ཐུབ།"
   },
   "ja": {
     "Search features": "機能を検索",
@@ -1592,7 +1596,9 @@ $panelExtendedJson = @'
     "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0}を実行中；完了 {1} / {2}（{3}%、完了項目基準）；{4} {5}",
     "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} 完了 {1} / {2}（{3}%、完了項目基準）；{4} {5}",
     "🫥 Hide / show selected items": "🫥 選択した項目を非表示 / 表示",
-    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "選択したファイルやフォルダーの隠し属性を設定します。複数選択に対応し、再帰処理、名前変更、全体の表示設定の変更は行いません。"
+    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "選択したファイルやフォルダーの隠し属性を設定します。複数選択に対応し、再帰処理、名前変更、全体の表示設定の変更は行いません。",
+    "Permanently delete (skip Recycle Bin)": "完全に削除（ごみ箱を使わない）",
+    "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "選択したファイルやフォルダーを直接削除します。左の赤い確認ボタン、右の青いキャンセルボタンを表示し、既定はキャンセルです。削除後はごみ箱から復元できません。"
   },
   "fr": {
     "Search features": "Rechercher des fonctions",
@@ -1965,7 +1971,9 @@ $panelExtendedJson = @'
     "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} en cours ; terminés {1} / {2} ({3}% par éléments terminés) ; {4} {5}",
     "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} Terminés {1} / {2} ({3}% par éléments terminés) ; {4} {5}",
     "🫥 Hide / show selected items": "🫥 Masquer / afficher la sélection",
-    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Définir l’attribut caché des fichiers ou dossiers sélectionnés, y compris en sélection multiple ; sans récursion, renommage ni changement des préférences globales."
+    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Définir l’attribut caché des fichiers ou dossiers sélectionnés, y compris en sélection multiple ; sans récursion, renommage ni changement des préférences globales.",
+    "Permanently delete (skip Recycle Bin)": "Supprimer définitivement (sans Corbeille)",
+    "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Supprime directement les fichiers ou dossiers sélectionnés. Confirmation rouge à gauche, annulation bleue à droite ; annulation par défaut. Restauration depuis la Corbeille impossible."
   },
   "es": {
     "Search features": "Buscar funciones",
@@ -2338,7 +2346,9 @@ $panelExtendedJson = @'
     "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} en curso; completados {1} / {2} ({3}% por elementos completados); {4} {5}",
     "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} Completados {1} / {2} ({3}% por elementos completados); {4} {5}",
     "🫥 Hide / show selected items": "🫥 Ocultar / mostrar la selección",
-    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Configura el atributo oculto de los archivos o carpetas seleccionados, con selección múltiple; sin recursión, cambio de nombre ni cambios en las preferencias globales."
+    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Configura el atributo oculto de los archivos o carpetas seleccionados, con selección múltiple; sin recursión, cambio de nombre ni cambios en las preferencias globales.",
+    "Permanently delete (skip Recycle Bin)": "Eliminar permanentemente (sin Papelera)",
+    "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Elimina directamente los archivos o carpetas seleccionados. Confirmación roja a la izquierda, cancelación azul a la derecha; cancelar es la opción predeterminada. No se puede restaurar desde la Papelera."
   },
   "de": {
     "Search features": "Funktionen suchen",
@@ -2711,7 +2721,9 @@ $panelExtendedJson = @'
     "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} läuft; abgeschlossen {1} / {2} ({3}% nach abgeschlossenen Einträgen); {4} {5}",
     "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} Abgeschlossen {1} / {2} ({3}% nach abgeschlossenen Einträgen); {4} {5}",
     "🫥 Hide / show selected items": "🫥 Ausgewählte Objekte ausblenden / anzeigen",
-    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Setzt das Versteckt-Attribut ausgewählter Dateien oder Ordner, auch bei Mehrfachauswahl; ohne Rekursion, Umbenennen oder Änderung globaler Anzeigeeinstellungen."
+    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Setzt das Versteckt-Attribut ausgewählter Dateien oder Ordner, auch bei Mehrfachauswahl; ohne Rekursion, Umbenennen oder Änderung globaler Anzeigeeinstellungen.",
+    "Permanently delete (skip Recycle Bin)": "Endgültig löschen (ohne Papierkorb)",
+    "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Löscht ausgewählte Dateien oder Ordner direkt. Links rot bestätigen, rechts blau abbrechen; Standard ist Abbrechen. Eine Wiederherstellung aus dem Papierkorb ist nicht möglich."
   },
   "ru": {
     "Search features": "Поиск функций",
@@ -3084,7 +3096,9 @@ $panelExtendedJson = @'
     "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "Выполняется {0}; завершено {1} из {2} ({3}% по завершённым пунктам); {4} {5}",
     "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} Завершено {1} из {2} ({3}% по завершённым пунктам); {4} {5}",
     "🫥 Hide / show selected items": "🫥 Скрыть / показать выбранное",
-    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Устанавливает атрибут скрытия выбранных файлов или папок, включая множественный выбор; без рекурсии, переименования и изменения общих настроек отображения."
+    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Устанавливает атрибут скрытия выбранных файлов или папок, включая множественный выбор; без рекурсии, переименования и изменения общих настроек отображения.",
+    "Permanently delete (skip Recycle Bin)": "Удалить навсегда (минуя корзину)",
+    "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Удаляет выбранные файлы и папки напрямую. Слева красное подтверждение, справа синяя отмена; по умолчанию отмена. Восстановление из корзины невозможно."
   },
   "ko": {
     "Search features": "기능 검색",
@@ -3457,7 +3471,9 @@ $panelExtendedJson = @'
     "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} 진행 중; 완료 {1} / {2} ({3}%, 완료 항목 기준); {4} {5}",
     "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} 완료 {1} / {2} ({3}%, 완료 항목 기준); {4} {5}",
     "🫥 Hide / show selected items": "🫥 선택 항목 숨기기 / 표시",
-    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "선택한 파일이나 폴더의 숨김 특성을 설정합니다. 다중 선택을 지원하며 하위 항목, 이름 및 전체 표시 설정은 변경하지 않습니다."
+    "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "선택한 파일이나 폴더의 숨김 특성을 설정합니다. 다중 선택을 지원하며 하위 항목, 이름 및 전체 표시 설정은 변경하지 않습니다.",
+    "Permanently delete (skip Recycle Bin)": "영구 삭제 (휴지통 건너뛰기)",
+    "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "선택한 파일이나 폴더를 직접 삭제합니다. 왼쪽 빨간색 확인, 오른쪽 파란색 취소 버튼을 표시하며 기본값은 취소입니다. 휴지통에서 복원할 수 없습니다."
   }
 }
 '@

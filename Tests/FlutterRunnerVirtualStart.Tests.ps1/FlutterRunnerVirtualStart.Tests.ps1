@@ -172,28 +172,52 @@ function Test-VirtualMetadataAndMenuBoundaries {
     $savedMode=$env:JOBS_FLUTTER_RUNNER_FZF
     try {
         $env:JOBS_FLUTTER_RUNNER_FZF=$null
-        &$module {
-            $script:MenuInteractive=$true;$script:MenuFzf=$null;$script:MenuHealthy=$true;$script:TextReads=0
-            function script:Test-JobsRunnerInteractiveMenu {return $script:MenuInteractive}
-            function script:Find-JobsExecutable {return $script:MenuFzf}
-            function script:Invoke-JobsProcess {return [pscustomobject]@{ExitCode=$(if($script:MenuHealthy){0}else{1});StdOut='--bind --expect'}}
-            function script:Read-JobsRunnerInput {$script:TextReads++;return 'b'}
-            function script:Invoke-VirtualFzf {$script:FzfArguments=@($args);$global:LASTEXITCODE=130;return 'left'}
+        $selectorSource=&$module {(Get-Command Select-JobsFzfItems -CommandType Function).ScriptBlock.ToString()}
+        Assert-Virtual ($selectorSource.Contains('--bind=up:up,down:down,tab:down,shift-tab:up')-and$selectorSource.Contains('--expect=left,space,enter')-and$selectorSource.Contains('if ($key -ceq ''left'')')) '真实共享选择器绑定上下导航并识别左键返回'
+        if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+            $redirectedFailure=''
+            try { &$module { Select-JobsFzfItems 'redirected' @('Original') -Child -RequireConfirmation } | Out-Null }
+            catch { $redirectedFailure=$_.Exception.Message }
+            Assert-Virtual ($redirectedFailure-ceq'键盘菜单需要完整交互终端；未安装依赖或继续业务。') '真实共享选择器在输入输出重定向时拒绝读取按键或安装依赖'
         }
-        $failed=$false;try{&$module {Select-JobsRunnerChoice 'missing' @('Original') -Back}|Out-Null}catch{$failed=$_.Exception.Message-like'*fzf*'}
-        Assert-Virtual ($failed-and(&$module {$script:TextReads})-eq0) '正常交互fzf缺失明确失败，不静默转数字菜单'
-        &$module {$script:MenuFzf='Invoke-VirtualFzf';$script:MenuHealthy=$false}
-        $failed=$false;try{&$module {Select-JobsRunnerChoice 'broken' @('Original') -Back}|Out-Null}catch{$failed=$_.Exception.Message-like'*fzf*'}
-        Assert-Virtual ($failed-and(&$module {$script:TextReads})-eq0) '正常交互fzf损坏明确失败，不静默转数字菜单'
+        &$module {
+            $script:MenuInteractive=$true
+            $script:MenuFailure=''
+            $script:TextReads=0
+            $script:FzfCalls=0
+            function script:Test-JobsRunnerInteractiveMenu { return $script:MenuInteractive }
+            function script:Read-JobsRunnerInput { $script:TextReads++; return 'b' }
+            # CI 无完整控制台。只替换共享选择器边界，选择路由与实际文本回退仍用生产代码。
+            function script:Select-JobsFzfItems {
+                param([string]$Title,[object[]]$Items,[switch]$Child,[switch]$RequireConfirmation)
+                $script:FzfCalls++
+                if (-not $Child -or -not $RequireConfirmation -or $Items.Count -ne 1 -or $Items[0].Label -cne 'Original') {
+                    throw '运行器没有把真实候选、子菜单和显式确认交给共享选择器。'
+                }
+                if ($script:MenuFailure) { throw $script:MenuFailure }
+                return [pscustomobject]@{ Action='back'; Items=@() }
+            }
+        }
+        foreach($failure in @('fzf 未就绪：缺少可执行文件。','fzf 未就绪：可执行文件未通过健康检查。')) {
+            &$module { param($Failure) $script:MenuFailure=$Failure } $failure
+            $actualFailure=''
+            try { &$module { Select-JobsRunnerChoice 'unavailable fzf' @('Original') -Back } | Out-Null }
+            catch { $actualFailure=$_.Exception.Message }
+            Assert-Virtual ($actualFailure-ceq$failure-and(&$module {$script:TextReads})-eq0) '共享选择器明确报告 fzf 不可用时原样透传，不转数字菜单'
+        }
+
         $env:JOBS_FLUTTER_RUNNER_FZF='0'
-        Assert-Virtual ((&$module {Select-JobsRunnerChoice 'explicit text' @('Original') -Back}).Kind-ceq'Back') '本人显式关闭fzf时文本菜单可返回'
-        $env:JOBS_FLUTTER_RUNNER_FZF=$null
+        Assert-Virtual ((&$module {Select-JobsRunnerChoice 'explicit text' @('Original') -Back}).Kind-ceq'Back') '完整终端本人显式关闭 fzf 时可从文本菜单返回'
         &$module {$script:MenuInteractive=$false}
-        Assert-Virtual ((&$module {Select-JobsRunnerChoice 'redirected text' @('Original') -Back}).Kind-ceq'Back') '非交互/输入重定向的文本菜单可返回'
-        &$module {$script:MenuInteractive=$true;$script:MenuHealthy=$true}
-        Assert-Virtual ((&$module {Select-JobsRunnerChoice 'keys' @('Original') -Back}).Kind-ceq'Back') 'fzf空匹配/退出130前处理显式左键返回'
-        $arguments=&$module {$script:FzfArguments-join' '}
-        Assert-Virtual ($arguments-match'up:up,down:down,left:accept'-and$arguments-match'--expect=left') '明确绑定上下选择和左键返回'
+        $redirectedFailure=''
+        try { &$module {Select-JobsRunnerChoice 'redirected text' @('Original') -Back} | Out-Null }
+        catch { $redirectedFailure=$_.Exception.Message }
+        Assert-Virtual ($redirectedFailure-ceq'设备选择需要交互终端或显式目标参数；未读取输入、安装依赖或启动业务。'-and(&$module {$script:TextReads})-eq1) '非交互输入即使显式关闭 fzf 也拒绝设备选择，不尝试读取文本'
+
+        $env:JOBS_FLUTTER_RUNNER_FZF=$null
+        &$module {$script:MenuInteractive=$true;$script:MenuFailure=''}
+        $choice=&$module {Select-JobsRunnerChoice 'back' @('Original') -Back}
+        Assert-Virtual ($choice.Kind-ceq'Back'-and$choice.Index-eq-1-and(&$module {$script:FzfCalls})-eq3-and(&$module {$script:TextReads})-eq1) '共享选择器返回上一级的结果不落入文本菜单或误选候选'
     }finally{$env:JOBS_FLUTTER_RUNNER_FZF=$savedMode;Remove-Module $module}
 }
 

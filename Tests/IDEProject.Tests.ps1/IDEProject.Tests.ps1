@@ -368,8 +368,18 @@ try {
         $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
         $manifest = Get-Content -LiteralPath (Join-Path $package 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         $plan = @(& $installer { param($Manifest) Get-JobsPackageRegistryPlan $Manifest '/temporary/release' 'powershell.exe' } $manifest)
-        Assert ($plan.Count -eq 8 -and @($plan | Where-Object Enabled).Count -eq 4) 'native directory/background/drive handler plus CLSID, four old static entries retired'
-        Assert (@($plan | Where-Object { -not $_.Enabled -and $_.Key.Contains('\shell\Jobs.WindowsExtension.' + $manifest.Id) }).Count -eq 4) 'migration removes only this package legacy static scopes'
+        $enabled = @($plan | Where-Object Enabled)
+        $handlerKeys = @('Directory', 'Directory\Background', 'Drive', 'lnkfile') | ForEach-Object {
+            'Software\Classes\' + $_ + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $manifest.Id
+        }
+        $legacyKeys = @('*', 'Directory', 'Directory\Background', 'Drive') | ForEach-Object {
+            'Software\Classes\' + $_ + '\shell\Jobs.WindowsExtension.' + $manifest.Id
+        }
+        $actualHandlers = @($enabled | Where-Object { $_.Key.Contains('\shellex\ContextMenuHandlers\') } | Select-Object -ExpandProperty Key)
+        $actualLegacy = @($plan | Where-Object { -not $_.Enabled } | Select-Object -ExpandProperty Key)
+        Assert ($plan.Count -eq 9 -and $enabled.Count -eq 5 -and
+            @(Compare-Object $handlerKeys $actualHandlers -CaseSensitive).Count -eq 0) 'native directory/background/drive/shortcut handlers and one CLSID'
+        Assert (@(Compare-Object $legacyKeys $actualLegacy -CaseSensitive).Count -eq 0) 'migration removes only this package legacy static scopes'
         Assert (@($plan | Where-Object { $_.Enabled -and $_.PSObject.Properties['InProcServer'] -and $_.InProcServer.EndsWith((Join-Path 'bin' ($name + 'ContextMenu.dll'))) }).Count -eq 1) 'own native binary name'
         $build = [IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $package 'Scripts/Build.ps1')))
         foreach ($source in [regex]::Matches($build, 'Join-Path \$scripts ''([^'']+\.(?:cs|cpp|def))''')) {
@@ -377,7 +387,9 @@ try {
         }
     }
     foreach ($file in @('IDEProject.h', 'IDEProject.cs', 'ProjectEligibility.ps1', 'FlutterProject.h')) {
-        Assert ((Get-FileHash -LiteralPath (Join-Path $root ('【WindowsOS】JobsAndroidStudioOpener/Scripts/' + $file))).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root ('【WindowsOS】JobsVSCodeOpener/Scripts/' + $file))).Hash) 'independent packages carry the same project policy'
+        $androidSource = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】JobsAndroidStudioOpener/Scripts/' + $file))
+        $vsCodeSource = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】JobsVSCodeOpener/Scripts/' + $file))
+        Assert ((Get-FileHash -LiteralPath $androidSource).Hash -ceq (Get-FileHash -LiteralPath $vsCodeSource).Hash) 'independent packages carry the same project policy'
     }
     Write-Host ('PASS: IDEProject (' + $script:count + ' assertions; no IDE launched)')
 } finally {

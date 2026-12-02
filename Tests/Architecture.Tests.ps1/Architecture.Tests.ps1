@@ -337,7 +337,8 @@ try {
         }
         if ($package.Id -eq 'harmony-simulator-create') {
             foreach ($name in @('Run.cmd', 'Scripts/Build.ps1', 'Scripts/ContextMenu.cpp', 'Scripts/DesktopScope.h', 'Scripts/CreateHarmonySimulator.ps1', 'Scripts/HarmonyTools.ps1')) {
-                Assert-Architecture (Test-Path -LiteralPath (Join-Path $standalone $name) -PathType Leaf) ('鸿蒙独立运行与原生源码齐全：' + $name)
+                $sourceFile = Resolve-JobsScriptLayoutPath (Join-Path $standalone $name)
+                Assert-Architecture (Test-Path -LiteralPath $sourceFile -PathType Leaf) ('鸿蒙独立运行与原生源码齐全：' + $name)
             }
             Assert-Architecture (@($package.InfrastructureOverrides).Count -eq 1 -and $package.InfrastructureOverrides[0] -ceq 'PackageInstaller.psm1') '鸿蒙安装器独立覆盖且保留其它基础设施模板'
         }
@@ -492,7 +493,16 @@ try {
                 Assert-Architecture ([IO.File]::Exists((Join-Path $release ($run+'/'+$dependency)))) ('运行内部闭包独立交付完整：'+$dependency)
             }
         }
-        Assert-Architecture ((($internal|Sort-Object)-join'|')-ceq(($expectedInternal|Sort-Object)-join'|')) '仅允许已声明的内部SDK/创建器依赖，不随意夹带其它动作'
+        if ($package.Id -ceq 'frontend-tools') {
+            foreach ($platform in @('Android', 'Harmony')) {
+                $creator = 'Support/SimulatorCreators/' + $platform
+                $expectedInternal += $creator + '/Scripts/Action.psm1'
+                foreach ($dependency in @('Extension.json', ('Scripts/Create' + $platform + 'Simulator.ps1'), 'Scripts/Common.psm1')) {
+                    Assert-Architecture ([IO.File]::Exists((Join-Path $release ($creator + '/' + $dependency)))) ('前端模拟器创建器独立交付完整：' + $platform + '/' + $dependency)
+                }
+            }
+        }
+        Assert-Architecture ((($internal|Sort-Object)-join'|')-ceq(($expectedInternal|Sort-Object)-join'|')) ('内部动作清单精确匹配：' + $package.Id + '；实际 ' + ($internal -join '|') + '；预期 ' + ($expectedInternal -join '|'))
 
     }
     Assert-Architecture (@($roots | Select-Object -Unique).Count -eq $expectedCount) '登记的功能安装状态彼此独立'
@@ -523,7 +533,7 @@ try {
     [void][IO.Directory]::CreateDirectory($syncScripts)
     Copy-Item -LiteralPath (Join-Path $root 'Infrastructure') -Destination $syncRoot -Recurse
     foreach ($name in @('Installer.psm1', 'Sync-PackageInfrastructure.ps1')) {
-        Copy-Item -LiteralPath (Join-Path $root ('Scripts/' + $name)) -Destination $syncScripts
+        Copy-Item -LiteralPath (Join-Path $root ('Scripts/' + $name)) -Destination $syncScripts -Recurse
     }
     $syncPackage = Join-Path $syncRoot '【WindowsOS】JobsGitRemoteOpener'
     [void][IO.Directory]::CreateDirectory((Join-Path $syncPackage 'Scripts'))

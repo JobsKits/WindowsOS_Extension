@@ -214,9 +214,9 @@ function Ensure-JobsFzf {
 }
 # 单选与复选使用同一键盘表面；操作行独立解析，空选不回退为高亮对象。
 function Select-JobsFzfItems {
-    param([string]$Title, [object[]]$Items, [switch]$Multiple, [switch]$Child, [switch]$RequireConfirmation, [hashtable]$State = $null, [switch]$KeyboardCancel)
+    param([string]$Title, [object[]]$Items, [switch]$Multiple, [switch]$Child, [switch]$RequireConfirmation, [switch]$ConfirmWithSpace, [hashtable]$State = $null)
     if ($Items.Count -eq 0) { return [pscustomobject]@{ Action = 'empty'; Items = @() } }
-    if ($Items.Count -eq 1 -and -not $Multiple -and -not $RequireConfirmation) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) } }
+    if ($Items.Count -eq 1 -and -not $Multiple -and -not $RequireConfirmation -and -not $ConfirmWithSpace) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) } }
     if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) { throw '键盘菜单需要完整交互终端；未安装依赖或继续业务。' }
     $environment = [Environment]::GetEnvironmentVariables('Process')
     foreach ($key in $environment.Keys) { if ([string]$key -match '^(?i:SOURCE_?TREE)') { throw 'Sourcetree 动作进程不能等待菜单；请按已声明的终端入口或明确参数执行。' } }
@@ -234,7 +234,6 @@ function Select-JobsFzfItems {
     }
     while ($true) {
         $rows = New-Object 'Collections.Generic.List[string]'
-        if (-not $KeyboardCancel) { $rows.Add("C`t× 取消本轮") }
         if ($Child) { $rows.Add("B`t← 返回上一层") }
         if ($Multiple) {
             $rows.Add("K`t确认已勾选（$($selected.Count) 项）")
@@ -247,7 +246,8 @@ function Select-JobsFzfItems {
             $rows.Add("D$index`t$display")
         }
         $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
-        $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
+        $confirmKey = if ($ConfirmWithSpace) { '空格确认' } else { '回车确认' }
+        $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；$confirmKey；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
         $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
@@ -264,7 +264,6 @@ function Select-JobsFzfItems {
         $position = $rows.IndexOf($record) + 1
         if ($null -ne $State) { $State.Position = $position }
         $tag = ($record -split "`t", 2)[0]
-        if ($tag -ceq 'C') { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($tag -ceq 'B') { return [pscustomobject]@{ Action = 'back'; Items = @() } }
         if ($Multiple) {
             if ($tag -ceq 'K' -or $key -ceq 'space') {
@@ -277,7 +276,10 @@ function Select-JobsFzfItems {
         }
         if ($tag -notmatch '^D([0-9]+)$') { throw '选择器返回无效操作行。' }
         $index = [int]$Matches[1]
-        if (-not $Multiple) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[$index]) } }
+        if (-not $Multiple) {
+            if ($ConfirmWithSpace -and $key -cne 'space') { continue }
+            return [pscustomobject]@{ Action = 'selected'; Items = @($Items[$index]) }
+        }
         if ($selected.Contains($index)) { [void]$selected.Remove($index) } else { [void]$selected.Add($index) }
         if ($null -ne $State) { $State.Checked = @($selected) }
     }
@@ -667,6 +669,36 @@ function Invoke-JobsHarmonyInteractive {
     if ($code -in @(130,143,-1073741510)) { throw (New-Object Management.Automation.PipelineStoppedException) }
     if ($code -ne 0) { throw ('Emulator 操作失败，退出码 ' + $code + '；保留官方输出和已生成的现场。') }
 }
+# -start 可与模拟器窗口同寿命，集成运行只等待 HDC 就绪。
+function Start-JobsHarmonyEmulator {
+    param([string]$Emulator, [string[]]$Arguments, [string]$LogPrefix)
+    $quotedArguments = @($Arguments | ForEach-Object { Quote-JobsArgument -Value $_ })
+    $standardError = $LogPrefix + '.emulator.stderr.log'
+    $process = Start-Process -FilePath $Emulator -ArgumentList $quotedArguments -PassThru `
+        -RedirectStandardOutput ($LogPrefix + '.emulator.stdout.log') -RedirectStandardError $standardError
+    return [pscustomobject]@{ Process = $process; StandardError = $standardError }
+}
+function Assert-JobsHarmonyEmulatorStarted {
+    param($Startup)
+    if ($Startup -and $Startup.Process.HasExited -and $Startup.Process.ExitCode -ne 0) {
+        throw "DevEco 启动进程提前退出（退出码 $($Startup.Process.ExitCode)）。诊断：$($Startup.StandardError)"
+    }
+}
+# 官方清单可能保留 notset。只使用该实例日志中由同一 DevEco 程序监听的回环端口。
+function Get-JobsHarmonyAutoPort {
+    param([string]$Emulator, [string]$InstancePath)
+    if (-not [IO.Path]::IsPathRooted($InstancePath) -or $InstancePath -match '["\x00-\x1f]') { return }
+    $log = Join-Path $InstancePath 'Log/qemu.log'
+    if (-not [IO.File]::Exists($log)) { return }
+    $match = Get-Content -LiteralPath $log -Tail 1024 -ErrorAction SilentlyContinue | Select-String 'listen bridge socket port ([0-9]{1,5})\s*$' | Select-Object -Last 1
+    if (-not $match) { return }
+    $port = [int]$match.Matches[0].Groups[1].Value
+    if ($port -lt 1 -or $port -gt 65535) { return }
+    foreach ($connection in @(Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) {
+        $process = Get-Process -Id $connection.OwningProcess -ErrorAction SilentlyContinue
+        if ($process -and $process.Path -ieq $Emulator) { return [string]$port }
+    }
+}
 # 展示随工具分发的许可原文；只有用户明确回车同意后才执行官方接受命令。
 function Confirm-JobsHarmonyLicenses {
     param([string]$Emulator)
@@ -692,7 +724,7 @@ function Install-JobsHarmonyImage {
     $labels = @($available | ForEach-Object { $_.Label })
     $title = '下载系统镜像（默认最新稳定版手机；可能数 GB）'
     if ($RunAfterCreate) {
-        $result = Select-JobsFzfItems '选择 Harmony 机型与系统镜像（可能数 GB）' $labels -RequireConfirmation -Child -KeyboardCancel
+        $result = Select-JobsFzfItems '选择 Harmony 机型与系统镜像（可能数 GB）' $labels -RequireConfirmation -Child
         if ($result.Action -cne 'selected') {
             $navigation = New-Object OperationCanceledException('未创建模拟器。')
             $navigation.Data['JobsPickerAction'] = $result.Action
@@ -776,6 +808,7 @@ function Get-JobsHarmonyFlutterPort {
         if ($port -and $port -cne $nested) { throw '新实例 HDC 端口字段冲突；未返回 Flutter 目标。' }
         $port = $nested
     }
+    if ($port -ieq 'notset') { return '' }
     if ($port -and ($port -cnotmatch '^[0-9]{1,5}$' -or [int]$port -lt 1 -or [int]$port -gt 65535)) { throw '新实例 HDC 端口无效；未返回 Flutter 目标。' }
     return $port
 }
@@ -806,10 +839,11 @@ function Get-JobsHarmonyFlutterSdk {
 }
 # 只向 Flutter 调用方返回本次实例经 HDC 实际发现的精确目标。
 function Write-JobsHarmonyFlutterTarget {
-    param([string]$Emulator, $Instance, [int]$TimeoutSeconds = 180)
+    param([string]$Emulator, $Instance, [int]$TimeoutSeconds = 180, $Startup)
     if (-not $env:JOBS_FLUTTER_CREATED_DEVICE_FILE) { return }
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     do {
+        Assert-JobsHarmonyEmulatorStarted $Startup
         $instances = @(Get-JobsHarmonyInstances $Emulator)
         $current = @($instances | Where-Object { $_.name -ceq $Instance.name })
         if ($current.Count -ne 1) { throw '新实例身份不唯一；保留模拟器，未返回 Flutter 目标。' }
@@ -818,9 +852,14 @@ function Write-JobsHarmonyFlutterTarget {
             if ($null -ne $Instance.PSObject.Properties[$field] -and ($null -eq $record.PSObject.Properties[$field] -or $record.$field -cne $Instance.$field)) { throw '新实例身份已变化；未返回 Flutter 目标。' }
         }
         $port = Get-JobsHarmonyFlutterPort $record
-        if ($port -and $null -ne $record.PSObject.Properties['isRunning'] -and ($record.isRunning -ceq $true -or $record.isRunning -ceq 'true')) {
+        $running = $null -ne $record.PSObject.Properties['isRunning'] -and ([string]$record.isRunning -ieq 'true')
+        $autoPort = -not $port
+        if ($running -and $autoPort -and $null -ne $record.PSObject.Properties['instancePath']) {
+            $port = Get-JobsHarmonyAutoPort $Emulator $record.instancePath
+        }
+        if ($port -and $running) {
             foreach ($peer in $instances) {
-                if ($peer.name -cne $record.name -and $null -ne $peer.PSObject.Properties['isRunning'] -and ($peer.isRunning -ceq $true -or $peer.isRunning -ceq 'true') -and (Get-JobsHarmonyFlutterPort $peer) -ceq $port) { throw '多个运行实例使用同一 HDC 端口；未返回 Flutter 目标。' }
+                if ($peer.name -cne $record.name -and $null -ne $peer.PSObject.Properties['isRunning'] -and ([string]$peer.isRunning -ieq 'true') -and (Get-JobsHarmonyFlutterPort $peer) -ceq $port) { throw '多个运行实例使用同一 HDC 端口；未返回 Flutter 目标。' }
             }
             $sdk = Get-JobsHarmonyFlutterSdk $record
             foreach ($relative in @('default/openharmony/toolchains/hdc.exe', 'openharmony/toolchains/hdc.exe', 'toolchains/hdc.exe')) {
@@ -828,6 +867,14 @@ function Write-JobsHarmonyFlutterTarget {
                 if (-not [IO.File]::Exists($hdc)) { continue }
                 $result = Invoke-JobsProcess -FilePath $hdc -Arguments @('list', 'targets') -TimeoutSeconds 10
                 $id = '127.0.0.1:' + $port
+                if ($autoPort) {
+                    if ($result.ExitCode -ne 0 -or $id -cnotin @($result.StdOut -split '\r?\n' | ForEach-Object { $_.Trim() })) {
+                        Invoke-JobsProcess -FilePath $hdc -Arguments @('tconn', $id) -TimeoutSeconds 6 | Out-Null
+                        continue
+                    }
+                    $identity = Invoke-JobsProcess -FilePath $hdc -Arguments @('-t', $id, 'shell', 'param', 'get', 'ohos.qemu.hvd.name') -TimeoutSeconds 6
+                    if ($identity.ExitCode -ne 0 -or $identity.StdOut.Trim() -cne $record.name) { continue }
+                }
                 if ($result.ExitCode -eq 0 -and $id -cin @($result.StdOut -split '\r?\n' | ForEach-Object { $_.Trim() })) {
                     [IO.File]::WriteAllText($env:JOBS_FLUTTER_CREATED_DEVICE_FILE, "Harmony`t$id`n", (New-Object Text.UTF8Encoding($false)))
                     Write-JobsHarmonyMessage ('已确认本次实例 HDC 目标：' + $id + '；继续等待 Flutter 识别。')
@@ -839,7 +886,8 @@ function Write-JobsHarmonyFlutterTarget {
         Write-JobsHarmonyMessage ('等待新实例 HDC 就绪：' + $Instance.name + '；Ctrl+C 取消。')
         Start-Sleep -Seconds 2
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw '新实例已保留，但未确认唯一 HDC 目标；未自动运行 Flutter，请在 DevEco Device Manager 检查。'
+    $detail = if ($Startup) { "诊断：$($Startup.StandardError)" } else { '' }
+    throw "新实例已保留，但未确认唯一 HDC 目标。请在 DevEco Device Manager 检查。$detail"
 }
 # 集成运行在用户选定机型与版本后直接创建并启动，桌面入口保留确认。
 function Invoke-JobsHarmonySimulatorAction {
@@ -850,7 +898,7 @@ function Invoke-JobsHarmonySimulatorAction {
     $script:HarmonyLicensesConfirmed = $false
     Write-JobsEnterChoiceText ('Jobs 新建 Harmony 模拟器 · 来源：' + $PSScriptRoot) -ForegroundColor Cyan
     Write-JobsEnterChoiceText '仅支持 x64 Windows 10 / 11 物理机；缺少兼容工具时从 SDL 镜像免登录下载 CLT 6.1.1.280（约 2.60 GB）。'
-    $steps = if ($RunAfterCreate) { '选择机型和系统后直接创建并启动。' } else { '创建与启动分别默认取消。' }
+    $steps = if ($RunAfterCreate) { '选择机型和系统后直接创建并启动。' } else { '创建和启动分别按空格确认，Esc / Ctrl+C 取消。' }
     Write-JobsEnterChoiceText ('检查并按需安装工具依赖到独立目录；健康工具直接复用。缺镜像时读取官方清单，按实际清单选择镜像。' + $steps + '键盘选择器缺失时沿当前流程准备 fzf。')
     Write-JobsEnterChoiceText '华为官网下载工具需登录；SDL 是工具包的替代下载源，不含系统镜像。下载或启动前展示随附许可原文，回车表示本人同意；非空输入取消。不覆盖旧实例、不改系统代理或持久 PATH；仅当前流程刷新所需工具搜索路径。'
     Write-JobsEnterChoiceText '手机等模拟器受官方中国大陆使用区域限制；需要账号授权的镜像请在 DevEco Studio 操作，不绕过限制。'
@@ -868,7 +916,7 @@ function Invoke-JobsHarmonySimulatorAction {
             # 下载步骤已经显式选定唯一机型和系统。
             $selected = $check.Images[0].Label
         } else {
-            $choice = Select-JobsFzfItems '选择已下载的 Harmony 机型与系统镜像' @($check.Images | ForEach-Object { $_.Label }) -State $imageState -RequireConfirmation:$RunAfterCreate -Child:$RunAfterCreate -KeyboardCancel:$RunAfterCreate
+            $choice = Select-JobsFzfItems '选择已下载的 Harmony 机型与系统镜像' @($check.Images | ForEach-Object { $_.Label }) -State $imageState -RequireConfirmation:$RunAfterCreate -Child:$RunAfterCreate
             if ($choice.Action -cne 'selected') {
                 $navigation = New-Object OperationCanceledException('已取消，未创建模拟器。')
                 $navigation.Data['JobsPickerAction'] = $choice.Action
@@ -883,7 +931,7 @@ function Invoke-JobsHarmonySimulatorAction {
         Write-JobsHarmonyMessage ('即将创建：' + $nameValue + '；镜像：' + $selected)
         Write-JobsHarmonyMessage '实例与镜像路径沿用 DevEco 既有配置；机型使用官方最新默认模板。'
         if ($RunAfterCreate) { break }
-        $confirmation = Select-JobsFzfItems '确认新建模拟器（默认取消）' @('新建以上明确实例') -RequireConfirmation -Child:($check.Images.Count -gt 1)
+        $confirmation = Select-JobsFzfItems '确认新建模拟器（按空格确认）' @('新建以上明确实例') -ConfirmWithSpace -Child:($check.Images.Count -gt 1)
         if ($confirmation.Action -ceq 'back') { continue }
         if ($confirmation.Action -cne 'selected') { throw (New-Object OperationCanceledException('已取消，未创建模拟器。')) }
         break
@@ -896,12 +944,20 @@ function Invoke-JobsHarmonySimulatorAction {
     if ($created.Count -ne 1 -or $null -eq $created[0].PSObject.Properties['deviceType'] -or $created[0].deviceType -ine $image[0].DeviceType -or (Get-JobsHarmonyInstanceVersion $created[0]) -cne $image[0].OsVersion) { throw '创建命令已返回，但回读没有验证唯一且匹配的实例；请保留现场在 DevEco Device Manager 核对，不要当作创建成功或自动重试。' }
     Set-JobsHarmonyCreatedSdk -Emulator $check.Emulator -Instance $created[0]
     Write-JobsHarmonyMessage ('已验证新实例：' + $nameValue)
-    if (-not $NoStart -and ($RunAfterCreate -or (Select-JobsFzfItems '是否启动刚创建的实例（默认保留不启动）' @('启动刚创建的实例') -RequireConfirmation).Action -ceq 'selected')) {
+    if (-not $NoStart -and ($RunAfterCreate -or (Select-JobsFzfItems '是否启动刚创建的实例（按空格确认）' @('启动刚创建的实例') -ConfirmWithSpace).Action -ceq 'selected')) {
         Confirm-JobsHarmonyLicenses $check.Emulator
         $startArguments = @('-start', $nameValue)
-        Invoke-JobsHarmonyInteractive $check.Emulator $startArguments
-        Write-JobsHarmonyMessage '启动命令已成功执行；设备启动就绪情况请查看模拟器窗口。'
-        Write-JobsHarmonyFlutterTarget $check.Emulator $created[0]
+        if ($RunAfterCreate) {
+            $startup = Start-JobsHarmonyEmulator $check.Emulator $startArguments $script:HarmonyLog
+            try {
+                Write-JobsHarmonyMessage ('正在等待新实例 HDC 就绪：' + $nameValue + '；Ctrl+C 取消。')
+                Write-JobsHarmonyFlutterTarget $check.Emulator $created[0] -Startup $startup
+            } finally { $startup.Process.Dispose() }
+        } else {
+            Invoke-JobsHarmonyInteractive $check.Emulator $startArguments
+            Write-JobsHarmonyMessage '启动命令已成功执行；设备启动就绪情况请查看模拟器窗口。'
+            Write-JobsHarmonyFlutterTarget $check.Emulator $created[0]
+        }
     }
 }
 function Invoke-JobsFeature {

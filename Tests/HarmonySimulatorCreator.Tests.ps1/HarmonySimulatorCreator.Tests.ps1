@@ -364,13 +364,34 @@ class EmulatorFixture {
         $env:JOBS_HARMONY_FAIL = $null
         & $action {
             $script:Answers = New-Object 'System.Collections.Generic.Queue[string]'
-            foreach ($answer in @('', '', 'skip')) { $script:Answers.Enqueue($answer) }
+            $script:Answers.Enqueue('')
+            $script:MenuAnswers = New-Object 'System.Collections.Generic.Queue[string]'
+            $script:MenuAnswers.Enqueue('selected')
+            $script:MenuAnswers.Enqueue('cancel')
         }
     }
     & $action {
         function script:Test-JobsHarmonyDesktop { param($Target) return $Target -ceq 'fixture-desktop' }
         function script:Read-JobsHarmonyInput { param($Prompt); if ($script:Answers.Count -eq 0) { throw 'fixture EOF' }; return $script:Answers.Dequeue() }
-        function script:Select-JobsHarmonyChoice { param($Title, $Choices) return $Choices[0] }
+        function script:Select-JobsFzfItems {
+            param($Title, $Items, $State, [switch]$RequireConfirmation, [switch]$Child, [switch]$ConfirmWithSpace)
+            if ($Items.Count -ne 1 -or $Child) { throw 'fixture: unexpected Harmony menu shape' }
+            if ($Title -ceq '选择已下载的 Harmony 机型与系统镜像' -and -not $RequireConfirmation -and -not $ConfirmWithSpace -and $State -is [hashtable]) {
+                return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) }
+            }
+            $expected = switch -CaseSensitive ($Title) {
+                '确认新建模拟器（按空格确认）' { '新建以上明确实例' }
+                '是否启动刚创建的实例（按空格确认）' { '启动刚创建的实例' }
+                default { throw ('fixture: unexpected Harmony menu: ' + $Title) }
+            }
+            if (-not $ConfirmWithSpace -or $Items[0] -cne $expected -or $script:MenuAnswers.Count -eq 0) {
+                throw 'fixture: missing or unexpected Harmony confirmation'
+            }
+            $reply = $script:MenuAnswers.Dequeue()
+            if ($reply -ceq 'cancel') { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
+            if ($reply -cne 'selected') { throw ('fixture: unknown Harmony menu reply ' + $reply) }
+            return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) }
+        }
     }
     Reset-HarmonyFixture
     Assert-Harmony ((& $action { Get-JobsHarmonyArchitecture }) -ceq 'x86_64') 'x64 宿主支持'
@@ -448,15 +469,31 @@ class EmulatorFixture {
     $second = & $action { New-JobsHarmonyName -Existing @([pscustomobject]@{name=$args[0]}) } $first
     Assert-Harmony ($first -cne $second -and $first -cmatch '\AJobsHarmony_[A-Za-z0-9_]+\z') '自动名称唯一且适合 CLI'
     Assert-HarmonyThrows { & $action { Get-JobsHarmonyInstanceVersion ([pscustomobject]@{'os.osVersion'='A';os=[pscustomobject]@{osVersion='B'}}) } } '平铺与嵌套系统版本冲突拒绝'
+    $autoInstance = Join-Path $temporary 'auto-instance'
+    New-Item -ItemType Directory -Path (Join-Path $autoInstance 'Log') -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $autoInstance 'Log/qemu.log'), "I listen bridge socket port 4444`nI listen bridge socket port 5555`n")
+    Assert-Harmony ((& $action { Get-JobsHarmonyFlutterPort ([pscustomobject]@{'hw.hdc.port'='notset'}) }) -ceq '') '官方 notset 端口不当作无效数字'
+    $autoPort = & $action {
+        param($Bin, $Path)
+        function Get-NetTCPConnection { param($LocalAddress,$LocalPort,$State) if ($LocalAddress -eq '127.0.0.1' -and $LocalPort -eq 5555 -and $State -eq 'Listen') { [pscustomobject]@{ OwningProcess=123 } } }
+        function Get-Process { param($Id) if ($Id -eq 123) { [pscustomobject]@{ Path=$Bin } } }
+        Get-JobsHarmonyAutoPort $Bin $Path
+    } $emulator $autoInstance
+    Assert-Harmony ($autoPort -ceq '5555') '只复用实例报告的最后一个已由本套 DevEco 监听的回环端口'
     Reset-HarmonyFixture
     & $action { Invoke-JobsHarmonySimulatorAction -Target 'fixture-desktop' -Name 'TestNew' }
     $records = @(Get-Content -LiteralPath $env:JOBS_HARMONY_TRACE)
     Assert-Harmony ($records -join '~' -ceq '1|-help~3|-imageList -downloaded true~2|-list -details~2|-list -details~6|-create TestNew -deviceType phone -osVersion HarmonyOS 6.0.1(21)~2|-list -details') '创建前重读并使用准确 -create NAME 契约，版本完整保持单 argv'
     Assert-Harmony (@($records | Where-Object { $_ -match '-start|-install|-force|-license|-name' }).Count -eq 0) '跳过启动，始终不下载/强制/接受许可/虚构-name参数'
     Reset-HarmonyFixture
-    & $action { $script:Answers.Clear(); foreach($answer in @('', '', '', '')) { $script:Answers.Enqueue($answer) } }
+    & $action {
+        $script:Answers.Enqueue('')
+        $script:MenuAnswers.Clear()
+        $script:MenuAnswers.Enqueue('selected')
+        $script:MenuAnswers.Enqueue('selected')
+    }
     & $action { Invoke-JobsHarmonySimulatorAction -Target 'fixture-desktop' -Name 'TestNew' }
-    Assert-Harmony ((Get-Content -LiteralPath $env:JOBS_HARMONY_TRACE)[-1] -ceq '2|-start TestNew') '本人选择后才启动新实例'
+    Assert-Harmony (((Get-Content -LiteralPath $env:JOBS_HARMONY_TRACE)[-2..-1] -join '~') -ceq '2|-license accept~2|-start TestNew') '明确选择启动并阅读同意后才接受许可和启动'
     Reset-HarmonyFixture
     $env:JOBS_HARMONY_MODE = 'race'
     Assert-HarmonyThrows { & $action { Invoke-JobsHarmonySimulatorAction -Target 'fixture-desktop' -Name 'TestNew' } } '确认期间新增同名实例时停止' '拒绝覆盖'
@@ -479,7 +516,7 @@ class EmulatorFixture {
     Assert-HarmonyThrows { & $action { Invoke-JobsHarmonySimulatorAction -Target 'fixture-desktop' -Name 'TestNew' } } '初始取消不调用工具' '已取消'
     Assert-Harmony ((Get-Item -LiteralPath $env:JOBS_HARMONY_TRACE).Length -eq 0) '初始取消零工具调用'
     Reset-HarmonyFixture
-    & $action { $script:Answers.Clear(); $script:Answers.Enqueue(''); $script:Answers.Enqueue('cancel') }
+    & $action { $script:MenuAnswers.Clear(); $script:MenuAnswers.Enqueue('cancel') }
     Assert-HarmonyThrows { & $action { Invoke-JobsHarmonySimulatorAction -Target 'fixture-desktop' -Name 'TestNew' } } '创建确认取消不创建' '已取消'
     Assert-Harmony (@(Get-Content -LiteralPath $env:JOBS_HARMONY_TRACE | Where-Object { $_ -match '\|-create ' }).Count -eq 0) '确认取消不调用创建'
     Assert-HarmonyThrows { & $action { Invoke-JobsHarmonySimulatorAction -Target 'ordinary-folder' } } '业务入口复检桌面边界' '仅适用于系统桌面'
@@ -490,10 +527,19 @@ class EmulatorFixture {
     Assert-Harmony ($plan.Count -eq 2 -and $plan[0].Key.Contains('DesktopBackground') -and $plan[0].Key.Contains('shellex') -and $plan[1].Key -match '95E5B535-2EB8-48CA-98B5-A14D17A0A859') '独立桌面handler与CLSID，不扩展文件夹'
     foreach ($file in @('Run.cmd','Scripts/Action.psm1','Scripts/HarmonyTools.ps1','Scripts/CreateHarmonySimulator.ps1','Scripts/DesktopScope.h','Scripts/ContextMenu.cpp')) { Assert-Harmony ([IO.File]::Exists((Join-Path $release $file))) ('独立发布完整：'+$file) }
     $selector = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
-    & $selector { function script:Find-JobsExecutable { param($Name,$Candidates) return $null }; function script:Read-JobsHarmonyInput { param($Prompt) return '' } }
-    Assert-Harmony ((& $selector { Select-JobsHarmonyChoice '镜像' @('手机中文','平板') }) -ceq '手机中文') '无 fzf 编号回车选择第一项'
-    & $selector { function script:Read-JobsHarmonyInput { param($Prompt) throw 'fixture EOF' } }
-    Assert-HarmonyThrows { & $selector { Select-JobsHarmonyChoice '镜像' @('手机') } } 'EOF 不执行默认选项' 'EOF'
+    Assert-Harmony ((& $selector { Select-JobsHarmonyChoice '镜像' @('手机中文') }) -ceq '手机中文') '唯一镜像在非确认选择中由真实选择器直接返回'
+    if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+        Assert-HarmonyThrows { & $selector { Select-JobsFzfItems '确认' @('新建') -ConfirmWithSpace } } '重定向终端不能确认单项新建' '键盘菜单需要完整交互终端'
+    }
+    $previousInput = [Console]::In
+    $emptyInput = New-Object IO.StringReader('')
+    try {
+        [Console]::SetIn($emptyInput)
+        Assert-HarmonyThrows { & $selector { Read-JobsHarmonyInput '初始确认' } } 'EOF 不执行默认选项' '输入已结束'
+    } finally {
+        [Console]::SetIn($previousInput)
+        $emptyInput.Dispose()
+    }
     Write-Host ('PASS: HarmonySimulatorCreator.Tests.ps1 (' + $script:assertions + ' assertions)')
     Write-Host 'SKIP: Windows PowerShell 5.1、真实 Emulator.exe/详情格式、MSVC/Explorer、许可与真实创建启动需 Windows 实机。'
 } finally {

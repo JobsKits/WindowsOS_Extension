@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  JOBS_WINDOWS_PACKAGE_PREFIX: '【WindowsOS】'
 jobs:
   test:
     runs-on: windows-latest
@@ -80,8 +82,8 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
-          & (Join-Path $PWD '【WindowsOS】JobsFlutterTools/Scripts/Build.ps1/Build.ps1') `
-            -SourceRoot (Join-Path $PWD '【WindowsOS】JobsFlutterTools') `
+          & (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsFlutterTools/Scripts/Build.ps1/Build.ps1')) `
+            -SourceRoot (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsFlutterTools')) `
             -OutputRoot (Join-Path $env:RUNNER_TEMP 'JobsFlutterTools-native')
       - name: Infrastructure copies stay in sync
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
@@ -130,8 +132,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $nativeOutput = Join-Path $env:RUNNER_TEMP 'JobsGitRollback-native'
           # Dot-source retains the same discovered MSVC environment for the two test-only executables.
-          . (Join-Path $PWD '【WindowsOS】JobsGitRollback/Scripts/Build.ps1/Build.ps1') `
-            -SourceRoot (Join-Path $PWD '【WindowsOS】JobsGitRollback') `
+          . (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsGitRollback/Scripts/Build.ps1/Build.ps1')) `
+            -SourceRoot (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsGitRollback')) `
             -OutputRoot $nativeOutput
           foreach ($probeName in @('GitRollbackMetadataProbe', 'GitRollbackFzfProbe', 'RunPermissionMenuProbe', 'HiddenFilesMenuProbe', 'IDEProjectMenuProbe', 'SourcetreeInstallationProbe', 'FileViewerMenuProbe', 'FileHashMenuProbe', 'FileVolumesMenuProbe')) {
             $probeSource = Join-Path $PWD ('Tests/' + $probeName + '.cpp')
@@ -200,8 +202,8 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
-          & (Join-Path $PWD '【WindowsOS】JobsAndroidSimulatorRepairer/Scripts/Build.ps1/Build.ps1') `
-            -SourceRoot (Join-Path $PWD '【WindowsOS】JobsAndroidSimulatorRepairer') `
+          & (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsAndroidSimulatorRepairer/Scripts/Build.ps1/Build.ps1')) `
+            -SourceRoot (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsAndroidSimulatorRepairer')) `
             -OutputRoot (Join-Path $env:RUNNER_TEMP 'JobsAndroidSimulatorRepairer-native')
       - name: Git dynamic proxy desktop, routing and exact user restore
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
@@ -236,7 +238,7 @@ jobs:
         shell: powershell
         run: |
           foreach ($name in @('JobsHarmonySimulatorRepairer', 'JobsRunAuthorizer', 'JobsRunAuthorizationRevoker', 'JobsHiddenFilesToggler', 'JobsAndroidStudioOpener', 'JobsVSCodeOpener', 'JobsSourcetreeOpener', 'JobsFileContentViewer', 'JobsFileHasher', 'JobsFileVolumes')) {
-            $sourceRoot = Join-Path $PWD ('【WindowsOS】' + $name)
+            $sourceRoot = Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + $name)
             & (Join-Path $sourceRoot 'Scripts/Build.ps1/Build.ps1') -SourceRoot $sourceRoot -OutputRoot (Join-Path $env:RUNNER_TEMP ($name + '-native'))
           }
       - name: Sourcetree installation visibility and nearest Git repository

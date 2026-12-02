@@ -212,9 +212,9 @@ function Ensure-JobsFzf {
 }
 # 单选与复选使用同一键盘表面；操作行独立解析，空选不回退为高亮对象。
 function Select-JobsFzfItems {
-    param([string]$Title, [object[]]$Items, [switch]$Multiple, [switch]$Child, [switch]$RequireConfirmation, [hashtable]$State = $null)
+    param([string]$Title, [object[]]$Items, [switch]$Multiple, [switch]$Child, [switch]$RequireConfirmation, [switch]$ConfirmWithSpace, [hashtable]$State = $null)
     if ($Items.Count -eq 0) { return [pscustomobject]@{ Action = 'empty'; Items = @() } }
-    if ($Items.Count -eq 1 -and -not $Multiple -and -not $RequireConfirmation) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) } }
+    if ($Items.Count -eq 1 -and -not $Multiple -and -not $RequireConfirmation -and -not $ConfirmWithSpace) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[0]) } }
     if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) { throw '键盘菜单需要完整交互终端；未安装依赖或继续业务。' }
     $environment = [Environment]::GetEnvironmentVariables('Process')
     foreach ($key in $environment.Keys) { if ([string]$key -match '^(?i:SOURCE_?TREE)') { throw 'Sourcetree 动作进程不能等待菜单；请按已声明的终端入口或明确参数执行。' } }
@@ -232,7 +232,6 @@ function Select-JobsFzfItems {
     }
     while ($true) {
         $rows = New-Object 'Collections.Generic.List[string]'
-        $rows.Add("C`t× 取消本轮")
         if ($Child) { $rows.Add("B`t← 返回上一层") }
         if ($Multiple) {
             $rows.Add("K`t确认已勾选（$($selected.Count) 项）")
@@ -245,7 +244,8 @@ function Select-JobsFzfItems {
             $rows.Add("D$index`t$display")
         }
         $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
-        $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
+        $confirmKey = if ($ConfirmWithSpace) { '空格确认' } else { '回车确认' }
+        $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；$confirmKey；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
         $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
@@ -262,7 +262,6 @@ function Select-JobsFzfItems {
         $position = $rows.IndexOf($record) + 1
         if ($null -ne $State) { $State.Position = $position }
         $tag = ($record -split "`t", 2)[0]
-        if ($tag -ceq 'C') { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($tag -ceq 'B') { return [pscustomobject]@{ Action = 'back'; Items = @() } }
         if ($Multiple) {
             if ($tag -ceq 'K' -or $key -ceq 'space') {
@@ -275,7 +274,10 @@ function Select-JobsFzfItems {
         }
         if ($tag -notmatch '^D([0-9]+)$') { throw '选择器返回无效操作行。' }
         $index = [int]$Matches[1]
-        if (-not $Multiple) { return [pscustomobject]@{ Action = 'selected'; Items = @($Items[$index]) } }
+        if (-not $Multiple) {
+            if ($ConfirmWithSpace -and $key -cne 'space') { continue }
+            return [pscustomobject]@{ Action = 'selected'; Items = @($Items[$index]) }
+        }
         if ($selected.Contains($index)) { [void]$selected.Remove($index) } else { [void]$selected.Add($index) }
         if ($null -ne $State) { $State.Checked = @($selected) }
     }
@@ -534,7 +536,7 @@ function Invoke-JobsHarmonyRepairOperation {
         [void](Assert-JobsHarmonyRepairTarget $Emulator $Identity $true)
         Invoke-JobsHarmonyInteractive $Emulator @('-stop', $Identity.Name)
         Wait-JobsHarmonyRepairState $Emulator $Identity $false
-    } elseif ((Select-JobsFzfItems ('确认冷启动 ' + $Identity.Name + '（默认取消）') @('冷启动以上明确实例') -RequireConfirmation).Action -cne 'selected') { throw (New-Object OperationCanceledException('已取消，未启动实例。')) }
+    } elseif ((Select-JobsFzfItems ('确认冷启动 ' + $Identity.Name + '（按空格确认）') @('冷启动以上明确实例') -ConfirmWithSpace).Action -cne 'selected') { throw (New-Object OperationCanceledException('已取消，未启动实例。')) }
     [void](Assert-JobsHarmonyRepairTarget $Emulator $Identity $false)
     Invoke-JobsHarmonyInteractive $Emulator @('-start', $Identity.Name, '-bootMode', 'coldboot')
     Wait-JobsHarmonyRepairState $Emulator $Identity $true

@@ -424,7 +424,10 @@ try {
     }
     $secondManifest = Get-JobsPackageManifest -PackagePath $second
     $otherPlan = @(Get-JobsPackageRegistryPlan -Manifest $secondManifest -ReleasePath $release -PowerShellPath $powerShell -Enabled $false)
-    Assert-JobsTest ($otherPlan.Count -eq 3) '仅目录功能只生成三个上下文'
+    $directoryKeys = @('Directory', 'Directory\Background', 'Drive', 'lnkfile') | ForEach-Object {
+        'Software\Classes\' + $_ + '\shell\Jobs.WindowsExtension.test-second'
+    }
+    Assert-JobsTest ((($otherPlan.Key | Sort-Object) -join '|') -ceq (($directoryKeys | Sort-Object) -join '|')) '仅目录功能精确登记目录、背景、驱动器及快捷方式，无通配文件键'
     Assert-JobsTest (@($otherPlan | Where-Object { $_.Enabled }).Count -eq 0) '禁用计划仍保留完整删除范围'
     Assert-JobsTest (@($otherPlan | Where-Object { $_.Command -notmatch '-WindowStyle Normal -File' }).Count -eq 0) '控制台业务使用可见窗口'
     Assert-JobsTest (@($plan.Key | Where-Object { $_ -in $otherPlan.Key }).Count -eq 0) '两个包没有共享菜单键'

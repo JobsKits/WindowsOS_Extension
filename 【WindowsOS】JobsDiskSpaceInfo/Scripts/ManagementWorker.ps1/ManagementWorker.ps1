@@ -5,7 +5,6 @@ Created by Jobs on 2026年10月28日，星期三.
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$RequestPath)
-
 # JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
 $script:JobsLayoutManagementWorkerRoot = $(if ([IO.Path]::GetFileName($PSScriptRoot) -ceq 'ManagementWorker.ps1') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot })
 
@@ -291,7 +290,8 @@ function Write-JobsManagementResult {
     elseif ($null -ne $Value) { [Console]::Out.WriteLine([string]$Value); [Console]::Out.Flush() }
 }
 
-function Main {
+# 校验面板传入的完整请求，保留 stdout 管理事件协议。
+function Initialize-ManagementRequest {
     $request = Get-Content -LiteralPath $RequestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $operations = @($request.Plan)
     if ($operations.Count -eq 0) { throw '管理计划为空。' }
@@ -300,6 +300,9 @@ function Main {
     if ($route -notin @('installed', 'build')) { throw '部署路线无效。' }
     $autoCleanup = $null -ne $request.PSObject.Properties['AutoCleanup'] -and [bool]$request.AutoCleanup
     $failedCount = 0
+}
+# 按已确认计划逐包执行并保留停止、失败和汇总语义。
+function Invoke-ManagementOperations {
     for ($index = 0; $index -lt $operations.Count; $index++) {
         $operation = $operations[$index]
         if ($null -ne $request.PSObject.Properties['StopRequestPath'] -and -not [string]::IsNullOrWhiteSpace([string]$request.StopRequestPath) -and (Test-Path -LiteralPath $request.StopRequestPath -PathType Leaf)) {
@@ -365,6 +368,11 @@ function Main {
         exit 1
     }
     Write-JobsManagementEvent -State Finished -FeatureIds @() -Message '全部处理完成；可复制日志或关闭面板。'
+}
+# 只编排已授权后台请求，不重复询问或向事件流写入自述。
+function Main {
+    . Initialize-ManagementRequest # 在同一作用域解析计划、路线和停止条件。
+    . Invoke-ManagementOperations # 逐包执行并输出原有机器可读事件与真实结果。
 }
 try { Main } catch {
     [Console]::Error.WriteLine($_.Exception.Message)

@@ -1010,11 +1010,47 @@ function Assert-HarmonyTool {
     }
     Invoke-Tool $File @('-v') -Capture | Out-Null
 }
+# 当前包随附的官方工具适配器提供 Windows argv 和有界进程读取。
+function Invoke-HarmonyProbe {
+    param([string]$File, [string[]]$Arguments, [int]$TimeoutSeconds = 10, [switch]$AllowFailure)
+    $module = Import-Module (Join-Path $PSScriptRoot 'SimulatorCreators/Harmony/Scripts/Common.psm1') -PassThru -DisableNameChecking -Scope Local
+    $result = & $module {
+        param($Executable, $NativeArguments, $Timeout)
+        Invoke-JobsProcess -FilePath $Executable -Arguments $NativeArguments -TimeoutSeconds $Timeout
+    } $File $Arguments $TimeoutSeconds
+    if ($result.ExitCode -ne 0) {
+        if ($AllowFailure) { return }
+        if ($result.StdErr) { Write-Step $result.StdErr.Trim() }
+        $script:Status = $result.ExitCode
+        throw "鸿蒙设备查询失败（退出码 $($result.ExitCode)）：$File"
+    }
+    return ($result.StdOut -split '\r?\n')
+}
+# Windows 启动适配器保留 DevEco 输出，调用方只等待设备就绪。
+function Start-HarmonyEmulatorProcess {
+    param([string]$Emulator, [string[]]$Arguments)
+    $creator = Find-FrontendSimulatorCreator Harmony
+    if (-not $creator) { throw '找不到随包鸿蒙模拟器启动工具，请更新完整的前端开发辅助工具。' }
+    $module = Import-Module (Join-Path (Split-Path -Parent $creator) 'Action.psm1') -PassThru -DisableNameChecking -Scope Local
+    return & $module {
+        param($Executable, $NativeArguments, $LogPrefix)
+        Start-JobsHarmonyEmulator $Executable $NativeArguments $LogPrefix
+    } $Emulator $Arguments $script:LogFile
+}
+function Get-HarmonyAutoPort {
+    param([string]$Emulator, [string]$InstancePath)
+    $creator = Find-FrontendSimulatorCreator Harmony
+    if (-not $creator) { return }
+    $module = Import-Module (Join-Path (Split-Path -Parent $creator) 'Action.psm1') -PassThru -DisableNameChecking -Scope Local
+    return & $module {
+        param($Executable, $Path)
+        Get-JobsHarmonyAutoPort $Executable $Path
+    } $Emulator $InstancePath
+}
 # 读取官方工具返回的实例详情，包含运行中及已经停止的实例。
 function Get-HarmonySimulatorInstances {
     param([string]$Emulator)
-    $result = Invoke-Tool $Emulator @('-list', '-details') -Capture -Quiet
-    $text = ($result.Lines -join "`n").Trim()
+    $text = ((Invoke-HarmonyProbe $Emulator @('-list', '-details')) -join "`n").Trim()
     if ($text -ceq '[Empty]') { return }
     if (-not $text.StartsWith('[') -or -not $text.EndsWith(']')) { throw 'DevEco 模拟器清单格式无法识别。' }
     $items = ConvertFrom-Json -InputObject $text -ErrorAction Stop
@@ -1035,6 +1071,7 @@ function Get-HarmonySimulatorInstances {
         $nested = [string](Get-Field (Get-Field (Get-Field $item 'hw') 'hdc') 'port')
         if ($flat -and $nested -and $flat -cne $nested) { throw "鸿蒙模拟器返回了互相冲突的 HDC 端口：$name" }
         $port = if ($flat) { $flat } else { $nested }
+        if ($port -ieq 'notset') { $port = '' }
         if ($port -and ($port -cnotmatch '^[0-9]{1,5}$' -or [int]$port -lt 1 -or [int]$port -gt 65535)) {
             throw "鸿蒙模拟器返回了无效的 HDC 端口：$name"
         }
@@ -1051,8 +1088,7 @@ function Get-HarmonySimulatorInstances {
 # 仅识别合法 HDC 目标，过滤空清单、提示文本和其它连接状态。
 function Get-OnlineHarmonyDevices {
     param($Tools)
-    $result = Invoke-Tool $Tools.Hdc @('list', 'targets') -Capture -Quiet
-    foreach ($line in $result.Lines) {
+    foreach ($line in @(Invoke-HarmonyProbe $Tools.Hdc @('list', 'targets'))) {
         $targetId = $line.Trim()
         if ($targetId -cmatch '^[A-Za-z0-9_.:\[\]-]+$' -and $targetId -cne '[Empty]') {
             [pscustomobject]@{ Id = $targetId; Virtual = ($targetId -match '^(?:127\.0\.0\.1|localhost|\[::1\]|::1):[0-9]+$') }
@@ -1071,14 +1107,19 @@ function Select-HarmonyDevice {
             if (-not $devices.Count) { Write-Step '未找到已连接的鸿蒙真机，请连接设备并授权调试后刷新。' }
             $choice = Select-Candidate '选择鸿蒙真机' ($devices + $refresh) '' -AlwaysAsk
             if ($choice -ceq $refresh) { continue }
-            if ($choice -cin @(Get-OnlineHarmonyDevices $Tools | Where-Object { -not $_.Virtual } | Select-Object -ExpandProperty Id)) { return $choice }
+            if ($choice -cin @(Get-OnlineHarmonyDevices $Tools | Where-Object { -not $_.Virtual } | Select-Object -ExpandProperty Id)) {
+                return [pscustomobject]@{ Id = $choice; Virtual = $false }
+            }
             Write-Step "所选鸿蒙真机已断开：$choice"
         }
     }
     $create = '新建模拟器…'
     do {
         $instances = @()
-        if ($Tools.Emulator) { $instances = @(Get-HarmonySimulatorInstances $Tools.Emulator) }
+        if ($Tools.Emulator) {
+            Write-Step '正在读取 DevEco 模拟器清单。'
+            $instances = @(Get-HarmonySimulatorInstances $Tools.Emulator)
+        }
         $optionNames = @{}
         foreach ($instance in $instances) {
             $label = $instance.Name
@@ -1098,7 +1139,7 @@ function Select-HarmonyDevice {
         if ($created.Id -cnotin @(Get-OnlineHarmonyDevices $Tools | Where-Object Virtual | Select-Object -ExpandProperty Id)) {
             throw "新建鸿蒙模拟器的 HDC 目标已断开：$($created.Id)"
         }
-        return $created.Id
+        return [pscustomobject]@{ Id = $created.Id; Virtual = $true }
     }
     Assert-HarmonyTool $Tools.Hdc 'HDC'
     $choice = $optionNames[$choice]
@@ -1107,6 +1148,7 @@ function Select-HarmonyDevice {
     if (-not $current -or $current.Path -cne $selected.Path -or $current.Uuid -cne $selected.Uuid) {
         throw "所选鸿蒙模拟器身份已变化：$choice"
     }
+    $startup = $null
     if (-not $current.Running) {
         $arguments = @('-start', $choice, '-instancePath', $selected.Path)
         if ($current.ImageRoot) {
@@ -1116,25 +1158,57 @@ function Select-HarmonyDevice {
             $arguments += '-imageRoot', $current.ImageRoot
         }
         Write-Step "正在启动鸿蒙模拟器 $choice。"
-        Invoke-Tool $Tools.Emulator $arguments | Out-Host
+        $startup = Start-HarmonyEmulatorProcess $Tools.Emulator $arguments
+        Write-Step "DevEco 启动诊断：$($startup.StandardError)"
     }
     Write-Step "正在等待鸿蒙模拟器就绪：$choice"
-    for ($i = 0; $i -lt 60; $i++) {
-        $online = @(Get-HarmonySimulatorInstances $Tools.Emulator)
-        $current = $online | Where-Object { $_.Name -ceq $choice }
-        if (-not $current -or $current.Path -cne $selected.Path -or $current.Uuid -cne $selected.Uuid) {
-            throw "所选鸿蒙模拟器身份已变化：$choice"
-        }
-        if ($current.Running -and $current.Port) {
-            if (@($online | Where-Object { $_.Running -and $_.Port -ceq $current.Port }).Count -ne 1) {
-                throw "多个鸿蒙模拟器共享 HDC 端口 $($current.Port)，无法定位 $choice。"
+    $deadline = [DateTime]::UtcNow.AddSeconds(180)
+    $recoveryExit = 0
+    try {
+        do {
+            if (-not $recoveryExit -and $startup -and $startup.Process.HasExited -and $startup.Process.ExitCode -ne 0) {
+                $exitCode = $startup.Process.ExitCode
+                if ($exitCode -ne 137) {
+                    throw "DevEco 启动进程提前退出（退出码 $exitCode）。诊断：$($startup.StandardError)"
+                }
+                $recoveryExit = $exitCode
+                Write-Step "DevEco 启动进程已退出（退出码 $recoveryExit），等待所选模拟器自行恢复：$choice"
             }
-            $target = '127.0.0.1:' + $current.Port
-            if ($target -cin @(Get-OnlineHarmonyDevices $Tools | Where-Object Virtual | Select-Object -ExpandProperty Id)) { return $target }
+            $online = @(Get-HarmonySimulatorInstances $Tools.Emulator)
+            $current = $online | Where-Object { $_.Name -ceq $choice }
+            if (-not $current -or $current.Path -cne $selected.Path -or $current.Uuid -cne $selected.Uuid) {
+                throw "所选鸿蒙模拟器身份已变化：$choice"
+            }
+            $port = $current.Port
+            $autoPort = -not $port
+            if ($current.Running -and $autoPort) { $port = Get-HarmonyAutoPort $Tools.Emulator $current.Path }
+            if ($current.Running -and $port) {
+                if (@($online | Where-Object { $_.Running -and $_.Name -cne $choice -and $_.Port -ceq $port }).Count) {
+                    throw "多个鸿蒙模拟器共享 HDC 端口 $port，无法定位 $choice。"
+                }
+                $target = '127.0.0.1:' + $port
+                if ($target -cin @(Get-OnlineHarmonyDevices $Tools | Where-Object Virtual | Select-Object -ExpandProperty Id)) {
+                    if (-not $autoPort -and -not $recoveryExit) { return [pscustomobject]@{ Id = $target; Virtual = $true } }
+                    $identity = ((Invoke-HarmonyProbe $Tools.Hdc @('-t', $target, 'shell', 'param', 'get', 'ohos.qemu.hvd.name') 6 -AllowFailure) -join "`n").Trim()
+                    if ($identity -ceq $choice) { return [pscustomobject]@{ Id = $target; Virtual = $true; SimulatorName = $choice } }
+                } else {
+                    Invoke-HarmonyProbe $Tools.Hdc @('tconn', $target) 6 -AllowFailure | Out-Null
+                }
+            }
+            Start-Sleep -Seconds 3
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw "所选鸿蒙模拟器启动超时：$choice"
+    } catch [OperationCanceledException], [System.Management.Automation.PipelineStoppedException] {
+        throw
+    } catch {
+        if ($recoveryExit) {
+            $script:Status = $recoveryExit
+            throw "DevEco 启动进程提前退出（退出码 $recoveryExit），所选模拟器未恢复。$($_.Exception.Message)。诊断：$($startup.StandardError)"
         }
-        Start-Sleep -Seconds 3
+        throw
+    } finally {
+        if ($startup) { $startup.Process.Dispose() }
     }
-    throw "所选鸿蒙模拟器启动超时：$choice"
 }
 # 解析 Stage 声明中的固定字段，避免执行 JSON5 配置。
 function Get-HarmonyIdentifier {
@@ -1144,35 +1218,43 @@ function Get-HarmonyIdentifier {
     if ((Get-Content -LiteralPath $Path -Raw -Encoding UTF8) -match $pattern) { return $Matches[1] }
     throw "无法读取应用声明字段 $Key：$Path"
 }
-# 用工程现有签名部署 HAP，并通过 Stage mainElement 打开应用。
+# 真机需要项目签名，只有所选模拟器可以回退到该产品的未签名调试包。
 function Start-HarmonyApp {
-    param($Tools, [string]$Product, [string]$Device)
-    if ($Device -cnotin @(Get-OnlineHarmonyDevices $Tools | Select-Object -ExpandProperty Id)) {
-        throw "所选鸿蒙设备已断开：$Device"
+    param($Tools, [string]$Product, $Device)
+    $connected = @(Get-OnlineHarmonyDevices $Tools | Where-Object { $_.Id -ceq $Device.Id -and $_.Virtual -eq $Device.Virtual })
+    if ($connected.Count -ne 1) { throw "所选鸿蒙设备已断开或类型发生变化：$($Device.Id)" }
+    $simulatorName = Get-Field $Device 'SimulatorName'
+    if ($simulatorName -and ((Invoke-HarmonyProbe $Tools.Hdc @('-t', $Device.Id, 'shell', 'param', 'get', 'ohos.qemu.hvd.name') 6) -join "`n").Trim() -cne $simulatorName) {
+        throw "所选鸿蒙模拟器身份已变化：$simulatorName"
     }
     $module = Join-Path $script:Root 'entry'
     $output = Join-Path $module "build/$Product/outputs"
-    $signed = @(
-        if ([IO.Directory]::Exists($output)) {
-            Get-ChildItem -LiteralPath $output -File -Filter '*.hap' -Recurse | Where-Object {
-                $_.Name -match '(?:^|[-_])signed\.hap$' -and $_.Name -notmatch 'unsigned\.hap$'
-            }
-        }
-    )
-    if (-not $signed.Count) { throw '未定位到已签名 HAP。请先在 DevEco Studio 为目标设备配置调试签名。' }
-    $hap = Select-Candidate '已签名 HAP' @($signed.FullName) ''
+    $artifacts = @(if ([IO.Directory]::Exists($output)) { Get-ChildItem -LiteralPath $output -File -Filter '*.hap' -Recurse })
+    $candidates = @($artifacts | Where-Object { $_.Name -match '(?:^|[-_])signed\.hap$' })
+    if (-not $candidates.Count) {
+        if (-not $Device.Virtual) { throw '未定位到已签名 HAP。请先在 DevEco Studio 为真机配置调试签名。' }
+        $candidates = @($artifacts | Where-Object { $_.Name -match '(?:^|[-_])unsigned\.hap$' })
+        if (-not $candidates.Count) { throw "未定位到所选模拟器的调试 HAP：$output" }
+    }
+    $hap = Select-Candidate '鸿蒙调试 HAP' @($candidates.FullName) ''
     Assert-RegularPath $hap
     $bundle = Get-HarmonyIdentifier (Join-Path $script:Root 'AppScope/app.json5') 'bundleName'
     $ability = Get-HarmonyIdentifier (Join-Path $module 'src/main/module.json5') 'mainElement'
-    Invoke-Tool $Tools.Hdc @('-t', $device, 'install', '-r', $hap)
-    Invoke-Tool $Tools.Hdc @('-t', $device, 'shell', 'aa', 'start', '-a', $ability, '-b', $bundle, '-m', 'entry')
+    $installation = Invoke-Tool $Tools.Hdc @('-t', $Device.Id, 'install', '-r', $hap) -Capture
+    if (($installation.Lines -join "`n") -notmatch '(?i)\binstall bundle successfully\b') {
+        throw "HDC 未确认 HAP 安装成功：$($Device.Id)"
+    }
+    $launch = Invoke-Tool $Tools.Hdc @('-t', $Device.Id, 'shell', 'aa', 'start', '-a', $ability, '-b', $bundle, '-m', 'entry') -Capture
+    if (($launch.Lines -join "`n") -notmatch '(?i)\bstart ability successfully\b') {
+        throw "HDC 未确认应用启动成功：$bundle/$ability"
+    }
 }
 # 使用工程声明的产品执行 Hvigor，签名沿用项目配置。
 function Invoke-HarmonyAction {
     param([string]$Operation)
     if ($Plan) {
         $detail = switch ($Operation) {
-            run { '选择鸿蒙真机或模拟器后安装并启动已签名 HAP' }
+            run { '选择鸿蒙真机或模拟器后安装并启动调试 HAP，真机要求签名' }
             build { 'OHPM install + Hvigor assembleHap/assembleApp' }
             automation { 'Hvigor tasks' }
             upgrade { 'ohpm update --all' }

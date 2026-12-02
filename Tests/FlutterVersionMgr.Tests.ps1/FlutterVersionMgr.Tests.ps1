@@ -446,6 +446,12 @@ try {
     $offline = @(& $module { param($Cached) Get-JobsFlutterReleaseChoices $Cached '3.19.0' } $cached)
     Assert-Fvm ($offline.Count -eq 1 -and $offline[0].Ready -and $offline[0].Offline -and $offline[0].Label -match '最新未知') '离线仅允许已初始化缓存且最新未知'
     Assert-FvmThrows { & $module { Get-JobsFlutterReleaseChoices @() '' } } '无网络无就绪缓存时停止'
+    if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+        $terminalGuard = ''
+        try { & $module { Select-JobsFzfItems '确认' @('应用') -ConfirmWithSpace } | Out-Null }
+        catch { $terminalGuard = $_.Exception.Message }
+        Assert-Fvm ($terminalGuard -like '*键盘菜单需要完整交互终端*') '重定向输入输出时真实确认菜单禁止继续'
+    }
     & $module {
         function script:Get-JobsFvmToolchain { param($Directory) return [pscustomobject]@{ Fvm = 'fixture.exe'; Fzf = 'fzf-fixture.exe'; Context = [pscustomobject]@{ versionsCachePath = 'fixture-cache'; flutterUrl = 'fixture-source' } } }
         function script:Get-JobsFvmCachedVersions { param($Fvm, $Directory) $script:LastInspection = $Directory; return [pscustomobject]@{ Version = '3.22.0'; Ready = $true; Directory = 'unused' } }
@@ -461,16 +467,24 @@ try {
     Assert-Fvm ($usedInspection -cne $project -and -not [IO.Directory]::Exists($usedInspection)) 'API缓存体检使用项目外影子目录且退出精确清理'
     & $module {
         function script:Select-JobsFlutterVersion { param($Fzf, $Choices, $Directory) return $Choices[0] }
-        function script:Read-Host { param($Prompt) return $script:FinalConfirmationInput }
+        function script:Select-JobsFzfItems {
+            param($Title, $Items, [switch]$ConfirmWithSpace, [switch]$Child)
+            if ($Title -cne '确认当前项目安装/切换（按空格确认）' -or -not $ConfirmWithSpace -or $Child -or
+                $Items.Count -ne 1 -or $Items[0] -cne '应用以上准确版本与写入范围') {
+                throw 'fixture: unexpected Flutter project confirmation menu'
+            }
+            $chosen = if ($script:FinalMenuAction -ceq 'selected') { @($Items[0]) } else { @() }
+            return [pscustomobject]@{ Action = $script:FinalMenuAction; Items = @($chosen) }
+        }
     }
-    foreach ($cancelInput in @('go', ' ', '取消')) {
-        & $module { param($InputText) $script:FinalConfirmationInput = $InputText } $cancelInput
+    foreach ($menuAction in @('cancel', 'empty')) {
+        & $module { param($Action) $script:FinalMenuAction = $Action } $menuAction
         & $module { param($Project) Invoke-JobsFlutterVersionAction $Project } $project
-        Assert-Fvm ((Get-FileHash -LiteralPath (Join-Path $project '.fvmrc')).Hash -ceq $hashBefore) ('最终非空输入取消不写项目：[' + $cancelInput + ']')
+        Assert-Fvm ((Get-FileHash -LiteralPath (Join-Path $project '.fvmrc')).Hash -ceq $hashBefore) ('最终菜单未选中不写项目：' + $menuAction)
     }
     & $module {
         $script:Commands = @()
-        function script:Read-Host { param($Prompt) return '' }
+        $script:FinalMenuAction = 'selected'
         function script:Assert-JobsFvmSymlinkSupport { param($Directory) }
         function script:Invoke-JobsFvmTool {
             param($File, $Arguments, $Directory, [switch]$Visible, $TimeoutSeconds)
@@ -497,7 +511,7 @@ try {
     }
     & $module { param($Project) Invoke-JobsFlutterVersionAction $Project } $project
     $commands = @(& $module { $script:Commands })
-    Assert-Fvm ($commands.Count -eq 3 -and $commands[0] -ceq 'api context --compress' -and $commands[1] -ceq 'use 3.22.0 --skip-pub-get --skip-setup' -and $commands[2] -ceq 'flutter --version --machine') '最终回车执行离线缓存切换并复核，不安装/联网pub'
+    Assert-Fvm ($commands.Count -eq 3 -and $commands[0] -ceq 'api context --compress' -and $commands[1] -ceq 'use 3.22.0 --skip-pub-get --skip-setup' -and $commands[2] -ceq 'flutter --version --machine') '明确选择应用后执行离线缓存切换并复核，不安装/联网pub'
     $finalConfig = Get-Content -LiteralPath (Join-Path $project '.fvmrc') -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-Fvm ($finalConfig.custom.nested.keep -ceq 'retained' -and $finalConfig.flavors.staging -ceq '3.16.0') 'FVM序列化丢弃的原有字段已补回'
     Assert-Fvm (@($commands | Where-Object { $_ -match '^global|pub get' }).Count -eq 0) '不设置全局版本或获取项目依赖'
@@ -508,7 +522,7 @@ try {
     }
     & $module { param($Project) Invoke-JobsFlutterVersionAction $Project } $project
     $installCommands = @(& $module { $script:Commands })
-    Assert-Fvm ($installCommands.Count -eq 4 -and $installCommands[1] -ceq 'install 3.22.0 --skip-pub-get' -and $installCommands[2] -ceq 'use 3.22.0 --skip-pub-get --skip-setup') '最终回车执行未缓存版本安装后绑定精确版本'
+    Assert-Fvm ($installCommands.Count -eq 4 -and $installCommands[1] -ceq 'install 3.22.0 --skip-pub-get' -and $installCommands[2] -ceq 'use 3.22.0 --skip-pub-get --skip-setup') '明确选择应用后安装未缓存版本并绑定精确版本'
     $beforeConcurrent = (Get-FileHash -LiteralPath (Join-Path $project '.fvmrc')).Hash
     & $module {
         $script:Commands = @()

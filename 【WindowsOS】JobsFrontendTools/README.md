@@ -51,6 +51,7 @@ powershell.exe -NoProfile -File .\Support\JobsFrontendTools.ps1 -Kind rn -Action
 - 用「从终端运行项目」直接启动 uni-app H5 开发脚本时，Vite 就绪后用默认浏览器打开实际服务地址。端口冲突时使用 Vite 重新分配的端口。终端继续运行开发服务，脚本已声明的浏览器选项仍由工程控制。
 - JavaScript、Vue 3 等 Web 工程和 uni-app H5 启动开发服务前，终端会显示「温馨提示」。开发服务在当前终端前台运行，继续使用页面时可最小化终端，关闭窗口会停止服务。需要结束时，在终端按 `Ctrl+C`。
 - 鸿蒙缺少工具时，可从镜像目录准备匹配 Windows 的工具链，用 `JOBS_HARMONY_CLT_HOME` 指向解压目录。[命令行工具镜像目录](https://libsdl.org/harmonyos-devtools/) · [华为工具说明](https://developer.huawei.com/consumer/cn/deveco-studio/resources/)
+- 鸿蒙模拟器启动进程以 `137` 退出时，脚本在本轮时限内核对 DevEco 是否恢复了所选实例。HDC 确认同一设备后继续构建，恢复失败时显示原退出码和诊断日志。
 
 实现入口、发布资源和验证范围见 [Scripts/README.md](./Scripts/README.md)。
 

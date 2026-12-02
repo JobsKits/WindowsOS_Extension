@@ -28,7 +28,7 @@ If Err.Number <> 0 Then
     MsgBox Err.Description, vbCritical, "Jobs Management"
     WScript.Quit 1
 End If
-' Quote literal WScript arguments without changing their contents.
+' Quote one argument without changing its text.
 Function Quote(value)
     Quote = Chr(34) & value & Chr(34)
 End Function

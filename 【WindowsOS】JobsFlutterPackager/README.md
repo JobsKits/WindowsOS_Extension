@@ -67,7 +67,7 @@
 
 ## 二、<span id="build">运行、参数与产物</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-选择器依赖健康的 fzf。Android 需要 [**Flutter**](https://flutter.dev/) SDK、完整 JDK 17、Android SDK 及项目 `android/gradlew.bat`。缺失或损坏的 fzf 在本次流程安装／修复并复检；平台、产物和最终构建确认逐层返回，最终默认取消，取消不运行 pub get 或 build。优先使用 `.fvm/flutter_sdk/bin/flutter.bat`；已有 FVM 绑定但 SDK 不完整就停止，不隐式切换全局版本。
+选择器依赖健康的 fzf。Android 需要 [**Flutter**](https://flutter.dev/) SDK、完整 JDK 17、Android SDK 及项目 `android/gradlew.bat`。缺失或损坏的 fzf 在本次流程安装／修复并复检；平台、产物和最终构建确认逐层返回。最终选中构建项后按空格确认，取消时不会运行 pub get 或 build。优先使用 `.fvm/flutter_sdk/bin/flutter.bat`；已有 FVM 绑定但 SDK 不完整就停止，不隐式切换全局版本。
 
 默认 `release`，环境变量 `BUILD_MODE` 支持 `release / debug / profile`，Android 的 `FLAVOR` 指定 flavor；两者只影响本次构建。底层 `Invoke-JobsPackagerBuild` 同时支持 `-Mode` / `-Flavor` 参数，显式参数优先。flavor 以英文字母开头，后续仅允许字母、数字、下划线和连字符。Android 的 Java 17 只设置当前进程和子进程，构建后恢复。使用 Flutter 自身输出持续显示进度并同步写日志。
 
@@ -105,6 +105,6 @@ HAP / APP 从 `build/ohos/` 及 `ohos/build`、各模块构建目录的 `outputs
 **同名脚本包：** [Manage.vbs](./Manage.vbs/README.md)。源码路径与发布目录的 flat 资源名分开维护。
 <!-- /JOBS_SOURCE_SCRIPT_PACKAGES -->
 
-**键盘选择依赖：** 仅实际进入多项选择或最终执行确认时准备 fzf；健康路径、版本和真实选项探针通过就复用。缺失或损坏时沿当前流程调用当前用户 WinGet 安装／修复并刷新本进程 PATH；App Installer 缺失时仅打开一次官方界面并等待本流程复检，许可与系统权限由本人处理。网络失败持续重试至成功或 Ctrl+C；明确权限、磁盘、许可、版本阻塞停止。选择器不继承用户执行选项；默认取消，↑／↓／Tab 导航，← 返回真正上一层，Esc／Ctrl+C 取消。未进入选择、单一可复用目标、只读检查和管理 GUI 不因此安装依赖。
+**键盘选择依赖：** 仅实际进入多项选择或最终执行确认时准备 fzf；健康路径、版本和真实选项探针通过就复用。缺失或损坏时沿当前流程调用当前用户 WinGet 安装／修复并刷新本进程 PATH；App Installer 缺失时仅打开一次官方界面并等待本流程复检，许可与系统权限由本人处理。网络失败持续重试至成功或 Ctrl+C；明确权限、磁盘、许可、版本阻塞停止。选择器不继承用户执行选项。↑／↓／Tab 导航，← 返回上一层，Esc／Ctrl+C 取消。未进入选择、单一可复用目标、只读检查和管理 GUI 不因此安装依赖。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>
