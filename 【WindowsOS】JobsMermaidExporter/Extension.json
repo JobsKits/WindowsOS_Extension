@@ -1,0 +1,13 @@
+{
+  "Id": "mermaid-export",
+  "Name": "JobsMermaidExporter",
+  "Label": "🧜 导出 Mermaid 图",
+  "Description": "从桌面选择来源，或直接导出所选 .md 文档中的图。",
+  "DirectoryOnly": false,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "Invoke.ps1",
+    "SelectionPanel.psm1"
+  ]
+}

@@ -50,30 +50,55 @@ function Invoke-JobsFzfProcess {
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = [bool]$Probe
-    $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $utf8 = New-Object Text.UTF8Encoding($false, $true)
     if ($Probe) { $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false) }
     foreach ($key in @('FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE', 'FZF_DEFAULT_COMMAND')) { [void]$start.EnvironmentVariables.Remove($key) }
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $start
+    $reader = $null
     try {
-        [void]$process.Start()
-        $outputTask = $process.StandardOutput.ReadToEndAsync()
+        # Framework 在创建子进程时用当前控制台编码初始化 stdin，恢复后再写真实输入。
+        if ($null -ne $start.PSObject.Properties['StandardInputEncoding']) {
+            $start.StandardInputEncoding = $utf8
+            [void]$process.Start()
+        } else {
+            $previousInputEncoding = [Console]::InputEncoding
+            try {
+                [Console]::InputEncoding = $utf8
+                [void]$process.Start()
+            } finally { [Console]::InputEncoding = $previousInputEncoding }
+        }
+        $reader = New-Object IO.StreamReader($process.StandardOutput.BaseStream, $utf8, $false)
+        $outputTask = $reader.ReadToEndAsync()
         $errorTask = if ($Probe) { $process.StandardError.ReadToEndAsync() } else { $null }
-        $inputWriter = New-Object IO.StreamWriter($process.StandardInput.BaseStream, (New-Object Text.UTF8Encoding($false)))
-        $inputWriter.NewLine = "`n"
-        try { foreach ($line in $InputLines) { $inputWriter.WriteLine($line) } } finally { $inputWriter.Dispose() }
+        $input = $process.StandardInput.BaseStream
+        $inputFailure = $null
+        try {
+            if ($InputLines.Count -gt 0) {
+                $bytes = $utf8.GetBytes(($InputLines -join "`n") + "`n")
+                $input.Write($bytes, 0, $bytes.Length)
+            }
+        } catch [IO.IOException] { $inputFailure = $_ }
+        finally { $input.Close() }
         if ($Probe) {
             if (-not $process.WaitForExit(10000)) {
                 $process.Kill(); $process.WaitForExit()
                 return [pscustomobject]@{ Code = 124; Lines = @(); Error = 'fzf 健康探针超时（10 秒）。' }
             }
         } else { $process.WaitForExit() }
+        $code = $process.ExitCode
+        # 选择或取消可能早于 stdin 写完，已知结束码仍需交由选择器校验返回内容。
+        if ($null -ne $inputFailure -and $code -notin @(0, 1, 130)) { throw $inputFailure }
         $output = $outputTask.GetAwaiter().GetResult()
         $errorText = if ($errorTask) { $errorTask.GetAwaiter().GetResult() } else { '' }
         $lines = @()
-        if ($output.Length -gt 0) { $lines = @($output.Replace("`r`n", "`n").TrimEnd([char]10) -split "`n") }
-        return [pscustomobject]@{ Code = $process.ExitCode; Lines = $lines; Error = $errorText }
+        if ($output.Length -gt 0) {
+            $lines = @([regex]::Split($output, '\r?\n'))
+            if ($output.EndsWith("`n")) { $lines = @($lines | Select-Object -First ($lines.Count - 1)) }
+        }
+        return [pscustomobject]@{ Code = $code; Lines = $lines; Error = $errorText }
     } finally {
+        if ($null -ne $reader) { $reader.Dispose() }
         try { if ($process.Id -gt 0 -and -not $process.HasExited) { $process.Kill(); $process.WaitForExit() } } catch { }
         $process.Dispose()
     }
@@ -86,7 +111,7 @@ function Test-JobsFzfPath {
         $version = Invoke-JobsFzfProcess $Path @('--version') -Probe
         if ($version.Code -ne 0) { return $false }
         $marker = '__JOBS_FZF_HEALTH__'
-        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
+        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
         return ($probe.Code -eq 0 -and $probe.Lines.Count -gt 0 -and $probe.Lines[-1] -ceq "P`t$marker")
     } catch [Management.Automation.PipelineStoppedException] { throw } catch { return $false }
 }
@@ -247,14 +272,17 @@ function Select-JobsFzfItems {
         $confirmKey = if ($ConfirmWithSpace) { '空格确认' } else { '回车确认' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；$confirmKey；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
-        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
+        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
         $result = Invoke-JobsFzfProcess $fzf $arguments @($rows)
         $lines = @($result.Lines)
         $query = if ($lines.Count -gt 0) { [string]$lines[0] } else { '' }
         $key = if ($lines.Count -gt 1) { [string]$lines[1] } else { '' }
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
-        if ($key -ceq 'left') { return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() } }
+        if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
+            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
+        }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($result.Code -ne 0) { throw ('fzf 选择失败，退出码：' + $result.Code) }
         $record = if ($lines.Count -eq 3) { [string]$lines[2] } else { '' }
@@ -449,11 +477,12 @@ Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
 
 # 展示与日志使用脱敏副本，不改写业务参数。
 function Write-JobsRollbackMessage {
-    param([string]$Message)
+    param([string]$Message, [switch]$Success)
     $Message = $Message -replace '\x1b\][^\x07]*(?:\x07|\x1b\\)', '' -replace '\x1b\[[0-?]*[ -/]*[@-~]', ''
     $Message = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@' -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]' -replace '(?im)((?:token|password|secret|authorization)\s*[:=]\s*)\S+', '$1[已省略]'
     $safe = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@' -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
-    Write-JobsEnterChoiceText $safe
+    if ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+    else { Write-JobsEnterChoiceText $safe }
     Write-JobsLog $safe
 }
 # 元数据与工作树都拒绝链接，避免回退越过用户所选边界。
@@ -610,7 +639,10 @@ function Select-JobsRollbackEntry {
 # 单独解析选择结果，任何列表外返回都不能进入业务。
 function ConvertFrom-JobsRollbackSelection {
     param([string[]]$Lines, [int]$ExitCode, [string[]]$Entries, [switch]$Back)
-    if ($Back -and @($Lines).Count -gt 0 -and $Lines[0] -ceq 'left') { return @{ Action='Back'; Value='' } }
+    if ($Back -and @($Lines).Count -gt 0 -and $Lines[0] -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
+        if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+        return @{ Action='Back'; Value='' }
+    }
     if ($ExitCode -in @(1,130)) { return @{ Action='Cancel'; Value='' } }
     if ($ExitCode -ne 0) { throw ('fzf 选择失败，退出码：' + $ExitCode) }
     if ($Back -and @($Lines).Count -gt 0) { $Lines = @($Lines | Select-Object -Skip 1) }
@@ -667,7 +699,7 @@ function Invoke-JobsRollbackSoft {
     Write-JobsRollbackMessage ('soft 本地回退到 ' + $Description + ' [' + $Commit + ']；保留工作区和索引，其它远端可能已经包含这些提交。')
     Assert-JobsRollbackContext $Context
     [void](Invoke-JobsRollbackGit $Context.Git $Context.Root @('reset','--soft',$Commit))
-    Write-JobsRollbackMessage 'soft 回退完成。'
+    Write-JobsRollbackMessage 'soft 回退完成。' -Success
     Write-JobsRollbackStaged $Context
 }
 # 摘要保护确认期间的索引、已跟踪变化和未跟踪状态。
@@ -689,18 +721,18 @@ function Invoke-JobsRollbackHard {
     $fixed = Get-JobsRollbackValue $Context @('rev-parse','--verify',($Commit + '^{commit}'))
     $before = Get-JobsRollbackHardState $Context
     Write-JobsRollbackMessage ('仓库：' + $Context.Root + '；hard 回退到 ' + $Description + ' [' + $fixed + ']。已跟踪修改会丢失；阻挡目标检出的未跟踪路径也可能被 Git 删除。子模块工作树不递归重置。')
-    $answer = Read-JobsRollbackInput '输入 YES 执行；回车、其它输入或输入结束取消'
+    $answer = Read-JobsRollbackInput '输入全大写 YES 并回车执行，直接回车、其它输入或输入结束取消'
     if ($answer -cne 'YES') { Write-JobsRollbackMessage '已取消 hard 回退。'; return }
     Assert-JobsRollbackContext $Context
     if ((Get-JobsRollbackHardState $Context) -cne $before) { throw '确认期间索引或工作区已变化；未执行 hard 回退。' }
     Assert-JobsRollbackContext $Context
     [void](Invoke-JobsRollbackGit $Context.Git $Context.Root @('reset','--hard','--no-recurse-submodules',$fixed))
-    Write-JobsRollbackMessage ('hard 回退完成：' + $fixed)
+    Write-JobsRollbackMessage ('hard 回退完成：' + $fixed) -Success
 }
 # 读取终端确认；不使用 eval 或脚本拼接解释用户输入。
 function Read-JobsRollbackInput {
     param([string]$Prompt)
-    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
     return [Console]::ReadLine()
 }
 # 六种模式与目标选择组成明确的两级循环，返回重新进入真实上层。

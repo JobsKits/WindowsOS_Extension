@@ -162,21 +162,33 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 # 无会话时保持 CLI 可独立运行，不产生旁路文件。
 function Set-JobsSetupProgress {
- param([string]$Node,[ValidateSet('pending','running','waiting','done','failed','skipped')][string]$State,[string]$Detail='',[string]$Version='')
+ param([string]$Node,[ValidateSet('pending','running','waiting','done','succeeded','failed','skipped','attention')][string]$State,[string]$Detail='',[string]$Version='',[switch]$UserInput)
  if($Node-ne'overall'-and$State-in@('running','waiting')){$script:activeNode=$Node}
  if (-not $env:JOBS_SETUP_SESSION) { return }
  $file=Join-Path $env:JOBS_SETUP_SESSION 'events.jsonl'
  $event=[ordered]@{time=(Get-Date).ToString('o');node=$Node;state=$State;detail=$Detail}
+ if ($UserInput) { $event['userInput']=$true }
  if(-not[string]::IsNullOrWhiteSpace($Version)){$event['version']=$Version}
  [IO.File]::AppendAllText($file,($event|ConvertTo-Json -Compress)+[Environment]::NewLine,(New-Object Text.UTF8Encoding($false)))
 }
-# 统一绑定输入等待状态，输入只在原始控制台进行。
+# 只标记真实交互区间。自动选项、版本查询、工具下载和故障提示照常计时。
+function Invoke-JobsSetupDecision {
+    param([string]$Prompt, [scriptblock]$Reader, [string]$Node=(Get-JobsSetupActiveNode))
+    if (-not $Node) { $Node='overall' }
+    Set-JobsSetupProgress $Node waiting $Prompt -UserInput
+    try { return & $Reader }
+    finally { Set-JobsSetupProgress $Node running '终端已收回控制' -UserInput }
+}
+
 function Read-JobsSetupInput {
- param([string]$Prompt,[string]$Node='run.arguments')
- Set-JobsSetupProgress $Node waiting $Prompt
- $value=Read-JobsEnterChoiceHost $Prompt
- Set-JobsSetupProgress $Node running '已收到输入'
- return $value
+    param([string]$Prompt, [string]$Node='run.arguments', [switch]$HarmonyQuery)
+    Invoke-JobsSetupDecision $Prompt {
+        if ($HarmonyQuery) {
+            Write-JobsEnterChoiceText ($Prompt+'：') -NoNewline -ForegroundColor Green
+            return Read-Host
+        }
+        return Read-JobsEnterChoiceHost $Prompt
+    } $Node
 }
 # 唯一工具版本源；损坏或缺失时明确标未检测，不伪造版本。
 function Get-JobsSetupVersion {
@@ -195,4 +207,4 @@ function Get-JobsSetupDetectedVersion {
 }
 # 返回当前真实子步骤，供等待/失败显示关联。
 function Get-JobsSetupActiveNode { if(Get-Variable activeNode -Scope Script -ErrorAction SilentlyContinue){return $script:activeNode};return $null }
-Export-ModuleMember -Function Set-JobsSetupProgress,Read-JobsSetupInput,Get-JobsSetupActiveNode,Get-JobsSetupVersion,Get-JobsSetupDetectedVersion
+Export-ModuleMember -Function Set-JobsSetupProgress,Invoke-JobsSetupDecision,Read-JobsSetupInput,Get-JobsSetupActiveNode,Get-JobsSetupVersion,Get-JobsSetupDetectedVersion

@@ -166,7 +166,7 @@ Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
 
 function Read-JobsRepairInput {
     param([string]$Prompt)
-    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
     $answer = [Console]::ReadLine()
     if ($null -eq $answer) { throw '输入已结束，停止操作。' }
     return $answer
@@ -174,7 +174,7 @@ function Read-JobsRepairInput {
 function Confirm-JobsRepairDanger {
     param([string]$Description)
     Write-Host $Description -ForegroundColor Yellow
-    return (Read-JobsRepairInput '输入精确 YES 继续，其它输入取消') -ceq 'YES'
+    return (Read-JobsRepairInput '输入全大写 YES 并回车继续，其它输入或输入结束取消') -ceq 'YES'
 }
 function Get-JobsRepairTool {
     param([ValidateSet('adb', 'emulator')][string]$Name, [switch]$Optional)

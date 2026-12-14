@@ -317,7 +317,7 @@ try {
     $plain = "name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n"
     [IO.File]::WriteAllText($pubspec, $plain)
     foreach ($kind in @('Doctor', 'Codegen')) {
-        $package = Join-Path $root ('JobsFlutter' + $kind)
+        $package = Join-Path $root ('【WindowsOS】JobsFlutter' + $kind)
         $action = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
         $modules += $action
         $fixtures = Get-Content -LiteralPath (Join-Path ${script:JobsLayoutFlutterDoctorCodegenTestsRoot} 'Fixtures/FlutterRunnerPubspec.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -348,8 +348,12 @@ try {
         }
         $manifest = Get-Content -LiteralPath (Join-Path $package 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         $plan = @(& $installer { param($Manifest, $Release) Get-JobsPackageRegistryPlan $Manifest $Release 'powershell.exe' } $manifest $release)
-        Assert-Flutter ($plan.Count -eq 4 -and @($plan | Where-Object { $_.Key -match '\\shell\\' }).Count -eq 0) ($kind + ' 仅原生动态菜单与独立 CLSID')
-        Assert-Flutter ($plan[3].InProcServer -eq (Join-Path $release ('bin/JobsFlutter' + $kind + 'ContextMenu.dll'))) ($kind + ' COM 使用自身 DLL')
+        $handlers = @('Directory', 'Directory\Background', 'Drive', 'lnkfile') | ForEach-Object {
+            'Software\Classes\' + $_ + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $manifest.Id
+        }
+        $server = @($plan | Where-Object { $_.Key -clike 'Software\Classes\CLSID\{*}' })
+        Assert-Flutter ($plan.Count -eq 5 -and $server.Count -eq 1 -and @($handlers | Where-Object { $_ -cnotin $plan.Key }).Count -eq 0) ($kind + ' 仅四个动态菜单与独立 CLSID')
+        Assert-Flutter ($server[0].InProcServer -eq (Join-Path $release ('bin/JobsFlutter' + $kind + 'ContextMenu.dll'))) ($kind + ' COM 使用自身 DLL')
         $cpp = Get-Content -LiteralPath (Join-Path $package 'Scripts/ContextMenu.cpp') -Raw -Encoding UTF8
         Assert-Flutter ($cpp.Contains('L"' + $manifest.Label + '"') -and $cpp.Contains('DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0) == 1')) ($kind + ' 菜单标签与单选门禁')
         $check = Get-Content -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package 'Scripts/Check.ps1')) -Raw -Encoding UTF8

@@ -373,7 +373,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Git fixture commit failed' }
     $commit = & $git -C $origin rev-parse HEAD
     $taglessOrigin = Join-Path $temporary 'tagless-origin'
-    & $git clone --quiet --no-tags ([Uri]::new($origin, [UriKind]::Absolute).AbsoluteUri) $taglessOrigin
+    & $git clone --quiet --no-local --no-tags $origin $taglessOrigin
     if ($LASTEXITCODE -ne 0) { throw 'Git fixture tagless origin failed' }
     & $git -C $origin -c user.name=Fixture -c user.email=fixture@example.invalid tag -a $tag -m release
     if ($LASTEXITCODE -ne 0) { throw 'Git fixture tag failed' }
@@ -381,7 +381,7 @@ try {
     $tagObject = & $git -C $origin rev-parse $tagRef
     & $module {
         param($Origin)
-        $script:FixtureOrigin = [Uri]::new($Origin, [UriKind]::Absolute).AbsoluteUri
+        $script:FixtureOrigin = $Origin
         $script:FixtureFetches = 0
         function script:Invoke-JobsHarmonyGit {
             param($Git,$Arguments,$Directory,$TimeoutSeconds,[switch]$LiveCapture,[switch]$AllowMissingObject)
@@ -423,12 +423,11 @@ try {
     Assert-HarmonySdk ([IO.File]::Exists($versionFile)) 'unknown version JSON from a different revision is retained'
     $fallbackCache = Join-Path $temporary 'fallback-tag-cache'
     $noTagCache = Join-Path $temporary 'no-tag-object-cache'
-    $originUri = [Uri]::new($taglessOrigin, [UriKind]::Absolute).AbsoluteUri
     $officialOrigin = & $module { $script:HarmonyRepository }
     foreach ($testCache in @($fallbackCache, $noTagCache)) {
         $testSdk = Join-Path (Join-Path $testCache 'versions') $choice.Version
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $testSdk))
-        & $git clone --quiet --no-tags --depth 1 $originUri $testSdk
+        & $git clone --quiet --no-local --no-tags --depth 1 $taglessOrigin $testSdk
         if ($LASTEXITCODE -ne 0) { throw 'tagless Git fixture clone failed' }
         & $git -C $testSdk remote set-url origin $officialOrigin
         if ($LASTEXITCODE -ne 0) { throw 'Git fixture origin update failed' }

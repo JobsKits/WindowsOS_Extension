@@ -3,7 +3,7 @@
 Clean.ps1 | JobsDiskSpaceInfo 独立 Windows 清理
 Created by Jobs on 2026年11月15日，星期日.
 用途：终端内选择当前用户缓存、历史、失效开发登记、明确工程的构建 App 输出，或 Android 模拟器缓存与鸿蒙模拟器日志；用户缓存默认聚焦首行全选，次行可跳过。
-交互：先显示自述，回车后选择扫描范围。Enter勾选，Space提交已有选择；无勾选时提交当前行，无匹配时等待。最终范围确认支持←返回重新选择，常规清理默认取消。
+交互：先显示自述，回车后选择扫描范围。多个兼容 DevEco Emulator 支持全选、跳过或逐项勾选。Enter勾选，Space提交已有选择；无勾选时提交当前行，无匹配时等待。←回到上一页，最终范围仍需确认，常规清理默认取消。
 影响：点击菜单仅打开本脚本；预览、取消不清理，执行前列范围并默认取消。
 恢复：历史、开发快捷方式、AVD 登记和构建 App 先保存可核对备份；缓存直接删除。
 失败：开发阶段失败仍进入常规清理；常规回车只重试失败项，已变化或无法复核的项目保护保留并计入未完成，非空或输入结束停止。
@@ -271,7 +271,8 @@ $script:CleanLog = $null
 # 本轮日志与终端同时输出；不将终端颜色写入日志。
 function Write-CleanMessage {
     param([string]$Text, [ConsoleColor]$Color = [ConsoleColor]::Gray)
-    Write-Host $Text -ForegroundColor $Color
+    if (Test-CleanPromptAnsi) { Write-Host $Text -ForegroundColor $Color }
+    else { Write-Host $Text }
     if ($script:CleanLog) { [IO.File]::AppendAllText($script:CleanLog, $Text + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false))) }
 }
 # 仅在真实交互且宿主明确支持VT时使用ANSI，NO_COLOR只检查是否存在。
@@ -291,20 +292,16 @@ function Test-CleanPromptAnsi {
             -not $Capabilities.ErrorRedirected -and -not $Capabilities.NoColorPresent -and $Capabilities.PlainOutput -ne '1' -and
             $Capabilities.Term -ine 'dumb' -and -not $Capabilities.SourceTree -and $Capabilities.VirtualTerminal)
 }
-# 分别呈现询问正文和两种输入选项，分隔符前复位，数据与输入语义保持独立。
+# 选项和分隔符属于同一段询问，读取前恢复终端默认样式。
 function Format-CleanPrompt {
     param([string]$Question, [string]$EnterOption = '', [string]$TextOption = '', [bool]$Ansi = $false)
-    $esc = [string][char]27
-    $body = $Question
-    $separator = ''
-    if ($Question.EndsWith('：') -or $Question.EndsWith(':')) { $body = $Question.Substring(0, $Question.Length - 1); $separator = $Question.Substring($Question.Length - 1) }
-    if ($Ansi) { $body = $esc + '[1;36m' + $body + $esc + '[0m' }
-    $body += $separator
-    if ($EnterOption -eq '' -and $TextOption -eq '') { return $body }
-    $enter = $EnterOption
-    $text = $TextOption
-    if ($Ansi) { $enter = $esc + '[1;32m' + $enter + $esc + '[0m'; $text = $esc + '[1;31m' + $text + $esc + '[0m' }
-    return ($body + '[' + $enter + ' / ' + $text + ']：')
+    $prompt = $Question
+    if ($EnterOption -ne '' -or $TextOption -ne '') {
+        $prompt += '[' + $EnterOption + ' / ' + $TextOption + ']：'
+    }
+    if (-not $Ansi) { return $prompt }
+    $escape = [string][char]27
+    return $escape + '[1;31m' + $prompt + $escape + '[0m'
 }
 # 终端按能力展示询问，日志只追加同一提示的纯文本副本，不负责读取输入。
 function Write-CleanPrompt {
@@ -582,7 +579,7 @@ function Invoke-CleanHarmonyQuery {
 }
 
 function Get-CleanHarmonyEmulator {
-    param($Context)
+    param($Context, [switch]$ListCompatible)
     $candidates = @()
     $required = $env:HARMONY_EMULATOR_BIN
     if ($required) {
@@ -616,14 +613,18 @@ function Get-CleanHarmonyEmulator {
         } catch [Management.Automation.PipelineStoppedException] { throw }
         catch { continue }
     })
-    if ($compatible.Count -gt 1) { throw '发现多个兼容 DevEco Emulator，请用 HARMONY_EMULATOR_BIN 指定一个。' }
-    if ($compatible.Count -ne 1) { throw '未找到具备实例详情能力的 DevEco Emulator，请检查现有 DevEco 或 HARMONY_EMULATOR_BIN。' }
-    return $compatible[0]
+    if ($compatible.Count -eq 0) { throw '未找到具备实例详情能力的 DevEco Emulator，请检查现有 DevEco 或 HARMONY_EMULATOR_BIN。' }
+    if ($compatible.Count -gt 1 -and -not $ListCompatible) {
+        throw '发现多个兼容 DevEco Emulator，请进入交互选择或用 HARMONY_EMULATOR_BIN 指定一个。'
+    }
+    return $compatible
 }
 
 # 只接受 DevEco 实例自身的 log / logs 目录，保留共享目录、镜像和实例目录。
 function Get-CleanHarmonyLogTargets {
     param([string]$Emulator, $Notes)
+    $Emulator = Assert-CleanPath $Emulator ([IO.Path]::GetDirectoryName($Emulator))
+    if (-not [IO.File]::Exists($Emulator)) { throw ('DevEco Emulator 已不可用，日志保留：' + $Emulator) }
     $text = Invoke-CleanHarmonyQuery $Emulator '-list -details'
     if ($text -ceq '[Empty]') { return }
     if (-not ($text.StartsWith('[') -or $text.StartsWith('{'))) { throw 'DevEco Emulator 实例详情格式未知，日志保留。' }
@@ -708,7 +709,8 @@ function Get-CleanStaleShortcuts {
 }
 # 各类别只生成准确清单，读取不创建日志、备份或修改文件。
 function Get-CleanPlan {
-    param($Context, [string]$Kind, [string]$Project = '')
+    param($Context, [string]$Kind, [string]$Project = '',
+          [string[]]$HarmonyEmulators)
     $entries = New-Object 'Collections.Generic.List[object]'
     $notes = New-Object 'Collections.Generic.List[string]'
     switch ($Kind) {
@@ -787,16 +789,25 @@ function Get-CleanPlan {
         }
         'harmony-logs' {
             try {
-                $emulator = Get-CleanHarmonyEmulator $Context
-                foreach ($device in @(Get-CleanHarmonyLogTargets $emulator $notes)) {
-                    $guard = [pscustomobject]@{ Platform = 'HarmonyOS'; Emulator = $emulator; Device = $device }
-                    foreach ($file in Get-ChildItem -LiteralPath $device.Logs -Force -File -ErrorAction Stop) {
-                        if ($file.Name -match '\.log(?:\.[0-9]+)?$') {
-                            Add-CleanCandidate $entries $notes $file.FullName $device.Logs $false -Simulator $guard
+                if (-not $HarmonyEmulators) { $HarmonyEmulators = @(Get-CleanHarmonyEmulator $Context) }
+                $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                foreach ($emulator in $HarmonyEmulators) {
+                    try {
+                        foreach ($device in @(Get-CleanHarmonyLogTargets $emulator $notes)) {
+                            $guard = [pscustomobject]@{ Platform = 'HarmonyOS'; Emulator = $emulator; Device = $device }
+                            foreach ($file in Get-ChildItem -LiteralPath $device.Logs -Force -File -ErrorAction Stop) {
+                                if ($file.Name -notmatch '\.log(?:\.[0-9]+)?$' -or $paths.Contains($file.FullName)) { continue }
+                                $currentCount = $entries.Count
+                                Add-CleanCandidate $entries $notes $file.FullName $device.Logs $false -Simulator $guard
+                                if ($entries.Count -gt $currentCount) { [void]$paths.Add($file.FullName) }
+                            }
                         }
-                    }
+                    } catch [Management.Automation.PipelineStoppedException] { throw }
+                    catch [OperationCanceledException] { throw }
+                    catch { $notes.Add($emulator + '：' + $_.Exception.Message) }
                 }
             } catch [Management.Automation.PipelineStoppedException] { throw }
+            catch [OperationCanceledException] { throw }
             catch { $notes.Add($_.Exception.Message) }
         }
         'shortcuts' { foreach ($link in @(Get-CleanStaleShortcuts $Context)) { Add-CleanCandidate $entries $notes $link.Path $Context.Profile $true $link.Target } }
@@ -843,7 +854,6 @@ function Assert-CleanSimulatorEntry {
         }
     } else {
         $notes = New-Object 'Collections.Generic.List[string]'
-        [void](Assert-CleanPath $guard.Emulator ([IO.Path]::GetDirectoryName($guard.Emulator)))
         $current = @(Get-CleanHarmonyLogTargets $guard.Emulator $notes | Where-Object { $_.Uuid -ceq $guard.Device.Uuid })
         if ($current.Count -ne 1 -or (ConvertTo-Json -InputObject $current[0] -Compress) -cne (ConvertTo-Json -InputObject $guard.Device -Compress)) {
             throw '鸿蒙实例身份、日志目录或运行状态已变化，日志保留。'
@@ -896,17 +906,28 @@ function Invoke-CleanPlan {
         [Collections.Generic.List[object]]$FailedEntries = $null,
         [Collections.Generic.List[object]]$ProtectedEntries = $null
     )
-    $fresh = Get-CleanPlan $Context $Plan.Kind $Plan.Project
     $entries = $Plan.Entries
+    $selectedOnly = $null -ne $Plan.PSObject.Properties['SelectedOnly'] -and $Plan.SelectedOnly
+    if ($Plan.Kind -eq 'harmony-logs' -and $entries.Count -gt 0) {
+        $freshEntries = @(foreach ($origin in ($entries | Group-Object { $_.Simulator.Emulator })) {
+            $sourcePlan = Get-CleanPlan $Context $Plan.Kind $Plan.Project -HarmonyEmulators @($origin.Name)
+            if ($selectedOnly) {
+                $sourcePlan.Entries | Where-Object { $_.Path -cin @($origin.Group.Path) }
+            } else {
+                $sourcePlan.Entries
+            }
+        })
+    } else {
+        $freshEntries = (Get-CleanPlan $Context $Plan.Kind $Plan.Project).Entries
+        if ($selectedOnly) { $freshEntries = @($freshEntries | Where-Object { $_.Path -cin @($entries.Path) }) }
+    }
     if ($null -eq $ProtectedEntries) {
-        $previous = ConvertTo-Json -InputObject $entries -Depth 5 -Compress
-        if ($null -ne $Plan.PSObject.Properties['SelectedOnly'] -and $Plan.SelectedOnly) {
-            $freshEntries = @($fresh.Entries | Where-Object { $_.Path -cin @($entries.Path) })
-        } else { $freshEntries = $fresh.Entries }
+        $previous = ConvertTo-Json -InputObject @($entries | Sort-Object Path) -Depth 5 -Compress
+        $freshEntries = @($freshEntries | Sort-Object Path)
         if ((ConvertTo-Json -InputObject $freshEntries -Depth 5 -Compress) -cne $previous) { throw '确认后的清理清单已改变，请重新选择；本组未执行。' }
     } else {
         $freshByPath = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
-        foreach ($entry in $fresh.Entries) {
+        foreach ($entry in $freshEntries) {
             $freshByPath[$entry.Path] = ConvertTo-Json -InputObject $entry -Depth 5 -Compress
         }
         $entries = @(
@@ -1000,22 +1021,37 @@ function ConvertFrom-CleanFzfSelection {
     foreach ($id in $ids) { if ($id -cnotin @('__ALL__', '__SKIP__', '__EMPTY__') -and ($id -notmatch '^\d+$' -or [long]$id -ge $Plan.Entries.Count)) { throw '选择结果不属于本轮清单，未执行。' } }
     if ($ids -ccontains '__SKIP__' -or $ids -ccontains '__EMPTY__') { return @() }
     if ($ids -ccontains '__ALL__') { return @($Plan.Entries) }
-    return @($ids | ForEach-Object { $Plan.Entries[[int]$_] })
+    return @($ids | Sort-Object { [int]$_ } | ForEach-Object { $Plan.Entries[[int]$_] })
 }
 # 用户明确继续后才调用健康的已有 fzf；不下载、不安装、不退回数字输入。
 function Select-CleanGroupEntries {
-    param($Plan, [string]$Fzf, [switch]$UserCache)
-    $rows = @('__ALL__' + "`t" + $(if ($UserCache) { '全选用户缓存（下一步核对范围）' } else { '清理当前组全部' }))
-    if ($UserCache) { $rows += '__SKIP__' + "`t" + '跳过用户缓存清理' }
-    for ($index = 0; $index -lt $Plan.Entries.Count; $index++) { $rows += [string]$index + "`t" + $Plan.Entries[$index].Path }
-    $options = @('--multi', '--no-sort', '--layout=reverse', '--height=80%', ('--delimiter=' + "`t"), '--with-nth=2..',
-                 '--header=首行：当前组全部。↑↓/Tab移动，Enter勾选/取消，Space确认，未勾选则取当前行，←/Esc取消；下一步仍需范围确认。',
-                 '--bind=up:up,down:down,tab:down,btab:up,enter:toggle,space:accept-non-empty,left:abort')
+    param($Plan, [string]$Fzf, [switch]$UserCache, [switch]$HarmonySource, [ref]$Back)
+    $allLabel = '清理当前组全部'
+    $skipLabel = ''
     if ($UserCache) {
-        $options = @('--multi', '--no-sort', '--layout=reverse', '--height=80%', ('--delimiter=' + "`t"), '--with-nth=2..',
-                     '--header=首行全选（初始焦点）、次行跳过；↑↓/Tab移动，Enter勾选/取消，Space确认，未勾选则取当前行，←/Esc取消。下一步仍需范围确认。',
-                     '--bind=load:pos(1),up:up,down:down,tab:down,btab:up,enter:toggle,space:accept-non-empty,esc:abort,left:abort')
+        $allLabel = '全选用户缓存（下一步核对范围）'
+        $skipLabel = '跳过用户缓存清理'
+    } elseif ($HarmonySource) {
+        $allLabel = '全选兼容的 DevEco Emulator'
+        $skipLabel = '跳过鸿蒙模拟器日志'
     }
+    $rows = @('__ALL__' + "`t" + $allLabel)
+    if ($skipLabel) { $rows += '__SKIP__' + "`t" + $skipLabel }
+    for ($index = 0; $index -lt $Plan.Entries.Count; $index++) { $rows += [string]$index + "`t" + $Plan.Entries[$index].Path }
+    $header = '首行全选（初始焦点）'
+    if ($skipLabel) { $header += '、次行跳过' }
+    $header += '；↑↓/Tab移动，Enter勾选/取消，Space确认，未勾选则取当前行。'
+    $bindings = 'load:pos(1),up:up,down:down,tab:down,btab:up,enter:toggle,space:accept-non-empty,esc:abort'
+    $options = @('--multi', '--no-sort', '--layout=reverse', '--height=80%', ('--delimiter=' + "`t"), '--with-nth=2..')
+    if ($null -ne $Back) {
+        $Back.Value = $false
+        $options += '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left'
+        $header += '←返回上一页，Esc取消。'
+    } else {
+        $bindings += ',left:abort'
+        $header += '←/Esc取消。'
+    }
+    $options += @(('--header=' + $header), ('--bind=' + $bindings))
     $start = New-CleanFzfStartInfo $Fzf $options
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $start
@@ -1028,10 +1064,15 @@ function Select-CleanGroupEntries {
         $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
         $process.StandardInput.Close()
         $process.WaitForExit()
-        $selected = @($output.GetAwaiter().GetResult() -split '\r?\n' | Where-Object { $_ -cne '' })
+        $selected = @($output.GetAwaiter().GetResult() -split '\r?\n')
+        if ($null -ne $Back -and $process.ExitCode -in @(0, 1) -and $selected[0] -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
+            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            $Back.Value = $true
+            return @()
+        }
         if ($process.ExitCode -in @(1, 130)) { return @() }
         if ($process.ExitCode -ne 0) { throw ('fzf 失败，未执行该组：' + $process.ExitCode) }
-        return @(ConvertFrom-CleanFzfSelection $Plan $selected)
+        return @(ConvertFrom-CleanFzfSelection $Plan @($selected | Where-Object { $_ -cne '' }))
     } finally {
         if ($started -and -not $process.HasExited) { $process.Kill() }
         $process.Dispose()
@@ -1086,7 +1127,10 @@ function Read-CleanDevelopmentConfirmation {
             $key = & $ReadKey
             if ($null -eq $key -or $key.KeyChar -eq [char]26) { return 'end' }
             switch ($key.Key) {
-                'LeftArrow' { return 'back' }
+                'LeftArrow' {
+                    while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+                    return 'back'
+                }
                 'Escape' { return 'cancel' }
                 'Enter' {
                     if ($inputLength -eq 0) { return 'confirm' }
@@ -1119,47 +1163,77 @@ function Invoke-CleanDevelopmentStage {
     Write-CleanMessage '适用组：失效 Android AVD 登记、Android 模拟器缓存、鸿蒙模拟器日志、选定 Flutter 工程的 Windows App 输出、APK/AAB、下载与着色器缓存。' Blue
     Write-CleanMessage '这些组仅在此处理，跳过、取消或未选择项目不会被后面的常规 clean 补清。' Yellow
     Write-CleanMessage '最终范围回车确认，← 返回当前组；Esc 或非空输入后回车取消开发阶段，EOF / Ctrl+C 取消整轮。' Yellow
-    Write-CleanPrompt '是否进入开发分组？' '回车进入开发分组' '输入任意内容后回车跳过' -NoNewline
-    $answer = & $ReadAnswer
-    if ($null -eq $answer) { Write-CleanMessage '输入已结束，取消整轮 clean；没有收集候选。'; return -1 }
-    if ($answer -cne '') { Write-CleanMessage '已跳过开发分组；没有收集候选。'; return 0 }
-    $command = Get-Command fzf.exe, fzf -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $command) { Write-CleanMessage '未找到已有 fzf，开发分组未执行；不安装工具，全部开发组保留。' Yellow; return 0 }
-    if (-not (Test-CleanFzf $command.Source)) { Write-CleanMessage 'fzf 不健康，开发分组未执行；全部开发组保留。' Yellow; return 0 }
     $groups = @('', 'avd', 'android-cache', 'harmony-logs', 'build-apps', 'archives', 'dev-caches')
     $labels = @('完成分组 / 返回常规 clean', 'Simulators · 失效 Android AVD 登记', 'Android 模拟器缓存', '鸿蒙模拟器日志', 'DerivedData 对应项 · 明确 Flutter 工程的 Windows App 输出', 'Archives 对应项 · 明确工程内逐个 APK / AAB', 'Caches · 下载与着色器缓存')
-    $failed = 0
-    while ($true) {
-        $choice = Read-CleanChoice '选择需要收集的开发组；不选择的组不扫描。' $labels
-        if ($choice -eq 0) { return $failed }
-        try {
-            $project = ''
-            if ($groups[$choice] -in @('build-apps', 'archives')) { $project = Select-CleanProject; if (-not $project) { continue } }
-            $plan = Get-CleanPlan $Context $groups[$choice] $project
-            foreach ($note in $plan.Notes) { Write-CleanMessage ('保留 / 跳过：' + $note) Yellow }
-            if (-not $plan.Entries.Count) { Write-CleanMessage '该组没有安全匹配候选。'; continue }
-            do {
-                $selected = @(Select-CleanGroupEntries $plan $command.Source)
-                if (-not $selected.Count) { break }
-                if ($plan.Kind -in @('android-cache', 'harmony-logs')) {
-                    Write-CleanMessage ('最终范围：' + $selected.Count + ' 个文件，直接删除。保留设备、应用数据与系统镜像。') Yellow
-                    if ($plan.Kind -eq 'android-cache') { Write-CleanMessage '同一 AVD 中先清理 QCOW2 覆盖层，再次选择本组可检查剩余底层缓存。' Blue }
-                } else {
-                    Write-CleanMessage ('最终范围：' + $selected.Count + ' 项。缓存直接删除；其它项完整备份后移除。') Yellow
+    :development while ($true) {
+        Write-CleanPrompt '是否进入开发分组？' '回车进入开发分组' '输入任意内容后回车跳过' -NoNewline
+        $answer = & $ReadAnswer
+        if ($null -eq $answer) { Write-CleanMessage '输入已结束，取消整轮 clean；没有收集候选。'; return -1 }
+        if ($answer -cne '') { Write-CleanMessage '已跳过开发分组；没有收集候选。'; return 0 }
+        $command = Get-Command fzf.exe, fzf -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $command) { Write-CleanMessage '未找到已有 fzf，开发分组未执行；不安装工具，全部开发组保留。' Yellow; return 0 }
+        if (-not (Test-CleanFzf $command.Source)) { Write-CleanMessage 'fzf 不健康，开发分组未执行；全部开发组保留。' Yellow; return 0 }
+        :group while ($true) {
+            $choice = Read-CleanChoice '选择需要收集的开发组；不选择的组不扫描。' $labels -AllowBack
+            if ($choice -eq -1) { continue development }
+            if ($choice -eq 0) { return 0 }
+            try {
+                $kind = $groups[$choice]
+                $compatible = @(if ($kind -eq 'harmony-logs') { Get-CleanHarmonyEmulator $Context -ListCompatible })
+                $needsSource = $compatible.Count -gt 1
+                $needsProject = $kind -in @('build-apps', 'archives')
+                :scope while ($true) {
+                    $project = ''
+                    if ($needsProject) {
+                        $project = Select-CleanProject
+                        if (-not $project) { continue group }
+                    }
+                    $emulators = $compatible
+                    if ($needsSource) {
+                        $sourcePlan = [pscustomobject]@{ Entries = @($compatible | ForEach-Object { [pscustomobject]@{ Path = $_ } }) }
+                        Write-CleanMessage '选择本轮查询鸿蒙实例的 DevEco Emulator。'
+                        $back = $false
+                        $sources = @(Select-CleanGroupEntries $sourcePlan $command.Source -HarmonySource -Back ([ref]$back))
+                        if (-not $sources.Count) { continue group }
+                        $emulators = @($sources.Path)
+                    }
+                    $plan = Get-CleanPlan $Context $kind $project -HarmonyEmulators $emulators
+                    foreach ($note in $plan.Notes) { Write-CleanMessage ('保留 / 跳过：' + $note) Yellow }
+                    if (-not $plan.Entries.Count) {
+                        Write-CleanMessage '该组没有安全匹配候选。'
+                        if ($needsSource) { continue scope }
+                        continue group
+                    }
+                    do {
+                        $back = $false
+                        $selected = @(Select-CleanGroupEntries $plan $command.Source -Back ([ref]$back))
+                        if (-not $selected.Count) { break }
+                        if ($plan.Kind -in @('android-cache', 'harmony-logs')) {
+                            Write-CleanMessage ('最终范围：' + $selected.Count + ' 个文件，直接删除。保留设备、应用数据与系统镜像。') Yellow
+                            if ($plan.Kind -eq 'android-cache') { Write-CleanMessage '同一 AVD 中先清理 QCOW2 覆盖层，再次选择本组可检查剩余底层缓存。' Blue }
+                        } else {
+                            Write-CleanMessage ('最终范围：' + $selected.Count + ' 项。缓存直接删除；其它项完整备份后移除。') Yellow
+                        }
+                        foreach ($entry in $selected) { Write-CleanMessage ('  ' + $entry.Path) }
+                        $confirmation = & $ReadConfirmation
+                    } while ($confirmation -ceq 'back')
+                    if (-not $selected.Count) {
+                        if ($back -and ($needsSource -or $needsProject)) { continue scope }
+                        if (-not $back) { Write-CleanMessage '已取消 / 空选，该组未清理。' }
+                        continue group
+                    }
+                    if ($confirmation -ceq 'end') { Write-CleanMessage '输入已结束，取消整轮 clean。'; return -1 }
+                    if ($confirmation -cne 'confirm') { Write-CleanMessage '已取消开发阶段；所选项目未执行，继续常规清理。'; return 0 }
+                    $selectedPlan = [pscustomobject]@{ Kind = $plan.Kind; Project = $plan.Project; Entries = $selected; SelectedOnly = $true }
+                    Initialize-CleanLog $Context
+                    $failed = Invoke-CleanPlan $selectedPlan $Context
+                    if ($failed -gt 0) { return $failed }
+                    continue group
                 }
-                foreach ($entry in $selected) { Write-CleanMessage ('  ' + $entry.Path) }
-                $confirmation = & $ReadConfirmation
-            } while ($confirmation -ceq 'back')
-            if (-not $selected.Count) { Write-CleanMessage '已取消 / 空选，该组未清理。'; continue }
-            if ($confirmation -ceq 'end') { Write-CleanMessage '输入已结束，取消整轮 clean。'; return -1 }
-            if ($confirmation -cne 'confirm') { Write-CleanMessage '已取消开发阶段；所选项目未执行，继续常规清理。'; return $failed }
-            $selectedPlan = [pscustomobject]@{ Kind = $plan.Kind; Project = $plan.Project; Entries = $selected; SelectedOnly = $true }
-            Initialize-CleanLog $Context
-            $failed += Invoke-CleanPlan $selectedPlan $Context
-            if ($failed -gt 0) { return $failed }
-        } catch [Management.Automation.PipelineStoppedException] { throw }
-        catch [OperationCanceledException] { throw }
-        catch { $failed++; Write-CleanMessage $_.Exception.Message Red; return $failed }
+            } catch [Management.Automation.PipelineStoppedException] { throw }
+            catch [OperationCanceledException] { throw }
+            catch { Write-CleanMessage $_.Exception.Message Red; return 1 }
+        }
     }
 }
 # 不依赖额外 fzf 的原生键盘菜单；默认取消、↑↓/Tab 导航、Enter 选择，危险项需空格确认。
@@ -1168,10 +1242,12 @@ function Read-CleanChoice {
           [scriptblock]$ReadKey = { [Console]::ReadKey($true).Key })
     $selected = 0
     Write-CleanPrompt $Title
-    if ($AllowBack) {
-        Write-CleanMessage '↑/↓ 或 Tab 选择；← 返回重新选择，Esc 取消。清理项必须按空格确认。'
+    if ($AllowBack -and -not $Dangerous) {
+        Write-CleanPrompt '↑/↓ 或 Tab 选择；回车确认，← 返回上一页，Esc 取消。'
+    } elseif ($AllowBack) {
+        Write-CleanPrompt '↑/↓ 或 Tab 选择；← 返回重新选择，Esc 取消。清理项必须按空格确认。'
     } else {
-        Write-CleanMessage '↑/↓ 或 Tab 选择；Esc / ← 取消。普通项回车确认；清理项必须按空格确认。'
+        Write-CleanPrompt '↑/↓ 或 Tab 选择；Esc / ← 取消。普通项回车确认；清理项必须按空格确认。'
     }
     while ($true) {
         Write-Host ('> ' + $Choices[$selected])
@@ -1182,6 +1258,9 @@ function Read-CleanChoice {
             'Tab' { $selected = ($selected + 1) % $Choices.Count }
             'Escape' { return 0 }
             'LeftArrow' {
+                if (-not [Console]::IsInputRedirected) {
+                    while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+                }
                 if ($AllowBack) { return -1 }
                 return 0
             }
@@ -1212,7 +1291,7 @@ function Show-CleanIntro {
         Write-Host $title
     }
     Write-CleanMessage '阅读自述后按回车继续，再选择扫描范围。清理前会显示准确清单，供你核对并确认。' Blue
-    Write-CleanMessage 'Android 模拟器仅清理未运行、无已保存快照的默认 AVD 缓存；鸿蒙模拟器仅清理 DevEco 确认已停止实例的专属日志。保留设备、应用数据、快照和系统镜像。' Blue
+    Write-CleanMessage 'Android 模拟器仅清理未运行、无已保存快照的默认 AVD 缓存；鸿蒙模拟器仅清理 DevEco 确认已停止实例的专属日志。发现多个兼容 DevEco Emulator 时，首行全选、次行跳过，也可逐个勾选路径。保留设备、应用数据、快照和系统镜像。' Blue
     Write-CleanMessage '常规缓存：仅用户 Temp 中至少7天未改动的直属项目。开发缓存、模拟器与构建输出只由前置分组处理，跳过不会在此补清。' Blue
     Write-CleanMessage '用户缓存列表默认聚焦首行全选，次行可跳过。最终范围确认时按 ← 可返回重新选择。' Blue
     Write-CleanMessage '候选含工程、依赖或SDK标记、只读内容、重解析点，或安全扫描超出预算时整体保留；不按用户名或目录自定义名称判断。' Blue
@@ -1282,12 +1361,7 @@ function Invoke-CleanInteractiveStages {
 function Invoke-CleanInteractive {
     param([scriptblock]$ReadAnswer = { [Console]::ReadLine() })
     Show-CleanIntro
-    $prompt = '按回车继续，输入其他内容或按 Ctrl+C 取消。 '
-    if (Test-CleanPromptAnsi) {
-        $esc = [string][char]27
-        $prompt = $esc + '[1;31m' + $prompt + $esc + '[0m'
-    }
-    Write-Host $prompt -NoNewline
+    Write-CleanPrompt '按回车继续，输入其他内容或按 Ctrl+C 取消。 ' -NoNewline
     $answer = & $ReadAnswer
     if ($answer -cne '') {
         Write-CleanMessage '已取消本轮清理。'

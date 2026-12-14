@@ -367,6 +367,7 @@ try {
         if ($package.Id -in @('run-authorize', 'run-authorization-revoke', 'file-content-viewer', 'file-hash', 'file-volumes')) { $expected = 2 }
         if ($package.Id -in @('command-shortcut-create', 'frontend-tools')) { $expected = 3 }
         if ($package.Id -in @('file-visibility', 'permanent-delete')) { $expected = 3 }
+        if ($package.Id -eq 'mermaid-export') { $expected = 2 }
         if ($package.Id -eq 'hidden-files-toggle') { $expected = 2 }
         if ($package.Id -eq 'disk-space-info') { $expected = 6 }
         if ($package.Id -in @('open-android-studio', 'open-vscode')) { $expected = 9 }
@@ -477,6 +478,53 @@ try {
             try { & $releaseAction { Invoke-JobsFeature -Target 'C:\带空格 项目!%' -Kind rn -Action run } }
             catch { $failureMessage = $_.Exception.Message }
             Assert-Architecture ($failureMessage -match '43$') '前端动作的路径、类别、操作和退出状态可从发布入口透传'
+        }
+        if ($package.Id -ceq 'mermaid-export') {
+            $bundle = 'Scripts/【WindowsOS】导出Mermaid图.ps1'
+            $runtime = Join-Path $release $bundle
+            $assets = @('【WindowsOS】导出Mermaid图.ps1','【WindowsOS】导出Mermaid图.cmd','export.cjs','README.md')
+            Assert-Architecture (@(Get-ChildItem -LiteralPath $runtime -Force).Count -eq $assets.Count) '只交付 Mermaid 运行清单'
+            foreach ($asset in $assets) {
+                $expectedHash = (Get-FileHash -LiteralPath (Join-Path (Join-Path $standalone $bundle) $asset)).Hash
+                Assert-Architecture ((Get-FileHash -LiteralPath (Join-Path $runtime $asset)).Hash -ceq $expectedHash) ('运行副本逐文件一致：' + $asset)
+            }
+            $standalonePanel = Join-Path $release 'Scripts/SelectionPanel.psm1'
+            Assert-Architecture ((Get-FileHash -LiteralPath $standalonePanel).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root 'Scripts/Installer.psm1')).Hash) 'Mermaid 独立及总面板词库一致'
+            $panel = Import-Module $standalonePanel -PassThru -DisableNameChecking
+            foreach ($language in @('zh-Hans', 'zh-Hant', 'bo', 'en', 'ja', 'fr', 'es', 'de', 'ru', 'ko')) {
+                $text = @(& $panel { param($Manifest, $Locale)
+                    Get-JobsPanelText $Manifest.Label $Locale
+                    Get-JobsPanelText $Manifest.Description $Locale
+                } $package $language)
+                Assert-Architecture ($text.Count -eq 2 -and $text[0].Contains('Mermaid') -and $text[1].Contains('.md') -and ($language -ceq 'zh-Hans' -or ($text[0] -cne $package.Label -and $text[1] -cne $package.Description))) ('独立面板翻译：' + $language)
+            }
+            $route = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @('mermaid-export') -Installed @() -Mode Install)
+            Assert-Architecture ($route.Count -eq 1 -and $route[0].PackagePath -ceq $package.PackagePath) '聚合面板只选中 Mermaid 包'
+            $removal = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @('mermaid-export') -Installed @('mermaid-export') -Mode Uninstall)
+            Assert-Architecture ($removal.Count -eq 1 -and $removal[0].Mode -ceq 'Uninstall') 'Mermaid 支持单独卸载'
+
+            # 替换临时发布目录的入口，验证实际入参，不调用渲染器或打开交互窗口。
+            $entry = Join-Path $runtime '【WindowsOS】导出Mermaid图.ps1'
+            [IO.File]::WriteAllText($entry, '$args.Count; $args')
+            $feature = Import-Module (Join-Path $release 'Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
+            $desktopArgs = @(& $feature { Invoke-JobsFeature })
+            Assert-Architecture ($desktopArgs.Count -eq 1 -and $desktopArgs[0] -eq 0) '桌面没有文件实参'
+            $markdown = Join-Path $temporary "部署 (A) & [测试] !% '文档.MD"
+            [IO.File]::WriteAllText($markdown, '')
+            $documentArgs = @(& $feature { param($File) Invoke-JobsFeature -Target ($File + '|JobsPathEnd') } $markdown)
+            Assert-Architecture ($documentArgs.Count -eq 2 -and $documentArgs[0] -eq 1 -and $documentArgs[1] -ceq (Get-Item -LiteralPath $markdown).FullName) '大写 MD 路径及特殊字符按原样传入'
+            foreach ($invalid in @($temporary, (Join-Path $release 'Extension.json'), (Join-Path $temporary 'missing.md'))) {
+                $rejected = $false
+                try { & $feature { param($Path) Invoke-JobsFeature -Target $Path } $invalid } catch { $rejected = $true }
+                Assert-Architecture $rejected ('拒绝失效文档、目录或其它扩展名：' + $invalid)
+            }
+            [IO.File]::WriteAllText($entry, 'exit 130')
+            $cancelled = @(& $feature { Invoke-JobsFeature })
+            Assert-Architecture ($cancelled.Count -eq 0) '用户取消不作为导出异常'
+            [IO.File]::WriteAllText($entry, 'exit 17')
+            $failure = ''
+            try { & $feature { Invoke-JobsFeature } } catch { $failure = $_.Exception.Message }
+            Assert-Architecture ($failure -match '17$') '导出器错误保留原退出码'
         }
         $copied = Get-Content -LiteralPath (Join-Path $release 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-Architecture ($copied.Id -eq $package.Id) '部署只包含所选包的清单'

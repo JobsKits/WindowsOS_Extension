@@ -19,9 +19,11 @@ $packages = @(& $catalogModule { param($Root) Get-JobsFeaturePackages -Root $Roo
 $package = @($packages | Where-Object Id -ceq 'frontend-tools')[0]
 $features = @(& $catalogModule { param($p) Get-JobsSelectableFeatures -Packages @($p) } $package)
 $groups = @($features | Group-Object Group)
-Assert-Frontend ($groups.Count -eq 5 -and ($groups.Count -eq @($groups | Where-Object Count -eq 10).Count)) 'five separate groups of ten leaves'
-Assert-Frontend (@($features.Id | Select-Object -Unique).Count -eq 50 -and 'frontend-tools' -cnotin $features.Id) 'unique leaf IDs with no grouped checkbox'
+Assert-Frontend ($groups.Count -eq 5 -and @($groups | Where-Object Count -eq 10).Count -eq 4 -and @($groups | Where-Object Count -eq 11).Count -eq 1) 'five independent frontend groups; only Harmony has the extra leaf'
+Assert-Frontend (@($features.Id | Select-Object -Unique).Count -eq 51 -and 'frontend-tools' -cnotin $features.Id) 'unique leaf IDs with no grouped checkbox'
 Assert-Frontend ('frontend-rn-run' -cin $features.Id -and 'frontend-uniapp-clean' -cin $features.Id) 'stable action IDs'
+$deveco = @($features | Where-Object Id -like '*open-deveco')
+Assert-Frontend ($deveco.Count -eq 1 -and $deveco[0].Id -ceq 'frontend-harmony-open-deveco' -and $deveco[0].Group -like '*鸿蒙*') 'DevEco is an independently managed Harmony-only leaf'
 $oldRoute = $env:LOCALAPPDATA
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('JobsFrontendMenuState-' + [guid]::NewGuid().ToString('N'))
 try {
@@ -32,15 +34,15 @@ try {
     $legacy = [ordered]@{ Version = 2; Id = 'frontend-tools'; Enabled = $true; ReleasePath = $packagePath }
     [IO.File]::WriteAllText($settingsPath, (ConvertTo-Json $legacy))
     $old = & $installerModule { param($p) Get-JobsPackageState -PackagePath $p } $packagePath
-    Assert-Frontend ($old.Enabled -and $old.FeatureIds.Count -eq 50) 'legacy enabled package is all leaves'
+    Assert-Frontend ($old.Enabled -and $old.FeatureIds.Count -eq 51) 'legacy enabled package is all leaves'
     $panelOld = @(& $panelModule { param($leaf) Get-JobsManagementRouteInstalled -Packages $leaf } $features)
-    Assert-Frontend ($panelOld.Count -eq 50) 'legacy appears as 50 installed panel rows'
+    Assert-Frontend ($panelOld.Count -eq 51) 'legacy appears as all current leaves'
     $plan = @(& $catalogModule { param($p) Get-JobsPackageOperationPlan -Packages @($p) -Mode Uninstall -Selected frontend-rn-run,frontend-android-clean -Installed frontend-tools } $package)
     Assert-Frontend ($plan.Count -eq 1 -and $plan[0].SelectionMode -ceq 'Uninstall' -and ($plan[0].ActionIds -join ',') -ceq 'rn-run,android-clean') 'cross-group uninstalls share a transaction delta'
     $retained = @(& $featureModule { param($Current,$Selected) Get-JobsFrontendNextActionIds -Current $Current -Selected $Selected -Mode Uninstall } $old.ActionIds $plan[0].ActionIds)
-    Assert-Frontend ($retained.Count -eq 48 -and 'rn-run' -cnotin $retained -and 'rn-clean' -cin $retained) 'partial migration removes only selected actions'
+    Assert-Frontend ($retained.Count -eq 49 -and 'rn-run' -cnotin $retained -and 'rn-clean' -cin $retained) 'partial migration removes only selected actions'
     $merged = @(& $featureModule { param($Current) Get-JobsFrontendNextActionIds -Current $Current -Selected @('rn-run') -Mode Install } $retained)
-    Assert-Frontend ($merged.Count -eq 49 -and 'rn-run' -cin $merged -and 'android-clean' -cnotin $merged) 'install merges into current state'
+    Assert-Frontend ($merged.Count -eq 50 -and 'rn-run' -cin $merged -and 'android-clean' -cnotin $merged) 'install merges into current state'
     $empty = @(& $featureModule { Get-JobsFrontendNextActionIds -Current @('web-run') -Selected @('web-run') -Mode Uninstall })
     Assert-Frontend ($empty.Count -eq 0) 'last leaf removes the shared menu'
     $legacy.ActionIds = @('web-run','rn-build')
@@ -48,6 +50,8 @@ try {
     $current = & $installerModule { param($p) Get-JobsPackageState -PackagePath $p } $packagePath
     $panelNow = @(& $panelModule { param($leaf) Get-JobsManagementRouteInstalled -Packages $leaf } $features)
     Assert-Frontend (($current.ActionIds -join ',') -ceq 'rn-build,web-run' -and ($panelNow -join ',') -ceq 'frontend-rn-build,frontend-web-run') 'persisted partial setup is shown precisely'
+    $openPlan = @(& $catalogModule { param($p) Get-JobsPackageOperationPlan -Packages @($p) -Mode Install -Selected frontend-harmony-open-deveco -Installed @() } $package)
+    Assert-Frontend ($openPlan.Count -eq 1 -and ($openPlan[0].ActionIds -join ',') -ceq 'harmony-open-deveco') 'DevEco can be installed independently'
     $cleanup = @(& $catalogModule { param($p) Get-JobsPackageOperationPlan -Packages @($p) -Mode Cleanup -Selected frontend-rn-run,frontend-web-build } $package)
     Assert-Frontend ($cleanup.Count -eq 1 -and $cleanup[0].FeatureIds.Count -eq 2) 'cleanup also deduplicates the shared package'
     $duplicateRejected = $false

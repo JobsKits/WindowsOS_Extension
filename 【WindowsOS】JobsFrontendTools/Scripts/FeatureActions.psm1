@@ -6,18 +6,27 @@ function Get-JobsFrontendActionCatalog {
     $groups = [ordered]@{}
     $actions = [ordered]@{}
     $overrides = @{}
+    $topLevel = [ordered]@{}
     foreach ($line in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'FrontendActionCatalog.h') -Encoding UTF8)) {
         if ($line -cmatch '^JOBS_FRONTEND_KIND\([A-Za-z]+, ([a-z]+), "([^"]+)"\)$') { $groups.Add($Matches[1], $Matches[2]) }
         elseif ($line -cmatch '^JOBS_FRONTEND_ACTION\(([a-z]+), "([^"]+)"\)$') { $actions.Add($Matches[1], $Matches[2]) }
+        elseif ($line -cmatch '^JOBS_FRONTEND_TOP_LEVEL_ACTION\(([a-z]+), ([a-z]+(?:-[a-z]+)*), "([^"]+)"\)$') {
+            $topLevel.Add(($Matches[1] + '-' + $Matches[2]), $Matches[3])
+        }
         elseif ($line -cmatch '^JOBS_FRONTEND_OVERRIDE\(([a-z]+), ([a-z]+), "([^"]+)"\)$') { $overrides.Add(($Matches[1] + '-' + $Matches[2]), $Matches[3]) }
         elseif ($line.StartsWith('JOBS_FRONTEND_')) { throw '前端动作清单格式无效。' }
     }
-    if ($groups.Count -ne 5 -or $actions.Count -ne 10) { throw '前端动作清单不完整。' }
+    if ($groups.Count -ne 5 -or $actions.Count -ne 10 -or $topLevel.Count -ne 1) { throw '前端动作清单不完整。' }
     foreach ($group in $groups.Keys) {
         foreach ($action in $actions.Keys) {
             $id = $group + '-' + $action
             $label = if ($overrides.ContainsKey($id)) { $overrides[$id] } else { $actions[$action] }
             [pscustomobject]@{ Id = $id; Label = $label; Group = $groups[$group] }
+        }
+        foreach ($id in $topLevel.Keys) {
+            if ($id.StartsWith($group + '-', [StringComparison]::Ordinal)) {
+                [pscustomobject]@{ Id = $id; Label = $topLevel[$id]; Group = $groups[$group] }
+            }
         }
     }
 }

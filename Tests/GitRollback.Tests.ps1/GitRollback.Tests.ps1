@@ -484,18 +484,21 @@ try {
     if ($FzfProbeExecutable) {
         & $module {
             param($Executable)
-            $script:encodingProbe=$Executable
-            function script:Find-JobsExecutable { param($Name,$Candidates) return $script:encodingProbe }
-            # 恢复真实生产选择函数，前面的菜单调度夹具曾临时替换它。
-            $parseTokens=$null;$parseErrors=$null
-            $ast=[Management.Automation.Language.Parser]::ParseFile($ExecutionContext.SessionState.Module.Path,[ref]$parseTokens,[ref]$parseErrors)
-            if($parseErrors.Count){throw 'Production selector parse failed.'}
-            $definition=$ast.Find({param($Node) $Node -is [Management.Automation.Language.FunctionDefinitionAst] -and $Node.Name -ceq 'Select-JobsRollbackEntry'},$false)
-            Set-Item Function:script:Select-JobsRollbackEntry ([scriptblock]::Create($definition.Body.Extent.Text.Substring(1,$definition.Body.Extent.Text.Length-2)))
+            if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+                $guardFailure = $null
+                try {
+                    Select-JobsFzfItems '非交互验证' @('一', '二')
+                } catch {
+                    $guardFailure = $_
+                }
+                if ($null -eq $guardFailure -or -not $guardFailure.Exception.Message.Contains('键盘菜单需要完整交互终端')) {
+                    throw 'Production selector did not enforce its terminal guard.'
+                }
+            }
             $outputBefore=$OutputEncoding
             $consoleBefore=[Console]::OutputEncoding
             $inputBefore=[Console]::InputEncoding
-            $keys=@('FZF_DEFAULT_OPTS','FZF_DEFAULT_OPTS_FILE','JOBS_FZF_PROBE_MODE')
+            $keys=@('FZF_DEFAULT_OPTS','FZF_DEFAULT_OPTS_FILE','FZF_DEFAULT_COMMAND','JOBS_FZF_PROBE_MODE')
             $environmentBefore=[Environment]::GetEnvironmentVariables('Process')
             if([Environment]::OSVersion.Platform-eq[PlatformID]::Win32NT-and-not('Jobs.RollbackEnvironmentProbe'-as[type])){
                 Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; namespace Jobs { public static class RollbackEnvironmentProbe { [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] public static extern bool SetEnvironmentVariable(string name, string value); } }'
@@ -528,7 +531,14 @@ try {
                         $entries=@('选择提交 soft 回退','hard 回退到 upstream')
                         if($case.Mode.StartsWith('early-')){$entries+=('x'*1048576)}
                         $failure=$null;$result=$null
-                        try{$result=Select-JobsRollbackEntry '中文编码' $entries -Back:$case.Back}catch{$failure=$_}
+                        try {
+                            $options = @('--no-multi')
+                            if ($case.Back) { $options += '--expect=left' }
+                            $transport = Invoke-JobsFzfProcess $Executable $options $entries -Probe
+                            $result = ConvertFrom-JobsRollbackSelection -Lines $transport.Lines -ExitCode $transport.Code -Entries $entries -Back:$case.Back
+                        } catch {
+                            $failure = $_
+                        }
                         if($case.ContainsKey('Error')){
                             if($null-eq$failure){throw ('Native probe should reject '+$case.Mode)}
                             if($case.Error-ceq'InvalidUtf8'){

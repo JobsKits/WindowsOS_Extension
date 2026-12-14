@@ -6,13 +6,40 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
 
+function Write-JobsActionLine {
+    param([string]$Text, [ValidateSet('Red', 'Green')][string]$Color, [switch]$NoNewline)
+    $environment = [Environment]::GetEnvironmentVariables('Process')
+    $sourceTree = $env:IS_SOURCETREE_RUNTIME -eq '1' -or @($environment.Keys -match '^(?i:SOURCE_?TREE)').Count -gt 0
+    $plain = $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected -or $environment.Contains('NO_COLOR') -or $env:TERM -ieq 'dumb' -or $env:PLAIN_OUTPUT -eq '1' -or $sourceTree
+    if ($plain) {
+        Write-Host $Text -NoNewline:$NoNewline
+        return
+    }
+    $virtualTerminal = $Host.UI.PSObject.Properties['SupportsVirtualTerminal']
+    if ($null -ne $virtualTerminal -and $virtualTerminal.Value) {
+        $code = if ($Color -eq 'Red') { '1;31' } else { '1;32' }
+        $escape = [string][char]27
+        [Console]::Write($escape + '[' + $code + 'm' + $Text + $escape + '[0m')
+        if (-not $NoNewline) { [Console]::WriteLine() }
+        return
+    }
+    Write-Host $Text -NoNewline:$NoNewline -ForegroundColor $Color
+}
+
+function Read-JobsActionPrompt {
+    param([string]$Prompt)
+    Write-JobsActionLine ($Prompt + '：') Red -NoNewline
+    return (Read-Host)
+}
+
 function Write-JobsWorkerMessage {
-    param([string]$Message)
+    param([string]$Message, [switch]$Success)
     $safe = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
     $safe = $safe -replace '(?im)(authorization\s*[:=]\s*)[^\r\n]+', '$1[已省略]'
     $safe = $safe -replace '(?im)((?:access[_-]?token|authorization|password|secret)\s*[:=]\s*)\S+', '$1[已省略]'
-    Write-Host $safe
+    if ($Success) { Write-JobsActionLine $safe Green }
+    else { Write-Host $safe }
     Write-JobsLog $safe
 }
 
@@ -114,7 +141,7 @@ function Invoke-JobsGitAction {
     Write-JobsWorkerMessage "推送远端：$($plan.Remote)；来源/目标：$displayUrl"
     Write-JobsWorkerMessage "唯一目标：HEAD -> $($plan.Ref)"
     Write-JobsWorkerMessage '将创建一个空白 Commit 并推送；不会暂存文件。推送失败时本地 Commit 会保留。'
-    if ((Read-Host '精确输入 YES 确认；其它输入取消') -cne 'YES') { throw '已取消。' }
+    if ((Read-JobsActionPrompt '输入全大写 YES 并回车确认，其他输入或输入结束取消') -cne 'YES') { throw '已取消。' }
     [void](Assert-JobsOrdinaryDirectory $Directory)
     $freshPlan = Get-JobsGitPushPlan $git $Directory
     foreach ($key in @('Branch', 'Remote', 'Ref', 'Url')) {
@@ -137,7 +164,7 @@ function Invoke-JobsGitAction {
         Write-JobsWorkerMessage "推送失败；本地 Commit $commit 已保留。请检查网络、权限或远端进度，再手动处理。"
         throw
     }
-    Write-JobsWorkerMessage "空白 Commit $commit 已推送至 $($plan.Remote)/$($plan.Ref)。"
+    Write-JobsWorkerMessage "空白 Commit $commit 已推送至 $($plan.Remote)/$($plan.Ref)。" -Success
 }
 
 function Invoke-JobsFeature {

@@ -440,6 +440,15 @@ try {
     [IO.File]::Delete((Join-Path $ohos 'hvigorw.bat'))
     Assert-Throws { & $module { param($p) Invoke-JobsDependencyOhos $p } $project } '缺少项目 wrapper 不安装全局最新 Hvigor'
     Assert ((& $module { $script:calls.Count }) -eq 0) 'wrapper 缺失没有联网命令'
+    $priorDevEco = $env:DEVECO_STUDIO_HOME
+    try {
+        $env:DEVECO_STUDIO_HOME = Join-Path $temp 'selected-clt'
+        $launcher = Join-Path $env:DEVECO_STUDIO_HOME 'hvigor/bin/hvigorw.bat'
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($launcher))
+        [IO.File]::WriteAllText($launcher,'fixture Hvigor launcher')
+        [IO.File]::WriteAllText((Join-Path $ohos 'hvigorfile.ts'),'export default {}')
+        Assert ((& $module {param($p)Get-JobsSetupOhosWrapper $p} $project) -ceq $launcher) '官方模板无项目 wrapper 时，使用所选 CLT 与工程 Hvigor 配置'
+    } finally { $env:DEVECO_STUDIO_HOME = $priorDevEco }
 
     $env:DEVECO_SDK_HOME=$savedHarmonySdk
     [IO.File]::WriteAllText((Join-Path $project 'lib/main_custom.dart'),'void main() {}')

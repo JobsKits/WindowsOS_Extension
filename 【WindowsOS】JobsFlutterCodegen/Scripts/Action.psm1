@@ -840,12 +840,13 @@ function Get-JobsRunnerFlutter {
 }
 # 统一生成器展示与日志，清除原生控制码并隐藏敏感地址。
 function Write-JobsFlutterMessage {
-    param([string]$Message)
+    param([string]$Message, [switch]$Success)
     $Message = $Message -replace '\x1b\][^\x07]*(?:\x07|\x1b\\)', '' -replace '\x1b\[[0-?]*[ -/]*[@-~]', ''
     $safe = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
     $safe = $safe -replace '(?im)((?:access[_-]?token|authorization|password|secret)\s*[:=]\s*)\S+', '$1[已省略]'
-    Write-JobsEnterChoiceText $safe
+    if ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+    else { Write-JobsEnterChoiceText $safe }
     Write-JobsLog $safe
 }
 
@@ -1092,7 +1093,7 @@ function Invoke-JobsFlutterCodegenAction {
         if ($step.Tool -eq 'Protoc') { $environment.PUB_CACHE = $protobuf.PubCache }
         Invoke-JobsFlutterTool $executable $arguments $project -ToolEnvironment $environment
     }
-    Write-JobsFlutterMessage '全部生成步骤完成。请审查项目 diff 后再提交。'
+    Write-JobsFlutterMessage '全部生成步骤完成。请审查项目 diff 后再提交。' -Success
 }
 
 function Invoke-JobsFeature {

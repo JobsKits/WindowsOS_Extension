@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+用 `-PackageId mermaid-export` 可隔离验证[Mermaid 导出](../../【WindowsOS】JobsMermaidExporter/README.md)的独立发布、四项资源摘要、桌面与文档参数、特殊文件名和取消。测试只替换临时目录内的导出器，不注册菜单。
+
 Architecture.Tests.ps1 | WindowsOS@Extension 独立包架构回归
 
 本包保存真正脚本 [Architecture.Tests.ps1](./Architecture.Tests.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。

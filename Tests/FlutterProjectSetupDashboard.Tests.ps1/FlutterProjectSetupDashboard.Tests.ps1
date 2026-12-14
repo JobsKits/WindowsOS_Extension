@@ -323,6 +323,21 @@ try{
  Assert ($events.Count-eq3-and($events.state-join',')-ceq'running,waiting,done') '事件记录真实运行/等待/完成，无虚构百分比'
  Assert ($events[0].PSObject.Properties.Name-notcontains'percent') '事件不提供假百分比'
  Assert ((Get-JobsSetupActiveNode)-ceq'sdk.flutter') '子节点关联可供失败定位'
+ $chosen=Invoke-JobsSetupDecision 'fzf' { [pscustomobject]@{Action='selected';Items=@('SDK')} } sdk.flutter
+ Assert ($chosen.Action -ceq 'selected' -and $chosen.Items[0] -ceq 'SDK') '等待和恢复事件不混入选择结果'
+ $aborted=$false
+ try { Invoke-JobsSetupDecision 'back' { throw [OperationCanceledException]::new('取消') } sdk.flutter }
+ catch [OperationCanceledException] { $aborted=$true }
+ $events=@([IO.File]::ReadAllLines((Join-Path $temp 'events.jsonl'))|ForEach-Object{$_|ConvertFrom-Json})
+ Assert ($aborted -and ($events[3..6].state -join ',') -ceq 'waiting,running,waiting,running') '确认与取消均关闭实际输入区间，取消向上传递'
+ Assert (-not $events[1].PSObject.Properties['userInput'] -and @($events[3..6]|Where-Object userInput).Count -eq 4) '普通诊断等待不视作人工输入'
+ $query=& $progress {
+    function Write-JobsEnterChoiceText { param($Object,[switch]$NoNewline,$ForegroundColor) $script:queryColor=$ForegroundColor }
+    function Read-Host { return 'fixture' }
+    $answer=Read-JobsSetupInput '确认' sdk.flutter -HarmonyQuery
+    return @($script:queryColor,$answer)
+ }
+ Assert (($query -join ',') -ceq 'Green,fixture') '鸿蒙查询绿色，保留输入值'
  $event=&$module{Get-JobsSetupMachineEvent '[{"event":"app.started","params":{"appId":"current"}}]'}
  Assert (&$module{param($e)Test-JobsSetupAppStarted 'current' $e}$event) '本次 appId 的 app.started 才通过'
  Assert (-not(&$module{param($e)Test-JobsSetupAppStarted 'other-session' $e}$event)) '其它会话启动事件不能冒充本次成功'
@@ -385,48 +400,153 @@ try{
  Assert ($start.Arguments-notmatch'main_test|device-safe') '用户参数不拼接进 CMD 源码'
  Assert ($start.EnvironmentVariables['JOBS_SETUP_ARGUMENT_0']-ceq'run') '真实 argv 通过独立环境载体传入'
  $dashboard=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupDashboard.ps1')))
+ Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupPresentation.psm1') -DisableNameChecking
  # 直接执行仪表盘的状态/布局函数和活动回调，临时对象不创建窗口或启动业务。
  $parseErrors=$null
  $dashboardAst=[Management.Automation.Language.Parser]::ParseInput($dashboard,[ref]$null,[ref]$parseErrors)
  Assert ($parseErrors.Count-eq0) '仪表盘源码可解析'
- foreach($name in @('Get-JobsSetupStatusText','Get-JobsSetupMilestoneHeight')){
+ foreach($name in @('Get-JobsSetupChildCaption','Get-JobsSetupInlineVersion','Get-JobsSetupHelpBounds','Get-JobsSetupFlowSegment','Get-JobsSetupMilestoneHeight','Set-JobsSetupStationWidth','Get-JobsSetupRippleRings','Get-JobsSetupStationCaption','Get-JobsSetupHelpKey')){
   $function=$dashboardAst.Find({param($node)$node-is[Management.Automation.Language.FunctionDefinitionAst]-and$node.Name-ceq$name},$true)
   Assert ($null-ne$function) ('可执行的仪表盘函数存在：'+$name)
   Set-Item ('Function:'+ $name) $function.Body.GetScriptBlock()
  }
- $frames=@(0..6|ForEach-Object{Get-JobsSetupStatusText running $_})
- Assert (($frames-join'|')-ceq'◉ 进行中|◉ 进行中.|◉ 进行中..|◉ 进行中...|◉ 进行中....|◉ 进行中.....|◉ 进行中') '进行中真实文案按0至5点循环再归零'
- foreach($state in @('done','failed','waiting','attention','skipped','pending')){
-  Assert ((Get-JobsSetupStatusText $state 5)-notmatch'\.') ('非进行中状态清除圆点：'+$state)
+ foreach ($state in @('running','done','failed','waiting','attention','skipped','pending')) {
+    $line=Get-JobsSetupChildCaption 'platform.tools' $state 'en'
+    Assert ($line -notmatch '[\r\n]' -and $line.EndsWith((Get-JobsSetupText 'platform.tools' en))) "单行子步骤使用本地化名称 $state"
+ }
+ foreach ($pixels in @(71,129,158,201,323)) {
+    $fields=@(1..3 | ForEach-Object { [pscustomobject]@{Width=0} })
+    $rows=@([pscustomobject]@{Width=0;Controls=@()},[pscustomobject]@{Width=0;Controls=@()},[pscustomobject]@{Width=0;Controls=$fields})
+    $column=[pscustomobject]@{ClientSize=[pscustomobject]@{Width=$pixels};Padding=[pscustomobject]@{Horizontal=0};Controls=$rows}
+    Set-JobsSetupStationWidth $column
+    Assert (@(($rows+$fields)|Where-Object Width -ne $pixels).Count -eq 0) "每列站点、标题、子节点与计时占相同实际宽度 $pixels"
+ }
+ Assert ($dashboard.Contains('$top.Controls.Add($column,$g,0)') -and $dashboard.Contains('$column.Add_SizeChanged(')) '每站占据一列并按各自实际宽度重排'
+ foreach ($field in @('head','label','caption')) {
+    Assert ($dashboard.Contains(('$'+$field+".TextAlign='MiddleCenter'"))) "标题、状态、版本与耗时水平居中 $field"
  }
  Assert ((Get-JobsSetupMilestoneHeight @(100,196,148) 500)-eq196) '流程高度取实际内容最大值'
  Assert ((Get-JobsSetupMilestoneHeight @(100,196,148) 900)-eq196) '扩大窗口不按比例撑高流程区'
  Assert ((Get-JobsSetupMilestoneHeight @(100,196,148) 300)-eq112) '内容超高时保留终端最小高度供流程滚动'
  Assert ((Get-JobsSetupMilestoneHeight @() 500)-eq64) '空内容仍保留可拖动的最小流程高度'
- $activityAst=$dashboardAst.Find({param($node)$node-is[Management.Automation.Language.InvokeMemberExpressionAst]-and$node.Expression.Extent.Text-ceq'$activityTimer'-and$node.Member.Value-ceq'Add_Tick'},$true)
- $activity=$activityAst.Arguments[0].ScriptBlock.GetScriptBlock()
- $states=@{active='running';done='done';waiting='waiting'}
- $labels=@{active=[pscustomobject]@{Text='◉ 进行中';ForeColor='blue'};done=[pscustomobject]@{Text='✓ 已完成';ForeColor='green'};waiting=[pscustomobject]@{Text='! 等待用户';ForeColor='orange'}}
- $script:runningDotFrame=0
- foreach($dots in @(1,2,3,4,5,0)){
-  & $activity
-  Assert ($labels.active.Text-ceq('◉ 进行中'+('.'*$dots))) '真实计时回调推进当前执行节点'
- }
- Assert ($labels.done.Text-ceq'✓ 已完成'-and$labels.waiting.Text-ceq'! 等待用户') '计时回调保留完成和等待状态'
+ $states=@{'sdk.flutter'='running';'sdk.java'='done';'platform.tools'='waiting'}
+ $labels=@{'sdk.flutter'=[pscustomobject]@{Text='◉ 进行中';ForeColor='blue'};'sdk.java'=[pscustomobject]@{Text='✓ 已完成';ForeColor='green'};'platform.tools'=[pscustomobject]@{Text='! 等待用户';ForeColor='orange'}}
  $stopAst=$dashboardAst.Find({param($node)$node-is[Management.Automation.Language.AssignmentStatementAst]-and$node.Left.Extent.Text-ceq'$stopActivity'},$true)
  $stop=$stopAst.Right.Find({param($node)$node-is[Management.Automation.Language.ScriptBlockExpressionAst]},$true).ScriptBlock.GetScriptBlock()
- $activityTimer=[pscustomobject]@{Stopped=$false};$activityTimer|Add-Member ScriptMethod Stop {$this.Stopped=$true}
- $colors=@{attention='orange';pending='gray';done='green';waiting='orange';running='blue';failed='red'}
- $groups=@(,@('fixture','active','活动节点','done','完成节点'));$heads=@([pscustomobject]@{ForeColor='blue'})
+ $rippleTimer=[pscustomobject]@{Stopped=$false};$rippleTimer|Add-Member ScriptMethod Stop {$this.Stopped=$true}
+ $script:language='en';$rippleClock=[Diagnostics.Stopwatch]::new();$finishedAt=@{}
+ $stationStates=@{};$stationCaptions=@([pscustomobject]@{ForeColor=''})
+ $colors=@{attention='orange';pending='gray';'sdk.java'='green';'platform.tools'='orange';running='blue';failed='red'}
+ $groups=@(,@('fixture','sdk.flutter','活动节点','sdk.java','完成节点'));$heads=@([pscustomobject]@{ForeColor='blue'});$stations=@([pscustomobject]@{ForeColor='blue'})
  $refreshAst=$dashboardAst.Find({param($node)$node-is[Management.Automation.Language.AssignmentStatementAst]-and$node.Left.Extent.Text-ceq'$refreshGroupHeads'},$true)
  $refreshGroupHeads=$refreshAst.Right.Find({param($node)$node-is[Management.Automation.Language.ScriptBlockExpressionAst]},$true).ScriptBlock.GetScriptBlock()
  & $stop
- Assert ($activityTimer.Stopped-and$states.active-ceq'attention'-and$labels.active.Text-ceq'! 需确认状态'-and$heads[0].ForeColor-ceq'orange') '流程结束停止计时并清除遗留执行点、更新组状态'
- & $activity
- Assert ($labels.active.Text-ceq'! 需确认状态') '终态节点即使收到额外计时回调也保持静止'
+ Assert ($rippleTimer.Stopped -and $states['sdk.flutter'] -ceq 'attention' -and $labels['sdk.flutter'].Text -ceq 'Flutter SDK' -and $heads[0].ForeColor -ceq 'orange' -and $script:runningStation -eq -1) '结束后清点遗留执行状态并停止绘制动画'
  Assert ($dashboard.Contains('SetParent')-and$dashboard.Contains('conhost.exe')-and$dashboard.Contains('MoveWindow')) '真实控制台嵌入实现，不以纯日志假装终端'
  Assert ($dashboard.Contains('系统未允许嵌入')-and$dashboard.Contains('独立 CMD')) '原生限制有明确回退'
  Assert ($dashboard.Contains('/PID')-and$dashboard.Contains('DialogResult]::No')) '关闭可停止本次树或转独立终端'
+ foreach ($lang in @('zh-Hans','zh-Hant','bo','en','ja','fr','es','de','ru','ko')) {
+    foreach ($key in @('title','platforms','start','cancel','cancelled','waiting','running','failed','group4','platform.select','run.started','external','glass','reason','nextStep','clockStopped')) {
+        Assert (-not [string]::IsNullOrWhiteSpace((Get-JobsSetupText $key $lang))) ($lang + '：' + $key)
+    }
+ }
+ $stamp = [DateTimeOffset]::Parse('2026-12-12T12:00:00+08:00')
+ Assert ((Format-JobsSetupDuration $stamp ($stamp.AddSeconds(3700))) -ceq '01:01:40') '实时与终态使用相同耗时格式'
+ Assert ((Format-JobsSetupDuration $stamp ($stamp.AddHours(25))) -ceq '25:00:00') '跨天保留总小时数'
+ Assert ($dashboard.Contains("EnvironmentVariables['JOBS_SETUP_TARGETS']") -and $dashboard.Contains('$startButton.Add_Click(') -and $dashboard.Contains('TopDown')) '所选纵向复选框通过 worker 环境提交'
+ Assert ($dashboard.Contains('$form.Text=$title.Text') -and $dashboard.Contains('$projectLabel.Text=$projectName') -and $dashboard -notmatch '(?m)^\s*\$form\.Text=.*(?:toolVersion|projectName)') '标题栏只有功能名，内容标题旁显示项目'
+ Assert ($dashboard.Contains('$path.AddEllipse($button.ClientRectangle)') -and $dashboard.Contains('$graphics.DrawArc($symbol,') -and $dashboard.Contains('$powerHost,2,0')) '独立圆形命中区域、手绘电源图标与右侧位置'
+ $powerAst=$dashboardAst.Find({param($item)$item -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $item.Expression.Extent.Text -ceq '$startButton' -and $item.Member.Value -ceq 'Add_Click'},$true)
+ $power=$powerAst.Arguments[0].ScriptBlock.GetScriptBlock()
+ $script:done=$false
+ $script:runStarted=$true
+ $script:cancelAttempts=0
+ $script:worker=[pscustomobject]@{HasExited=$false}
+ $timer=[pscustomobject]@{Stopped=$false};$timer|Add-Member ScriptMethod Stop {$this.Stopped=$true}
+ $status=[pscustomobject]@{Text=''}
+ $clock=@{PausedAt=$stamp;Excluded=[TimeSpan]::Zero}
+ $Preview=$false
+ $stopWorker={ $script:cancelAttempts++; return $true }
+ $stopActivity={}
+ $updatePower={}
+ & $power
+ & $power
+ Assert ($script:done -and $script:cancelAttempts -eq 1 -and $timer.Stopped -and $script:runEnd -eq $stamp -and $status.Text -ceq (Get-JobsSetupText cancelled $script:language)) '运行中再次点击仅停止一次，等待中取消保留暂停点'
+ $toolVersion='Node 24.14.1 / npm 11.0.0 / Java 17.0.10 / Hvigor 5.0.0'
+ Assert ((Get-JobsSetupInlineVersion platform.tools $toolVersion) -ceq 'Node 24.14.1') '工具链的 Node 短版本从真实组合事件提取'
+ Assert ((Get-JobsSetupInlineVersion sdk.flutter '3.32.1') -ceq '3.32.1') '纯数字版本可随名称显示'
+ Assert ((Get-JobsSetupInlineVersion sdk.java $toolVersion) -ceq '17.0.10') 'Java 使用同一组探针中自己的版本'
+ Assert ((Get-JobsSetupInlineVersion sdk.flutter 'Flutter 3.32.1 / Dart 3.8.1') -ceq '3.32.1') 'Flutter 名称不重复'
+ Assert ($null -eq (Get-JobsSetupInlineVersion platform.tools 'a long message explaining Node 24.14.1') -and $null -eq (Get-JobsSetupInlineVersion platform.tools '1.2.3-very-very-long-prerelease-build-identifier')) '长消息或长构建号只进入完整提示'
+ Assert ($dashboard.Contains('MeasureText($candidate,$label.Font)') -and $dashboard.Contains('$measured.Width -le $label.Parent.ClientSize.Width-$gutter')) '短版本进入同一行前按当前字体、真实列宽与帮助按钮留白测量'
+ $widths=@(101,149,90,117,98)
+ $early=Get-JobsSetupFlowSegment $widths 0 2 0.09 $true
+ $later=Get-JobsSetupFlowSegment $widths 0 2 0.12 $true
+ Assert ($early.Left -ge 50.5 -and $early.Peak -lt $later.Peak -and $early.Tail -lt $early.Peak) '波峰从首站向右运动，身后保留渐隐尾迹'
+ $first=Get-JobsSetupFlowSegment $widths 0 0 0.5 $true
+ Assert ($first.Right -gt $first.Left -and $first.Right -le 50.5) '第一个执行站也有入站波峰'
+ $a=Get-JobsSetupFlowSegment $widths 0 2 0.3 $true
+ $b=Get-JobsSetupFlowSegment $widths 1 2 0.3 $true
+ Assert ($a.Right -eq $widths[0] -and $b.Left -eq 0 -and [Math]::Abs($a.Peak-$b.Peak-$widths[0]) -lt 0.0001) '宽度不等的相邻列裁剪同一个连续波峰'
+ $last=Get-JobsSetupFlowSegment $widths 2 2 0.85 $true
+ Assert ($last.Right -le 45 -and $null -eq (Get-JobsSetupFlowSegment $widths 3 2 0.85 $true)) '尾迹在当前站中心收口'
+ Assert ($null -eq (Get-JobsSetupFlowSegment $widths 1 2 0.55 $false) -and $null -eq (Get-JobsSetupFlowSegment $widths 1 -1 0.55 $true)) '减少动态效果或没有活跃站时保持静止'
+ Assert ($dashboard.Contains('LinearGradientBrush') -and $dashboard.Contains('[Drawing.Color]::FromArgb(0,$peakColor),$peakColor')) '波峰前端明亮，尾部透明'
+ $rings=@(Get-JobsSetupRippleRings 0.11 36 running $true | Sort-Object Radius)
+ Assert ($rings.Count -eq 3 -and $rings[-1].Radius+$rings[-1].Width/2 -le 18) '波纹在站点行内保留边距'
+ Assert ($rings[0].Opacity -gt $rings[1].Opacity -and $rings[1].Opacity -gt $rings[2].Opacity -and $rings[0].Width -gt $rings[1].Width -and $rings[1].Width -gt $rings[2].Width) '外圈逐层变淡变细'
+ $nextRings=@(Get-JobsSetupRippleRings 0.18 36 running $true | Sort-Object Radius)
+ Assert ($nextRings[0].Radius -gt $rings[0].Radius) '同一圈在后续帧向外扩展'
+ foreach ($state in @('pending','done','failed','waiting','attention','skipped')) { Assert (@(Get-JobsSetupRippleRings 0.2 36 $state $true).Count -eq 0) "非执行状态静止 $state" }
+ Assert (@(Get-JobsSetupRippleRings 0.2 36 running $false).Count -eq 0) '减少动画时不绘制波纹'
+ $group=@('tools','platform.select','select','platform.tools','tools')
+ $starts=@{'platform.select'=$stamp;'platform.tools'=$stamp.AddSeconds(5)}
+ $ends=@{'platform.select'=$stamp.AddSeconds(2)}
+ $clock=@{PausedAt=$null;Excluded=[TimeSpan]::Zero}
+ $pause=Get-JobsSetupClockTime $clock ($stamp.AddSeconds(8)) waiting
+ $frozen=Get-JobsSetupClockTime $clock ($stamp.AddSeconds(66))
+ Assert ($pause -eq $frozen -and (Get-JobsSetupStationCaption $group waiting $starts $ends $frozen zh-Hans) -ceq '等待中  00:00:08') '等待期间冻结阶段和平台公共时钟'
+ $resume=Get-JobsSetupClockTime $clock ($stamp.AddSeconds(71)) running
+ $second=Get-JobsSetupClockTime $clock ($stamp.AddSeconds(76)) waiting
+ Assert ($resume -eq $pause -and (Format-JobsSetupDuration $stamp $second) -ceq '00:00:13') '两次选择间版本查询正常计时'
+ $resume=Get-JobsSetupClockTime $clock ($stamp.AddSeconds(192)) running
+ $finish=Get-JobsSetupClockTime $clock ($stamp.AddSeconds(200))
+ Assert ((Get-JobsSetupStationCaption $group running $starts $ends $finish ja -ClockOnly) -ceq '00:00:21' -and (Format-JobsSetupDuration $stamp $finish) -ceq '00:00:21') '两段人工等待准确扣除，时间列与状态文字分离'
+ Assert ((Get-JobsSetupStationCaption $group running $starts $ends ($stamp.AddSeconds(9)) en) -match '00:00:09') '阶段实时显示单个耗时'
+ $ends['platform.tools']=$stamp.AddSeconds(10)
+ Assert ((Get-JobsSetupStationCaption $group done $starts $ends ($stamp.AddSeconds(13)) en) -match '00:00:10') '阶段完成后用时固定'
+ Assert ((Get-JobsSetupStationCaption $group pending @{} @{} $stamp en) -ceq (Get-JobsSetupText pending en)) '未开始没有用时占位'
+ Assert ($dashboard.IndexOf('$column.Controls.Add($head)') -lt $dashboard.IndexOf('$column.Controls.Add($station)') -and $dashboard.IndexOf('$column.Controls.Add($station)') -lt $dashboard.IndexOf('$column.Controls.Add($summary)')) '站名在线上，状态和耗时在线下'
+ Assert (-not $dashboard.Contains('$versionLabel') -and $dashboard.Contains('$caption=Get-JobsSetupChildCaption $key $state $lang') -and $dashboard.Contains('$toolTips.SetToolTip($label,$hint)')) '子步骤在一行显示状态图标和名称，完整诊断在提示'
+ foreach ($case in @(@('platform.tools','hdc list targets failed','hdcHelp'),@('platform.tools','DevEco missing','devHelp'),@('run.device','empty','deviceHelp'),@('sdk.flutter','version mismatch','sdkHelp'),@('sdk.flutter','鸿蒙 SDK 已就绪，工程待适配。','harmonyReadyHelp'),@('deps.harmonyPlugins','plugin unsupported','pluginHelp'))) {
+    Assert ((Get-JobsSetupHelpKey $case[0] $case[1]) -ceq $case[2]) ('处理指引使用实际原因和节点 '+$case[2])
+ }
+ $clickAst=$dashboardAst.Find({param($item)$item -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $item.Expression.Extent.Text -ceq '$help' -and $item.Member.Value -ceq 'Add_Click'},$true)
+ $click=$clickAst.Arguments[0].ScriptBlock.GetScriptBlock()
+ $button=[pscustomobject]@{Tag='platform.tools';Height=19}
+ $helpTitle=[pscustomobject]@{Text=''}
+ $helpBody=[pscustomobject]@{Text=''};$helpBody|Add-Member ScriptMethod Select {param($first,$length)}
+ $helpPopup=[pscustomobject]@{Anchor=$null;Position=$null};$helpPopup|Add-Member ScriptMethod Show {param($anchor,$position)$this.Anchor=$anchor;$this.Position=$position}
+ $helpLogs=[pscustomobject]@{Text=''}
+ foreach ($width in @(81,180,300)) {
+   $bounds=Get-JobsSetupHelpBounds $width 100 22
+   Assert ($bounds.LabelLeft -eq $bounds.ButtonLeft+22 -and [Math]::Abs($bounds.ButtonLeft-($width-$bounds.LabelLeft-$bounds.LabelWidth)) -le 1) "问号紧靠文字并整体居中 $width"
+ }
+ Assert ($dashboard.Contains('$platformTitle,$platformDot,$platformTime') -and $dashboard.Contains('$platformRow.Controls.Add($part)') -and $dashboard -notmatch '\$(?:platformTitle|platformDot|platformTime|platformRow|platformBar)\.Add_(?:Click|MouseDown|MouseClick)' -and -not $dashboard.Contains('$metadata')) '平台标题、圆点、计时同行纯展示，摘要控件及占位已移除'
+ Assert ($dashboard.Contains('[Drawing.Brushes]::Firebrick') -and $dashboard.Contains('$button.Font,$bounds,[Drawing.Color]::White') -and $dashboard.Contains('$helpCard.Padding=New-Object Windows.Forms.Padding(20,16,20,16)')) '红底白问号和指引卡留白'
+ Assert ($dashboard.Contains('DwmSetWindowAttribute(hwnd,38') -and $dashboard.Contains('[Windows.Forms.SystemInformation]::HighContrast') -and $dashboard.Contains("'EnableTransparency',1") -and $dashboard.Contains('if ($control -eq $console) { continue }')) '玻璃材质尊重系统透明度和高对比，终端独立'
+ $session=Join-Path $temp '本次运行'
+ $script:language='en'
+ $nodeVersions=@{'platform.tools'='HDC 3.2'}
+ $eventDetails=@{'platform.tools'='HDC device unauthorized: abc-123'}
+ & $click $button $null
+ Assert ($helpBody.Text.StartsWith("Reason`r`n") -and $helpBody.Text.Contains("Next step`r`n") -and $helpTitle.Text -ceq (Get-JobsSetupText 'platform.tools' en)) '标题与原因、下一步分组'
+ Assert ([object]::ReferenceEquals($helpPopup.Anchor,$button) -and $helpPopup.Position.Y -eq 19 -and $helpBody.Text.Contains('abc-123') -and $helpBody.Text.Contains('HDC 3.2') -and $helpBody.Text.Contains('hdc list targets') -and $helpBody.Text.Contains((Join-Path $session 'raw.log'))) '点击实际处理回调后在触发图标下展示原因、指引、当前日志'
+ Assert ($dashboard.Contains('$button.Tag=$child; break') -and $dashboard.Contains('$stationHelpButtons+=$stationHelp')) '主站处理按钮关联该阶段真实异常子节点'
+ Assert ($dashboard.Contains('$helpPopup.Show($button,') -and $dashboard.Contains('$eventDetails[$event.node]=[string]$event.detail') -and $dashboard.Contains("Join-Path `$session 'raw.log'")) '气泡锚定问号并展示本次事件详情和日志路径'
+ foreach ($lang in @('zh-Hans','zh-Hant','bo','en','ja','fr','es','de','ru','ko')) {
+    Assert (-not [string]::IsNullOrWhiteSpace((Get-JobsSetupText hdcHelp $lang))) "本地化 HDC 操作建议 $lang"
+ }
  Write-Host ('PASS: FlutterProjectSetupDashboard.Tests.ps1 ('+$count+' assertions; native WinForms/conhost embedding not exercised here)')
 }finally{
  Remove-Module $module,$progress

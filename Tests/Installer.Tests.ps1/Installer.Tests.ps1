@@ -405,6 +405,17 @@ foreach ($feature in $features) {
         Assert-JobsTest ($server.Count -eq 1 -and $server[0].InProcServer -ceq (Join-Path $release 'bin/JobsGitRollbackContextMenu.dll')) 'Git 回退 CLSID 精确归属于本包 DLL'
         continue
     }
+    if ($feature.Id -eq 'mermaid-export') {
+        $verbs = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.mermaid-export') })
+        Assert-JobsTest ($verbs.Count -eq 2) 'Mermaid 仅桌面和 .md 两个入口'
+        $desktop = $verbs | Where-Object Key -CEQ 'Software\Classes\DesktopBackground\shell\Jobs.WindowsExtension.mermaid-export'
+        $document = $verbs | Where-Object Key -CEQ 'Software\Classes\SystemFileAssociations\.md\shell\Jobs.WindowsExtension.mermaid-export'
+        $command = (Quote-JobsArgument $powerShell) + ' -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Normal -File ' +
+            (Quote-JobsArgument (Join-Path $release 'Scripts/Invoke.ps1'))
+        Assert-JobsTest ($desktop.Command -ceq $command -and $desktop.MultiSelectModel -ceq 'Single') '桌面终端不附带目标路径'
+        Assert-JobsTest ($document.Command -ceq ($command + ' -Target "%1|JobsPathEnd"') -and $document.MultiSelectModel -ceq 'Document') '文档仅作为独立路径参数传入'
+        continue
+    }
     if ($feature.Id -eq 'git-proxy-configure') {
         $desktop = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.git-proxy-configure') })
         Assert-JobsTest ($desktop.Count -eq 1) 'Git 配置只注册一个桌面空白入口'

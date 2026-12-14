@@ -21,6 +21,8 @@
 
 ProjectSetupRun.ps1 | 随 ProjectSetup 模块加载的平台准备与真实启动验收。 复用 JobsCommand@Flutter/Flutter@WindowsOS 原生 setup、Android 与设备内核思路；本包独立运行。 当前进程专用原始输出采集器，不过滤终端日志。
 
+新建 Android AVD 时，选定机型和系统后可输入模拟器名称，直接回车采用提示中的默认名。提交有效名称即创建并启动，重名或格式不符只重问名称。用户输入期间暂停计时，官方许可仍需本人确认。
+
 本包保存真正脚本 [ProjectSetupRun.ps1](./ProjectSetupRun.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
 ## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

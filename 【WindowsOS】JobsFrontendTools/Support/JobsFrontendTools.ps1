@@ -8,7 +8,7 @@ Created by Jobs on 2026年11月28日，星期六.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('rn', 'android', 'harmony', 'web', 'uniapp')][string]$Kind,
-    [Parameter(Mandatory)][ValidateSet('run', 'configure', 'build', 'pull', 'export', 'import', 'upgrade', 'automation', 'doctor', 'clean')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('run', 'configure', 'build', 'pull', 'export', 'import', 'upgrade', 'automation', 'doctor', 'clean', 'open-deveco')][string]$Action,
     [Parameter(Mandatory)][string]$Project,
     [string]$Target,
     [string]$SnapshotPath,
@@ -24,10 +24,37 @@ $script:LockName = $null
 $script:JsRoot = $null
 $script:IsExpo = $false
 
+function Write-JobsActionLine {
+    param([string]$Text, [ValidateSet('Red', 'Green')][string]$Color, [switch]$NoNewline)
+    $environment = [Environment]::GetEnvironmentVariables('Process')
+    $sourceTree = $env:IS_SOURCETREE_RUNTIME -eq '1' -or @($environment.Keys -match '^(?i:SOURCE_?TREE)').Count -gt 0
+    $plain = $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected -or $environment.Contains('NO_COLOR') -or $env:TERM -ieq 'dumb' -or $env:PLAIN_OUTPUT -eq '1' -or $sourceTree
+    if ($plain) {
+        Write-Host $Text -NoNewline:$NoNewline
+        return
+    }
+    $virtualTerminal = $Host.UI.PSObject.Properties['SupportsVirtualTerminal']
+    if ($null -ne $virtualTerminal -and $virtualTerminal.Value) {
+        $code = if ($Color -eq 'Red') { '1;31' } else { '1;32' }
+        $escape = [string][char]27
+        [Console]::Write($escape + '[' + $code + 'm' + $Text + $escape + '[0m')
+        if (-not $NoNewline) { [Console]::WriteLine() }
+        return
+    }
+    Write-Host $Text -NoNewline:$NoNewline -ForegroundColor $Color
+}
+
+function Read-JobsFrontendPrompt {
+    param([string]$Prompt)
+    Write-JobsActionLine ($Prompt + '：') Red -NoNewline
+    return (Read-Host)
+}
+
 # 同步记录实际操作。工具原始输出留在当前交互窗口。
 function Write-Step {
-    param([string]$Message)
-    Write-Host $Message
+    param([string]$Message, [switch]$Success)
+    if ($Success) { Write-JobsActionLine $Message Green }
+    else { Write-Host $Message }
     if ($script:LogFile) {
         [IO.File]::AppendAllText($script:LogFile, $Message + [Environment]::NewLine)
     }
@@ -194,26 +221,16 @@ function Show-Intro {
         catch { $projectPath = $Project }
         $headings += Get-RunProjectHeading $projectPath
     }
-    $plain = [Console]::IsOutputRedirected -or (Test-Path Env:NO_COLOR) -or $env:TERM -eq 'dumb' -or $env:PLAIN_OUTPUT -eq '1'
-    foreach ($heading in $headings) {
-        if ($plain) {
-            Write-Host $heading
-        } elseif ($Host.UI.SupportsVirtualTerminal -or $env:WT_SESSION) {
-            $escape = [char]27
-            Write-Host "${escape}[1;31m${heading}${escape}[0m"
-        } else {
-            Write-Host $heading -ForegroundColor Red
-        }
-    }
+    foreach ($heading in $headings) { Write-JobsActionLine $heading Red }
     Write-Host "Jobs 前端开发辅助工具 | $Kind / $Action"
     Write-Host "工程：$Project"
     Write-Host '按工程声明使用本机工具。运行、打包、依赖和自动化会执行这个工程的代码，仅对受信工程继续。'
     Write-Host 'Ctrl+C 可中止。导入、升级与清理会在显示具体目标后另行确认。'
-    if ($Plan -or $Action -eq 'doctor') { return }
+    if ($Plan -or $Action -in 'doctor', 'open-deveco') { return }
     if ([Console]::IsInputRedirected -or $Host.Name -ne 'ConsoleHost') {
         throw '需要交互终端以确认操作。-Plan 可无副作用预览。'
     }
-    if ((Read-Host '按回车继续，输入其它内容取消') -cne '') {
+    if ((Read-JobsFrontendPrompt '按回车继续，输入其它内容取消') -cne '') {
         throw [OperationCanceledException]::new('已取消。')
     }
 }
@@ -226,6 +243,11 @@ function Initialize-Project {
     $script:Package = Read-JsonFile (Join-Path $script:Root 'package.json')
     $found = Get-ProjectKind $script:Root $script:Package
     if ($found -ne $Kind) { throw "当前目录识别为 $found，无法执行 $Kind 操作。" }
+    if ($Action -ceq 'open-deveco') {
+        if ($found -cne 'harmony') { throw '请选择原生鸿蒙工程根目录。' }
+        Assert-RegularPath (Join-Path $script:Root 'build-profile.json5')
+        Assert-RegularPath (Join-Path $script:Root 'oh-package.json5')
+    }
     if ($null -ne $script:Package -and $Kind -in 'rn', 'web', 'uniapp') {
         Initialize-PackageManager
         if ($Kind -eq 'rn') {
@@ -405,7 +427,7 @@ function Select-Candidate {
     Write-Step "$Label：$($Choices -join ', ')"
     if ($Plan -or ($Choices.Count -eq 1 -and -not $AlwaysAsk)) { return $Choices[0] }
     for ($i = 0; $i -lt $Choices.Count; $i++) { Write-Host "[$($i + 1)] $($Choices[$i])" }
-    $answer = Read-Host '输入序号（回车选择第一项，q 取消）'
+    $answer = Read-JobsFrontendPrompt '输入序号（回车选择第一项，q 取消）'
     if ($answer -eq '' -and $null -ne $answer) { return $Choices[0] }
     if ($answer -match '^[1-9][0-9]{0,3}$' -and [int]$answer -le $Choices.Count) {
         return $Choices[[int]$answer - 1]
@@ -813,7 +835,7 @@ function Invoke-AndroidUpgradeGradle {
         }
         throw "${Phase}失败（用时 $elapsed 秒）。Gradle 依赖报告包含无法解析的项目。"
     }
-    Write-Step "${Phase}完成（用时 $elapsed 秒）。"
+    Write-Step "${Phase}完成（用时 $elapsed 秒）。" -Success
     return $result
 }
 # 只从目标 Wrapper 列出的真实任务生成可选 Gradle 工作流。
@@ -889,7 +911,7 @@ function Invoke-GradleAction {
         Invoke-Tool $wrapper @($task, '--console=plain') $Directory
     }
     if ($Operation -eq 'run') { Install-AndroidVariant $Directory $task $Tools $serial }
-    if ($Operation -eq 'build') { Write-Step "构建完成。查看工程模块的 build/outputs，正式签名沿用工程配置。" }
+    if ($Operation -eq 'build') { Write-Step "构建完成。查看工程模块的 build/outputs，正式签名沿用工程配置。" -Success }
 }
 # 使用工程本地 Expo CLI，并按原生目录的存在状态准备 Android 项目。
 function Invoke-ReactNative {
@@ -959,6 +981,31 @@ function Invoke-ReactNative {
         Install-DeclaredAndroidComponents $tools $android
     }
     Invoke-GradleAction $android 'build' $tools
+}
+
+# 使用已安装的 IDE，把当前项目根目录作为单个参数传递。
+function Open-DevEcoProject {
+    if ($Plan) {
+        Write-Step '计划：用已安装的 DevEco Studio 打开当前鸿蒙工程根目录。'
+        return
+    }
+    $roots = @($env:DEVECO_STUDIO_HOME)
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if ($base) { $roots += (Join-Path $base 'Huawei/DevEco Studio'), (Join-Path $base 'Huawei/DevEcoStudio') }
+    }
+    if ($env:LOCALAPPDATA) { $roots += Join-Path $env:LOCALAPPDATA 'Programs/Huawei/DevEco Studio' }
+    $names = @('devecostudio64.exe', 'devecostudio.exe')
+    $candidates = @(
+        foreach ($installRoot in $roots) {
+            if (-not $installRoot -or -not [IO.Path]::IsPathRooted($installRoot)) { continue }
+            foreach ($name in $names) { Join-Path $installRoot ('bin/' + $name) }
+        }
+    )
+    $executable = Find-Tool ($candidates + $names)
+    if (-not $executable) { throw '未找到 DevEco Studio。请安装 IDE，或用 DEVECO_STUDIO_HOME 指向安装目录。' }
+    # Windows 路径不含双引号，末尾反斜杠按 Windows 命令行规则加倍。
+    $argument = '"' + ($script:Root -replace '\\+$', '$0$0') + '"'
+    Start-Process -FilePath $executable -WorkingDirectory ([IO.Path]::GetDirectoryName($executable)) -ArgumentList $argument
 }
 
 # 复用现有 DevEco 工具链，只调整当前进程环境。
@@ -1371,7 +1418,7 @@ function Export-DependencySnapshot {
     $Files | ForEach-Object { Write-Step "提取：$_" }
     if ($Kind -eq 'android') { Write-Step 'Gradle 构建脚本和属性仅记录 SHA-256，供导入核对。' }
     if ($Plan) { return }
-    if (-not $Destination) { $Destination = Read-Host '输入或拖入快照输出父目录（回车使用工程父目录）' }
+    if (-not $Destination) { $Destination = Read-JobsFrontendPrompt '输入或拖入快照输出父目录（回车使用工程父目录）' }
     if (-not $Destination) { $Destination = [IO.Path]::GetDirectoryName($script:Root) }
     $base = (Get-Item -LiteralPath $Destination.Trim('"')).FullName
     Assert-RegularPath $base
@@ -1469,7 +1516,7 @@ function Import-DependencySnapshot {
     $source = $SnapshotPath
     if (-not $source) {
         if ($Plan) { Write-Step '使用 -SnapshotPath 指定已有快照目录可进行只读预检。'; return }
-        $source = Read-Host '输入或拖入依赖快照目录（回车取消）'
+        $source = Read-JobsFrontendPrompt '输入或拖入依赖快照目录（回车取消）'
     }
     if (-not $source) { throw [OperationCanceledException]::new('已取消。') }
     $source = (Get-Item -LiteralPath $source.Trim('"')).FullName
@@ -1478,7 +1525,7 @@ function Import-DependencySnapshot {
     if (-not $changes.Count) { Write-Step '现有锁与快照一致，无需修改。'; return }
     $changes | ForEach-Object { Write-Step "拟恢复：$($_.Name)" }
     if ($Plan) { return }
-    if ((Read-Host '输入全大写 YES 恢复，其他输入取消') -cne 'YES') {
+    if ((Read-JobsFrontendPrompt '输入全大写 YES 恢复，其他输入取消') -cne 'YES') {
         throw [OperationCanceledException]::new('已取消恢复。')
     }
     $rechecked = @(Get-SnapshotChanges $source @(Get-SnapshotFiles))
@@ -1499,7 +1546,7 @@ function Import-DependencySnapshot {
             } else {
                 [IO.File]::Move($tmp, $change.Path)
             }
-            Write-Step "已恢复：$($change.Name)"
+            Write-Step "已恢复：$($change.Name)" -Success
         } finally {
             if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
         }
@@ -1526,14 +1573,7 @@ function Update-ProjectDependencies {
             Write-Step '工程没有自动升级任务或依赖锁。将按当前版本声明刷新依赖解析。'
             Write-Step '如需升级固定版本，请修改工程的 build.gradle、build.gradle.kts 或版本目录，再运行验证。'
             $message = '直接按回车刷新依赖解析，输入任意字符后按回车取消。'
-            if ([Console]::IsOutputRedirected -or (Test-Path Env:NO_COLOR) -or $env:TERM -eq 'dumb' -or $env:PLAIN_OUTPUT -eq '1') {
-                Write-Host "$message " -NoNewline
-            } elseif ($Host.UI.SupportsVirtualTerminal -or $env:WT_SESSION) {
-                $escape = [char]27
-                Write-Host "${escape}[1;31m${message}${escape}[0m " -NoNewline
-            } else {
-                Write-Host "$message " -NoNewline -ForegroundColor Red
-            }
+            Write-JobsActionLine "$message " Red -NoNewline
             $answer = [Console]::ReadLine()
             if ($null -eq $answer -or $answer -cne '') {
                 throw [OperationCanceledException]::new('已取消刷新依赖解析。')
@@ -1549,24 +1589,32 @@ function Update-ProjectDependencies {
     }
     $files = @(Get-SnapshotFiles)
     $files | ForEach-Object { Write-Step "计划备份：$_" }
-    if ((Read-Host '输入全大写 YES 确认升级，其他输入取消') -cne 'YES') {
+    if ((Read-JobsFrontendPrompt '输入全大写 YES 确认升级，其他输入取消') -cne 'YES') {
         throw [OperationCanceledException]::new('已取消升级。')
     }
     if ($files.Count) { Export-DependencySnapshot $files ([IO.Path]::GetTempPath()) }
     if ($Kind -eq 'android') {
         if ($task -eq '刷新依赖锁') { Update-AndroidDependencyResolution $versionTool $reports -WriteLocks }
-        else { Invoke-Tool $versionTool @($task, '--console=plain') }
+        else {
+            Invoke-Tool $versionTool @($task, '--console=plain')
+            Write-Step "Gradle 任务 $task 已完成。" -Success
+        }
         return
     }
-    if ($Kind -eq 'harmony') { Invoke-HarmonyAction 'upgrade'; return }
+    if ($Kind -eq 'harmony') {
+        Invoke-HarmonyAction 'upgrade'
+        Write-Step 'OHPM 依赖升级完成。' -Success
+        return
+    }
     $runner = Get-PackageTool
     $command = if ($script:Manager -eq 'yarn') {
         $version = Invoke-Tool $runner.File ($runner.Prefix + @('--version')) $script:JsRoot -Capture
         if (($version.Lines | Select-Object -Last 1) -match '^1\.') { 'upgrade' }
         else { 'up', '-R', '*', '@*/*' }
     } else { 'update' }
-    if ($script:Manager -eq 'npm') { Invoke-NpmDependencyCommand $runner @($command); return }
-    Invoke-Tool $runner.File ($runner.Prefix + @($command)) $script:JsRoot
+    if ($script:Manager -eq 'npm') { Invoke-NpmDependencyCommand $runner @($command) }
+    else { Invoke-Tool $runner.File ($runner.Prefix + @($command)) $script:JsRoot }
+    Write-Step 'JavaScript 依赖升级完成。' -Success
 }
 # 重新解析 Gradle 依赖，并识别退出码为零的依赖报告错误。
 function Update-AndroidDependencyResolution {
@@ -1637,7 +1685,7 @@ function Clear-GeneratedDirectories {
     $paths | ForEach-Object { Write-Step "拟清理：$(Join-Path $script:Root $_)" }
     foreach ($relative in $paths) { Assert-CleanTree (Join-Path $script:Root $relative) }
     if ($Plan) { return }
-    if ((Read-Host '输入全大写 YES 永久删除这些产物，其他输入取消') -cne 'YES') {
+    if ((Read-JobsFrontendPrompt '输入全大写 YES 永久删除这些产物，其他输入取消') -cne 'YES') {
         throw [OperationCanceledException]::new('已取消清理。')
     }
     foreach ($relative in $paths) {
@@ -1645,7 +1693,7 @@ function Clear-GeneratedDirectories {
         Assert-RegularPath $directory
         Assert-CleanTree $directory
         Remove-Item -LiteralPath $directory -Force -Recurse
-        Write-Step "已清理：$directory"
+        Write-Step "已清理：$directory" -Success
     }
 }
 # 体检报告实际版本和当前工程已有的工具线索。
@@ -1680,12 +1728,13 @@ function Invoke-EnvironmentDoctor {
         $test = Invoke-Tool $check.File @($check.Argument) -Capture -AllowFailure
         if ($test.Code -ne 0) { $script:Status = 1 }
     }
-    Write-Step '体检完成。'
+    Write-Step '体检完成。' -Success
 }
 # 按工程类型与当前动作分派，计划目标保持只读。
 function Invoke-ProjectAction {
     Write-Step "类型：$Kind；根：$script:Root"
     switch ($Action) {
+        'open-deveco' { Open-DevEcoProject; return }
         doctor { Invoke-EnvironmentDoctor; return }
         clean { Clear-GeneratedDirectories; return }
         export { Export-DependencySnapshot @(Get-SnapshotFiles); return }
@@ -1734,6 +1783,7 @@ function Invoke-WithStatus {
         $script:Status = 130
     } catch {
         Write-Step $_.Exception.Message
+        if ($Action -ceq 'open-deveco' -and -not $Plan) { throw }
         if (-not $script:Status) { $script:Status = 1 }
     }
 }

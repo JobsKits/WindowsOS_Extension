@@ -172,17 +172,18 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
 
 function Write-JobsPullMessage {
-    param([string]$Message)
+    param([string]$Message, [switch]$Success)
     $safe = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
     $safe = $safe -replace '(?im)((?:authorization|access[_-]?token|password|secret)\s*[:=]\s*)[^\r\n]+', '$1[已省略]'
-    Write-Host $safe
+    if ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+    else { Write-Host $safe }
     Write-JobsLog $safe
 }
 
 function Read-JobsPullInput {
     param([string]$Prompt)
-    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
     return [Console]::ReadLine()
 }
 
@@ -509,8 +510,8 @@ function Invoke-JobsGitAction {
                 }
                 if (-not $conflict) {
                     if ($merged.ExitCode -ne 0) { throw '合并因非冲突原因失败；不会进入放弃改动菜单。' }
-                    Write-JobsPullMessage ('已整合 upstream ' + $plan.Remote + '/' + $plan.Ref + '；提交：' + $session.ExpectedHead)
-                    Write-JobsPullMessage ('本地改动已恢复；恢复锚点继续保留：' + $session.Anchor)
+                    Write-JobsPullMessage ('已整合 upstream ' + $plan.Remote + '/' + $plan.Ref + '；提交：' + $session.ExpectedHead) -Success
+                    Write-JobsPullMessage ('本地改动已恢复；恢复锚点继续保留：' + $session.Anchor) -Success
                     return
                 }
             } catch {
@@ -526,7 +527,7 @@ function Invoke-JobsGitAction {
             if ($null -eq $choice -or $choice -eq '' -or $choice -eq '1') { Restore-JobsPullSnapshot $git $Directory $session; return }
             if ($choice -notin @('2', '3')) { Write-JobsPullMessage '无效选项，按 1 恢复并退出。'; Restore-JobsPullSnapshot $git $Directory $session; return }
             if ($choice -eq '2') {
-                $answer = Read-JobsPullInput '将丢弃本轮已跟踪改动和快照内未跟踪文件；精确输入 YES 继续'
+                $answer = Read-JobsPullInput '将丢弃本轮已跟踪改动和快照内未跟踪文件；输入全大写 YES 并回车继续，其他输入或输入结束取消'
                 Assert-JobsPullToken $git $Directory $conflictToken
                 if ($answer -cne 'YES') { Restore-JobsPullSnapshot $git $Directory $session; return }
             }

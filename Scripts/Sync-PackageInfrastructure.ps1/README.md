@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+[Mermaid 导出](../../【WindowsOS】JobsMermaidExporter/README.md)在清单中明确覆盖 `PackageInstaller.psm1`、`Invoke.ps1` 和 `SelectionPanel.psm1`。同步保留其两处菜单、文档可选参数以及本包的十语言词库。
+
 Sync-PackageInfrastructure.ps1 | WindowsOS@Extension 基础设施副本检查 默认只验证；-Write 更新包内六份通用机制及 GUI 转交入口，不覆盖 Action 或功能清单。
 
 本包保存真正脚本 [Sync-PackageInfrastructure.ps1](./Sync-PackageInfrastructure.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。

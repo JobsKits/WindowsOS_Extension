@@ -206,30 +206,55 @@ function Invoke-JobsFzfProcess {
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = [bool]$Probe
-    $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $utf8 = New-Object Text.UTF8Encoding($false, $true)
     if ($Probe) { $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false) }
     foreach ($key in @('FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE', 'FZF_DEFAULT_COMMAND')) { [void]$start.EnvironmentVariables.Remove($key) }
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $start
+    $reader = $null
     try {
-        [void]$process.Start()
-        $outputTask = $process.StandardOutput.ReadToEndAsync()
+        # Framework 在创建子进程时用当前控制台编码初始化 stdin，恢复后再写真实输入。
+        if ($null -ne $start.PSObject.Properties['StandardInputEncoding']) {
+            $start.StandardInputEncoding = $utf8
+            [void]$process.Start()
+        } else {
+            $previousInputEncoding = [Console]::InputEncoding
+            try {
+                [Console]::InputEncoding = $utf8
+                [void]$process.Start()
+            } finally { [Console]::InputEncoding = $previousInputEncoding }
+        }
+        $reader = New-Object IO.StreamReader($process.StandardOutput.BaseStream, $utf8, $false)
+        $outputTask = $reader.ReadToEndAsync()
         $errorTask = if ($Probe) { $process.StandardError.ReadToEndAsync() } else { $null }
-        $inputWriter = New-Object IO.StreamWriter($process.StandardInput.BaseStream, (New-Object Text.UTF8Encoding($false)))
-        $inputWriter.NewLine = "`n"
-        try { foreach ($line in $InputLines) { $inputWriter.WriteLine($line) } } finally { $inputWriter.Dispose() }
+        $input = $process.StandardInput.BaseStream
+        $inputFailure = $null
+        try {
+            if ($InputLines.Count -gt 0) {
+                $bytes = $utf8.GetBytes(($InputLines -join "`n") + "`n")
+                $input.Write($bytes, 0, $bytes.Length)
+            }
+        } catch [IO.IOException] { $inputFailure = $_ }
+        finally { $input.Close() }
         if ($Probe) {
             if (-not $process.WaitForExit(10000)) {
                 $process.Kill(); $process.WaitForExit()
                 return [pscustomobject]@{ Code = 124; Lines = @(); Error = 'fzf 健康探针超时（10 秒）。' }
             }
         } else { $process.WaitForExit() }
+        $code = $process.ExitCode
+        # 选择或取消可能早于 stdin 写完，已知结束码仍需交由选择器校验返回内容。
+        if ($null -ne $inputFailure -and $code -notin @(0, 1, 130)) { throw $inputFailure }
         $output = $outputTask.GetAwaiter().GetResult()
         $errorText = if ($errorTask) { $errorTask.GetAwaiter().GetResult() } else { '' }
         $lines = @()
-        if ($output.Length -gt 0) { $lines = @($output.Replace("`r`n", "`n").TrimEnd([char]10) -split "`n") }
-        return [pscustomobject]@{ Code = $process.ExitCode; Lines = $lines; Error = $errorText }
+        if ($output.Length -gt 0) {
+            $lines = @([regex]::Split($output, '\r?\n'))
+            if ($output.EndsWith("`n")) { $lines = @($lines | Select-Object -First ($lines.Count - 1)) }
+        }
+        return [pscustomobject]@{ Code = $code; Lines = $lines; Error = $errorText }
     } finally {
+        if ($null -ne $reader) { $reader.Dispose() }
         try { if ($process.Id -gt 0 -and -not $process.HasExited) { $process.Kill(); $process.WaitForExit() } } catch { }
         $process.Dispose()
     }
@@ -242,7 +267,7 @@ function Test-JobsFzfPath {
         $version = Invoke-JobsFzfProcess $Path @('--version') -Probe
         if ($version.Code -ne 0) { return $false }
         $marker = '__JOBS_FZF_HEALTH__'
-        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
+        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
         return ($probe.Code -eq 0 -and $probe.Lines.Count -gt 0 -and $probe.Lines[-1] -ceq "P`t$marker")
     } catch [Management.Automation.PipelineStoppedException] { throw } catch { return $false }
 }
@@ -403,14 +428,21 @@ function Select-JobsFzfItems {
         $confirmKey = if ($ConfirmWithSpace) { '空格确认' } else { '回车确认' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；$confirmKey；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
-        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
+        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
-        $result = Invoke-JobsFzfProcess $fzf $arguments @($rows)
+        if ($env:JOBS_SETUP_SESSION -and (Get-Command Invoke-JobsSetupDecision -CommandType Function -ErrorAction SilentlyContinue)) {
+            $result = Invoke-JobsSetupDecision $Title { Invoke-JobsFzfProcess $fzf $arguments @($rows) }
+        } else {
+            $result = Invoke-JobsFzfProcess $fzf $arguments @($rows)
+        }
         $lines = @($result.Lines)
         $query = if ($lines.Count -gt 0) { [string]$lines[0] } else { '' }
         $key = if ($lines.Count -gt 1) { [string]$lines[1] } else { '' }
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
-        if ($key -ceq 'left') { return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() } }
+        if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
+            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
+        }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($result.Code -ne 0) { throw ('fzf 选择失败，退出码：' + $result.Code) }
         $record = if ($lines.Count -eq 3) { [string]$lines[2] } else { '' }
@@ -926,7 +958,11 @@ function Install-JobsWingetTool {
     param([string]$Id,[string]$Directory)
     if($Id-notin@('Git.Git','Google.Chrome')){throw ('未声明的必需工具：'+$Id)}
     Write-JobsFvmMessage "安装来源：WinGet 官方 winget 源；包：$Id；范围：当前用户。仅本次必要分支获取，许可沿原生安装器。"
-    if((Read-JobsEnterChoiceHost "缺少必需组件 $Id；回车安装，任意字符取消整个流程")-cne''){throw(New-Object OperationCanceledException('已取消必需组件安装。'))}
+    $question = "缺少必需组件 $Id；回车安装，任意字符取消整个流程"
+    $answer = if ($env:JOBS_SETUP_SESSION -and (Get-Command Invoke-JobsSetupDecision -CommandType Function -ErrorAction SilentlyContinue)) {
+        Invoke-JobsSetupDecision $question { Read-JobsEnterChoiceHost $question }
+    } else { Read-JobsEnterChoiceHost $question }
+    if ($answer -cne '') { throw (New-Object OperationCanceledException('已取消必需组件安装。')) }
     $winget=Get-JobsNativeRequiredWinget
     [void](Invoke-JobsNativeWingetRetry $winget @('install','--id',$Id,'--exact','--source','winget','--scope','user','--force','--interactive'))
     Update-JobsFvmSessionPath
@@ -947,9 +983,10 @@ function Install-JobsWingetTool {
 }
 
 function Read-JobsFvmWebJson {
-    param([string]$Uri)
+    param([string]$Uri,[switch]$SingleAttempt)
     Write-JobsFvmMessage "查询来源：$Uri"
-    $response = Invoke-JobsSdkAcquire -Label ('SDK 元数据：' + $Uri) -Operation { Invoke-WebRequest -Uri $Uri -UseBasicParsing -TimeoutSec 20 -Headers @{ 'User-Agent' = 'JobsFlutterVersionMgr'; 'Accept' = 'application/json' } }
+    $fetch={ Invoke-WebRequest -Uri $Uri -UseBasicParsing -TimeoutSec 20 -Headers @{ 'User-Agent' = 'JobsFlutterVersionMgr'; 'Accept' = 'application/json' } }
+    $response=if ($SingleAttempt) { & $fetch } else { Invoke-JobsSdkAcquire -Label ('SDK 元数据：' + $Uri) -Operation $fetch }
     return $response.Content | ConvertFrom-Json -ErrorAction Stop
 }
 
@@ -1009,7 +1046,7 @@ function Install-JobsStandaloneFvm {
 }
 # 准备当前版本操作必需工具，健康安装复用并逐项复检。
 function Get-JobsFvmToolchain {
-    param([string]$Directory, [string]$InspectionDirectory)
+    param([string]$Directory, [string]$InspectionDirectory, [switch]$SkipSelector)
     $gitCandidates = @((Join-Path $env:LOCALAPPDATA 'Programs/Git/cmd/git.exe'))
     if ($env:ProgramFiles) { $gitCandidates += Join-Path $env:ProgramFiles 'Git/cmd/git.exe' }
     $git = Find-JobsHealthyFvmTool 'git.exe' $gitCandidates $Directory
@@ -1017,7 +1054,7 @@ function Get-JobsFvmToolchain {
     if (-not $git) { throw 'Git 安装后二次体检失败，已停止。' }
     # 健康但原本不在 PATH 的 Git 必须让 FVM 子进程可见。
     $env:PATH = (Split-Path -Parent $git) + [IO.Path]::PathSeparator + $env:PATH
-    $fzf = Ensure-JobsFzf
+    $fzf = if (-not $SkipSelector) { Ensure-JobsFzf }
     $candidates = @('fvm.bat', 'fvm.cmd')
     $pointer = Join-Path (Get-JobsInstallRoot) 'tools/fvm-path.txt'
     if (Test-Path -LiteralPath $pointer -PathType Leaf) { $candidates += (Get-Content -LiteralPath $pointer -Raw -Encoding UTF8).Trim() }
@@ -1072,14 +1109,19 @@ function ConvertFrom-JobsFlutterManifest {
 
 function Get-JobsFlutterReleaseChoices {
     param([object[]]$Cached, [string]$Current)
-    $url = 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json'
-    $offline = $false
-    $releases = @()
-    try { $releases = @(ConvertFrom-JobsFlutterManifest (Read-JobsFvmWebJson $url)) }
-    catch {
-        $offline = $true
-        Write-JobsFvmMessage '官方历史/最新版本查询失败；仅提供已完成初始化的本机缓存，不能据此判断最新版本。'
+    $releases=@()
+    $sources=@('https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json','https://storage.flutter-io.cn/flutter_infra_release/releases/releases_windows.json')
+    foreach ($url in $sources) {
+        try {
+            $releases=@(ConvertFrom-JobsFlutterManifest (Read-JobsFvmWebJson $url -SingleAttempt))
+            Write-JobsFvmMessage ('本次 Flutter 版本清单来源：'+$url)
+            break
+        } catch [Management.Automation.PipelineStoppedException] { throw }
+        catch [OperationCanceledException] { throw }
+        catch { Write-JobsFvmMessage ('本线路没有可用版本清单：'+$url+'；'+$_.Exception.Message) }
     }
+    $offline=($releases.Count -eq 0)
+    if ($offline) { Write-JobsFvmMessage '官方与 CFUG 镜像查询失败；仅提供已完成初始化的本机缓存，最新版本未知。' }
     $byVersion = @{}
     foreach ($entry in $Cached) { $byVersion[$entry.Version] = $entry }
     $choices = @()
@@ -1266,7 +1308,7 @@ namespace Jobs {
 }
 # 选择版本后按空格确认写入，沿用原 SDK 锁、备份和绑定事务。
 function Invoke-JobsFlutterVersionAction {
-    param([string]$Directory,[switch]$RequireCompletion)
+    param([string]$Directory,[switch]$RequireCompletion,[string]$DeclaredVersion)
     Assert-JobsFlutterProject $Directory
     Assert-JobsFvmWritePaths $Directory
     $previewStamp = Get-JobsFvmPreviewStamp $Directory
@@ -1279,6 +1321,7 @@ function Invoke-JobsFlutterVersionAction {
     }
     $current = '(未绑定)'
     if ($null -ne $config.PSObject.Properties['flutter']) { $current = [string]$config.flutter }
+    if ($DeclaredVersion -and ($DeclaredVersion -cne $current -or $current -cnotmatch '^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.+-]+)?$')) { throw '项目固定版本已经变化，未修改 FVM 绑定。' }
     Write-JobsFvmMessage "当前项目 .fvmrc：$current"
     $savedPath = $env:PATH
     $savedTls = [Net.ServicePointManager]::SecurityProtocol
@@ -1297,6 +1340,11 @@ function Invoke-JobsFlutterVersionAction {
         $choices = @(Get-JobsFlutterReleaseChoices $cached $current)
         $versionState = @{}
         while ($true) {
+            if ($DeclaredVersion) {
+                $choice = $choices | Where-Object { $_.Version -ceq $DeclaredVersion } | Select-Object -First 1
+                if (-not $choice) { throw ('官方发布列表和可用缓存均没有项目版本 '+$DeclaredVersion) }
+                break
+            }
             $choice = Select-JobsFlutterVersion $chain.Fzf $choices $Directory -State $versionState
             if ($null -eq $choice) { if ($RequireCompletion) { throw '已取消 SDK 准备，未继续依赖操作。' }; Write-JobsFvmMessage '已取消选择，项目未修改。'; return }
             Write-JobsFvmMessage ("计划：{0} → {1}；{2}" -f $current, $choice.Version, $choice.Label)

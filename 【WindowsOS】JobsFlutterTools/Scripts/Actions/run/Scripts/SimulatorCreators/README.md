@@ -15,7 +15,7 @@
 - [Android](./Android/Scripts/README.md)：`CreateAndroidSimulator.ps1 -Create -RunAfterCreate`，明确新建，保留官方 SDK、镜像、许可、日志及已有设备保护。
 - [Harmony](./Harmony/Scripts/README.md)：`CreateHarmonySimulator.ps1 -RunAfterCreate`，新建唯一实例；保留工具与镜像准备、华为许可、区域约束及日志。
 
-Runner 用独立 Windows PowerShell 在当前控制台调用入口，隔离同名模块并保留 fzf 交互。在集成流程直接进入机型和系统选择，选定后创建并启动；创建且启动成功后通过本轮独立结果文件返回精确目标（Android 为 serial 与 AVD 名称，Harmony 为已连接的 HDC 端口），Runner 等待 Flutter 识别后自动运行当前工程。取消或失败不运行；当前工程不支持该平台时保留实例并返回选择。两类本地模拟器沿原 x64 宿主要求；Windows 没有 iOS 本地模拟器入口。
+Runner 用独立 Windows PowerShell 在当前控制台调用入口，隔离同名模块并保留 fzf 交互。选定机型和系统后可输入名称，留空回车使用默认名。提交有效名称即创建并启动。创建且启动成功后通过本轮独立结果文件返回精确目标（Android 为 serial 与 AVD 名称，Harmony 为已连接的 HDC 端口），Runner 等待 Flutter 识别后自动运行当前工程。取消或失败不运行；当前工程不支持该平台时保留实例并返回选择。两类本地模拟器沿原 x64 宿主要求；Windows 没有 iOS 本地模拟器入口。
 
 ## 二、<span id="verify">维护与验证</span>
 

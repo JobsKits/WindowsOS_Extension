@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
     if (mode == "early-cancel") return 130;
     if (mode == "early-back") { std::cout << "left\n"; return 1; }
     if (mode == "early-back-zero") { std::cout << "left\n"; return 0; }
-    for (const char* name : {"FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE"}) {
+    for (const char* name : {"FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE", "FZF_DEFAULT_COMMAND"}) {
         const char* value = std::getenv(name);
         if (value && *value) return 24;
     }

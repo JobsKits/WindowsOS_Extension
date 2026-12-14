@@ -442,6 +442,16 @@ try {
     Assert-Fvm (@($choices | Where-Object { $_.Label -match '最新stable' -and $_.Version -ceq '3.22.0' }).Count -eq 1) '最新 stable 使用官方 current_release'
     Assert-Fvm (@($choices | Where-Object { $_.Label -match '当前项目' -and $_.Ready }).Count -eq 1) '当前项目和就绪缓存标注'
     Assert-Fvm (@($choices | Where-Object { $_.Version -ceq '3.23.0-0.1.pre' -and $_.Label -match '最新beta' }).Count -eq 1) '历史 beta 精确版本可选'
+    & $module {
+        $script:NormalRead=${function:Read-JobsFvmWebJson}
+        function script:Read-JobsFvmWebJson {
+            param($Uri,[switch]$SingleAttempt)
+            if (-not $SingleAttempt -or ([Uri]$Uri).Host -ne 'storage.flutter-io.cn') {throw 'official timeout'}
+            & $script:NormalRead $Uri
+        }
+    }
+    $mirror=@(& $module { Get-JobsFlutterReleaseChoices @() '' })
+    Assert-Fvm (@($mirror | Where-Object { $_.Version -ceq '3.22.0' -and -not $_.Offline }).Count -eq 1) 'FVM 在官方超时后从同对象镜像读取正式版清单'
     & $module { function script:Read-JobsFvmWebJson { param($Uri) throw 'offline fixture' } }
     $offline = @(& $module { param($Cached) Get-JobsFlutterReleaseChoices $Cached '3.19.0' } $cached)
     Assert-Fvm ($offline.Count -eq 1 -and $offline[0].Ready -and $offline[0].Offline -and $offline[0].Label -match '最新未知') '离线仅允许已初始化缓存且最新未知'

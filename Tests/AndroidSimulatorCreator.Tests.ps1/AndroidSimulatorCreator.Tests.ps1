@@ -341,7 +341,22 @@ system-images;android-36;android-tv;x86_64 | 1 | not phone
         function script:Get-JobsAndroidSdk { return $script:FixtureSdk }
         function script:Get-JobsAndroidJava { return (Join-Path $script:FixtureSdk 'jbr/bin/java.exe') }
         function script:Get-JobsAndroidTools { param($Sdk) return $Sdk }
-        function script:Read-JobsAndroidChoice { param($Prompt, $Items) if ($Prompt -like '*待安装*' -and $script:CancelImages) { throw 'fixture cancelled image selection' }; if ($Prompt -eq '操作') { $script:ModePromptCount++ }; if ($Prompt -eq '操作' -and $script:Choice -eq 'existing') { return $Items[1] }; return $Items[0] }
+        # 模拟生产的已有设备菜单，点选新建时必须使用菜单实际给出的选项。
+        function script:Read-JobsAndroidChoice {
+            param($Prompt, $Items)
+            if ($Prompt -like '*待安装*' -and $script:CancelImages) {
+                throw 'fixture cancelled image selection'
+            }
+            if ($Prompt -ceq '选择已有 AVD') {
+                $script:ModePromptCount++
+                $selection = if ($script:Choice -ceq 'existing') { 'existing' } else { '新建模拟器…' }
+                if ($selection -cnotin $Items) {
+                    throw ('fixture missing Android menu choice: ' + $selection)
+                }
+                return $selection
+            }
+            return $Items[0]
+        }
         function script:Read-JobsAndroidInput { param($Prompt) return '' }
         function script:Write-JobsLog { param($Message) }
         function script:Invoke-JobsAndroidTool {
@@ -399,14 +414,17 @@ system-images;android-36;android-tv;x86_64 | 1 | not phone
             function script:Select-JobsAndroidRunnerConfiguration { param($Devices, $Images) return [pscustomobject]@{ Kind='Selected'; Device=$Devices[0]; Image=$Images[0] } }
             $script:Inputs = 0
             function script:Read-JobsAndroidInput {
+                param($Prompt)
                 $script:Inputs++
-                throw 'Flutter 集成入口无需重复确认'
+                if ($script:Inputs -ne 1 -or $Prompt -notlike '模拟器名称*') { throw 'Flutter 集成入口无需重复确认' }
+                return 'My_AVD-24'
             }
             try { Invoke-JobsAndroidSimulatorAction desktop-fixture -Create -RunAfterCreate }
             finally { function script:Read-JobsAndroidInput { return '' } }
         }
         $name = & $module { $script:CreatedName }
-        Assert-Android ([IO.File]::ReadAllText($receipt) -ceq "Android`temulator-5570`t$name`n") 'Flutter 选定机型与系统后直接创建，回传精确 serial 和 AVD 名称'
+        Assert-Android ($name -ceq 'My_AVD-24' -and (& $module { $script:Inputs -eq 1 })) 'Flutter 创建仅询问一次名称并使用自定义值'
+        Assert-Android ([IO.File]::ReadAllText($receipt) -ceq "Android`temulator-5570`t$name`n") 'Flutter 提交名称后直接创建，回传精确 serial 和 AVD 名称'
         [IO.File]::Delete($receipt)
         & $module { $script:FailCreate = $true }
         Assert-AndroidThrows { & $module { Invoke-JobsAndroidSimulatorAction desktop-fixture -Create } } '创建失败仍保持失败码'

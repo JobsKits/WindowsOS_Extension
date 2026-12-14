@@ -590,38 +590,30 @@ Start-Sleep -Seconds 120
     foreach($name in @('NO_COLOR','TERM')){$savedPromptEnvironment[$name]=@{Present=(Test-Path ('Env:'+$name));Value=[Environment]::GetEnvironmentVariable($name,'Process')}}
     try {
         $env:NO_COLOR='1';$env:TERM='xterm-256color'
-        Assert (-not (&$module {Test-JobsMigrationPromptColor})) 'NO_COLOR时备份选项纯文本'
+        Assert (-not (&$module {Test-JobsEnterChoiceColor})) 'NO_COLOR时备份询问保持纯文本'
         Remove-Item Env:NO_COLOR -ErrorAction SilentlyContinue
         $env:TERM='dumb'
-        Assert (-not (&$module {Test-JobsMigrationPromptColor})) 'TERM=dumb时备份选项纯文本'
+        Assert (-not (&$module {Test-JobsEnterChoiceColor})) 'TERM=dumb时备份询问保持纯文本'
         $env:TERM='xterm-256color'
-        if([Console]::IsInputRedirected-or[Console]::IsOutputRedirected){Assert (-not (&$module {Test-JobsMigrationPromptColor})) '非交互或重定向输出时备份选项纯文本'}
+        if([Console]::IsInputRedirected-or[Console]::IsOutputRedirected){Assert (-not (&$module {Test-JobsEnterChoiceColor})) '非交互或重定向输出时备份询问保持纯文本'}
+        $promptLog = Join-Path $temp 'prompt-status.log'
+        $prompt = '是否备份将被覆盖的当前文件？回车 = 备份；任意字符再回车 = 不备份直接覆盖'
+        $esc = [string][char]27
+        $styled = &$module {param($Text) Format-JobsDisplayText $Text -Question -Color} ($prompt + '：')
+        Assert ($styled -ceq ($esc + '[1;31m' + $prompt + '：' + $esc + '[0m')) '备份问句、选项及标点整体红色加粗，末尾复位'
         &$module {
             param($Log)
-            $script:promptParts=New-Object 'Collections.Generic.List[object]'
-            $script:promptAnswer='';$script:promptColor=$true;$script:MigrationLog=$Log
-            function script:Test-JobsMigrationPromptColor {return $script:promptColor}
-            function script:Test-JobsEnterChoiceColor {return $script:promptColor}
-            function script:Test-JobsEnterChoiceBold {return $false}
-            function script:Write-Host {param($Text,[string]$ForegroundColor,[switch]$NoNewline)$script:promptParts.Add([pscustomobject]@{Text=[string]$Text;Color=$ForegroundColor;NoNewline=[bool]$NoNewline})}
+            $script:MigrationLog=$Log
             function script:Read-JobsMigrationLine {param($Prompt)$script:readPrompt=$Prompt;return $script:promptAnswer}
-        } (Join-Path $temp 'prompt-status.log')
-        $answer=&$module {Read-JobsMigrationBackupChoice}
-        $parts=@(&$module {$script:promptParts.ToArray()})
-        Assert ($parts[0].Text-ceq'是否备份将被覆盖的当前文件？'-and[string]::IsNullOrEmpty($parts[0].Color)) '备份问句使用默认文字色'
-        Assert ($parts[1].Text-ceq'回车 = 备份'-and$parts[1].Color-ceq'Green'-and$parts[3].Text-ceq'任意字符再回车 = 不备份直接覆盖：'-and$parts[3].Color-ceq'Red') '备份选项绿色，不备份直接覆盖选项红色'
-        Assert ($null-ne$answer-and$answer.Length-eq0-and(&$module {$script:readPrompt.Length})-eq0) '片段显示后单独读取，空回车原样返回用于默认备份'
-        &$module {$script:promptAnswer=' '}
-        Assert ((&$module {Read-JobsMigrationBackupChoice})-ceq' ') '空格原样返回用于不备份'
-        &$module {$script:promptAnswer=$null}
-        Assert ($null-eq(&$module {Read-JobsMigrationBackupChoice})) '输入结束原样返回，不误当空回车'
-        &$module {$script:promptColor=$false;$script:promptParts.Clear();$script:promptAnswer=''}
-        [void](&$module {Read-JobsMigrationBackupChoice})
-        $parts=@(&$module {$script:promptParts.ToArray()})
-        Assert (@($parts|Where-Object {-not[string]::IsNullOrEmpty($_.Color)-or$_.Text.Contains([string][char]27)}).Count-eq0) '纯文本分支不传颜色也不拼ANSI'
-        Assert (-not[IO.File]::Exists((Join-Path $temp 'prompt-status.log'))) '彩色提示不混入状态日志'
+        } $promptLog
+        foreach ($inputValue in @('', ' ', $null)) {
+            $answer = &$module {param($InputValue) $script:promptAnswer=$InputValue; Read-JobsMigrationBackupChoice} $inputValue
+            Assert (($null -eq $answer) -eq ($null -eq $inputValue) -and $answer -ceq $inputValue) '空回车、空格与输入结束分别原样返回'
+        }
+        Assert ((&$module {$script:readPrompt}) -ceq $prompt) '备份选项由同一个询问整体展示'
+        Assert (-not[IO.File]::Exists($promptLog)) '彩色提示不混入状态日志'
         &$module {Write-JobsMigrationMessage '状态日志示例'}
-        Assert (-not[IO.File]::ReadAllText((Join-Path $temp 'prompt-status.log')).Contains([string][char]27)) '状态日志不带ANSI'
+        Assert (-not[IO.File]::ReadAllText($promptLog).Contains($esc)) '状态日志不带ANSI'
     } finally {
         foreach($name in $savedPromptEnvironment.Keys){if($savedPromptEnvironment[$name].Present){[Environment]::SetEnvironmentVariable($name,$savedPromptEnvironment[$name].Value,'Process')}else{Remove-Item ('Env:'+$name) -ErrorAction SilentlyContinue}}
     }

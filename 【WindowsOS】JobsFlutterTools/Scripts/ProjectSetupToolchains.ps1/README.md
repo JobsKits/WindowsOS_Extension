@@ -23,6 +23,8 @@ ProjectSetupToolchains.ps1 | 一键配置按平台复用的工具发现、准备
 
 本包保存真正脚本 [ProjectSetupToolchains.ps1](./ProjectSetupToolchains.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
+终端用红字提示当前 SDK 缺少 HAP 构建能力，绿色提示可按回车查询。查询后先推荐符合工程约束的最高正式版。暂无匹配时，可选「推荐安装」并在临时工程复检最高正式版，也可重新查询。安装优先使用 FVM，必要时使用当前用户的全局鸿蒙 SDK。复检仍有版本差距时，保留独立 SDK 缓存，将结果传给面板，跳过本工程的鸿蒙依赖和构建，继续其余目标。
+
 ## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 - 文件夹与真正脚本完整同名，整体复制时保留上级功能目录的资源与模块；本内部脚本包不等于脱离功能目录后的独立软件。

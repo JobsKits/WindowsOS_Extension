@@ -52,30 +52,55 @@ function Invoke-JobsFzfProcess {
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = [bool]$Probe
-    $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $utf8 = New-Object Text.UTF8Encoding($false, $true)
     if ($Probe) { $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false) }
     foreach ($key in @('FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE', 'FZF_DEFAULT_COMMAND')) { [void]$start.EnvironmentVariables.Remove($key) }
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $start
+    $reader = $null
     try {
-        [void]$process.Start()
-        $outputTask = $process.StandardOutput.ReadToEndAsync()
+        # Framework 在创建子进程时用当前控制台编码初始化 stdin，恢复后再写真实输入。
+        if ($null -ne $start.PSObject.Properties['StandardInputEncoding']) {
+            $start.StandardInputEncoding = $utf8
+            [void]$process.Start()
+        } else {
+            $previousInputEncoding = [Console]::InputEncoding
+            try {
+                [Console]::InputEncoding = $utf8
+                [void]$process.Start()
+            } finally { [Console]::InputEncoding = $previousInputEncoding }
+        }
+        $reader = New-Object IO.StreamReader($process.StandardOutput.BaseStream, $utf8, $false)
+        $outputTask = $reader.ReadToEndAsync()
         $errorTask = if ($Probe) { $process.StandardError.ReadToEndAsync() } else { $null }
-        $inputWriter = New-Object IO.StreamWriter($process.StandardInput.BaseStream, (New-Object Text.UTF8Encoding($false)))
-        $inputWriter.NewLine = "`n"
-        try { foreach ($line in $InputLines) { $inputWriter.WriteLine($line) } } finally { $inputWriter.Dispose() }
+        $input = $process.StandardInput.BaseStream
+        $inputFailure = $null
+        try {
+            if ($InputLines.Count -gt 0) {
+                $bytes = $utf8.GetBytes(($InputLines -join "`n") + "`n")
+                $input.Write($bytes, 0, $bytes.Length)
+            }
+        } catch [IO.IOException] { $inputFailure = $_ }
+        finally { $input.Close() }
         if ($Probe) {
             if (-not $process.WaitForExit(10000)) {
                 $process.Kill(); $process.WaitForExit()
                 return [pscustomobject]@{ Code = 124; Lines = @(); Error = 'fzf 健康探针超时（10 秒）。' }
             }
         } else { $process.WaitForExit() }
+        $code = $process.ExitCode
+        # 选择或取消可能早于 stdin 写完，已知结束码仍需交由选择器校验返回内容。
+        if ($null -ne $inputFailure -and $code -notin @(0, 1, 130)) { throw $inputFailure }
         $output = $outputTask.GetAwaiter().GetResult()
         $errorText = if ($errorTask) { $errorTask.GetAwaiter().GetResult() } else { '' }
         $lines = @()
-        if ($output.Length -gt 0) { $lines = @($output.Replace("`r`n", "`n").TrimEnd([char]10) -split "`n") }
-        return [pscustomobject]@{ Code = $process.ExitCode; Lines = $lines; Error = $errorText }
+        if ($output.Length -gt 0) {
+            $lines = @([regex]::Split($output, '\r?\n'))
+            if ($output.EndsWith("`n")) { $lines = @($lines | Select-Object -First ($lines.Count - 1)) }
+        }
+        return [pscustomobject]@{ Code = $code; Lines = $lines; Error = $errorText }
     } finally {
+        if ($null -ne $reader) { $reader.Dispose() }
         try { if ($process.Id -gt 0 -and -not $process.HasExited) { $process.Kill(); $process.WaitForExit() } } catch { }
         $process.Dispose()
     }
@@ -88,7 +113,7 @@ function Test-JobsFzfPath {
         $version = Invoke-JobsFzfProcess $Path @('--version') -Probe
         if ($version.Code -ne 0) { return $false }
         $marker = '__JOBS_FZF_HEALTH__'
-        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
+        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
         return ($probe.Code -eq 0 -and $probe.Lines.Count -gt 0 -and $probe.Lines[-1] -ceq "P`t$marker")
     } catch [Management.Automation.PipelineStoppedException] { throw } catch { return $false }
 }
@@ -249,14 +274,17 @@ function Select-JobsFzfItems {
         $confirmKey = if ($ConfirmWithSpace) { '空格确认' } else { '回车确认' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；$confirmKey；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
-        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
+        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
         $result = Invoke-JobsFzfProcess $fzf $arguments @($rows)
         $lines = @($result.Lines)
         $query = if ($lines.Count -gt 0) { [string]$lines[0] } else { '' }
         $key = if ($lines.Count -gt 1) { [string]$lines[1] } else { '' }
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
-        if ($key -ceq 'left') { return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() } }
+        if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
+            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
+        }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($result.Code -ne 0) { throw ('fzf 选择失败，退出码：' + $result.Code) }
         $record = if ($lines.Count -eq 3) { [string]$lines[2] } else { '' }
@@ -650,13 +678,14 @@ function ConvertTo-JobsPackagerPlainText {
 }
 # 将打包诊断安全写入业务展示与纯文本日志。
 function Write-JobsPackagerMessage {
-    param([string]$Message)
+    param([string]$Message, [switch]$Success)
     $Message = $Message -replace '\x1b\][^\x07]*(?:\x07|\x1b\\)', '' -replace '\x1b\[[0-?]*[ -/]*[@-~]', ''
     $Message = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@' -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]' -replace '(?im)((?:token|password|secret|authorization)\s*[:=]\s*)\S+', '$1[已省略]'
     $ErrorActionPreference = 'Stop'
     $safe = (ConvertTo-JobsPackagerPlainText $Message) -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
-    Write-JobsEnterChoiceText $safe
+    if ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+    else { Write-JobsEnterChoiceText $safe }
     if (Get-Variable -Name PackagerLog -Scope Script -ErrorAction SilentlyContinue) {
         [IO.File]::AppendAllText($script:PackagerLog, ($safe + [Environment]::NewLine), (New-Object Text.UTF8Encoding($true)))
     }
@@ -1035,7 +1064,7 @@ function Invoke-JobsFlutterHarmonyAction {
     $script:PackagerLog = Join-Path $logDirectory ('harmony-' + (Get-Date -Format 'yyyy-MM-dd-HH-mm-ss') + '-' + [guid]::NewGuid().ToString('N') + '.log')
     Write-JobsPackagerMessage ('日志：' + $script:PackagerLog)
     Invoke-JobsPackagerHarmonyBuild -Project $Target -Type 'all' -Mode 'release' -Flavor '' -FlutterSdk ''
-    Write-JobsPackagerMessage '鸿蒙 HAP + APP 打包完成；两种产物均已检查，未签名产物需要先完成签名才能安装。'
+    Write-JobsPackagerMessage '鸿蒙 HAP + APP 打包完成；两种产物均已检查，未签名产物需要先完成签名才能安装。' -Success
 }
 # 逐级选择平台与产物，最终须用空格确认构建并可返回上一级。
 function Invoke-JobsFlutterPackageAction {
@@ -1072,11 +1101,11 @@ function Invoke-JobsFlutterPackageAction {
             if ($platform -ceq 'OpenHarmony') {
                 $type = switch -CaseSensitive ($choice) { 'HAP' { 'hap' } 'APP' { 'app' } 'HAP + APP' { 'all' } default { throw '无效鸿蒙产物。' } }
                 Invoke-JobsPackagerHarmonyBuild -Project $Target -Type $type
-                Write-JobsPackagerMessage 'Flutter HarmonyOS 打包完成；发布要求继续按工程签名配置核对。'
+                Write-JobsPackagerMessage 'Flutter HarmonyOS 打包完成；发布要求继续按工程签名配置核对。' -Success
             } else {
                 $type = switch -CaseSensitive ($choice) { 'APK' { 'apk' } 'AAB' { 'appbundle' } 'APK + AAB' { 'all' } default { throw '无效 Android 产物。' } }
                 Invoke-JobsPackagerBuild -Project $Target -Type $type
-                Write-JobsPackagerMessage 'Flutter Android 打包完成。'
+                Write-JobsPackagerMessage 'Flutter Android 打包完成。' -Success
             }
             return
         }

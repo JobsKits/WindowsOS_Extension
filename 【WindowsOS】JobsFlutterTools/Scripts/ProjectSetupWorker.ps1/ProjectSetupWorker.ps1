@@ -426,6 +426,7 @@ function Read-JobsEnterChoiceHost {
 $ErrorActionPreference='Stop'
 $env:JOBS_SETUP_SESSION=$Session
 Import-Module (Join-Path ${script:JobsLayoutProjectSetupWorkerRoot} 'ProjectSetupProgress.psm1') -DisableNameChecking
+$exitCode = 0
 try {
  Import-Module (Join-Path ${script:JobsLayoutProjectSetupWorkerRoot} 'Common.psm1') -DisableNameChecking
  Import-Module (Join-Path ${script:JobsLayoutProjectSetupWorkerRoot} 'FeatureActions.psm1') -DisableNameChecking
@@ -436,10 +437,16 @@ try {
  [IO.File]::WriteAllText((Join-Path $Session 'console-hwnd.txt'),[JobsSetupConsole]::GetConsoleWindow().ToInt64().ToString())
  Start-Transcript -LiteralPath (Join-Path $Session 'transcript.log') -Force | Out-Null
  Import-Module (Join-Path ${script:JobsLayoutProjectSetupWorkerRoot} 'ProjectSetup.psm1') -DisableNameChecking
- Invoke-JobsProjectSetupAction -Target $Target -Action project-setup
- Set-JobsSetupProgress overall done '本次配置与所选运行步骤完成'
+ $notices = @{}
+ Invoke-JobsProjectSetupAction -Target $Target -Action project-setup -Notices $notices
+ if ($notices.Count) {
+     Set-JobsSetupProgress overall attention ($notices.Values -join [Environment]::NewLine)
+ } else {
+     Set-JobsSetupProgress overall done '本次配置与所选运行步骤完成'
+ }
 } catch {
- $active=Get-JobsSetupActiveNode;if($active){Set-JobsSetupProgress $active failed $_.Exception.Message}
+ $exitCode = 1
+ if (-not $env:JOBS_SETUP_TARGETS) { $active=Get-JobsSetupActiveNode;if($active){Set-JobsSetupProgress $active failed $_.Exception.Message} }
  Set-JobsSetupProgress overall failed $_.Exception.Message
  Write-Host $_.Exception.Message -ForegroundColor Red
 } finally {
@@ -451,3 +458,5 @@ try {
 } finally {
     Stop-JobsTerminalStyle $__jobsTerminalStyleState
 }
+
+exit $exitCode

@@ -4,7 +4,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Target,
     [Parameter(Mandatory = $true)][ValidateSet('rn', 'android', 'harmony', 'web', 'uniapp')][string]$Kind,
-    [Parameter(Mandatory = $true)][ValidateSet('run', 'configure', 'build', 'pull', 'export', 'import', 'upgrade', 'automation', 'doctor', 'clean')][string]$Action,
+    [Parameter(Mandatory = $true)][ValidateSet('run', 'configure', 'build', 'pull', 'export', 'import', 'upgrade', 'automation', 'doctor', 'clean', 'open-deveco')][string]$Action,
     [string]$ContextMenuTitle
 )
 # JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
@@ -438,7 +438,7 @@ try {
     Import-Module (Join-Path ${script:JobsLayoutInvokeRoot} 'Common.psm1') -DisableNameChecking
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw '本扩展只支持 Windows。' }
     $manifest = Get-Content -LiteralPath (Join-Path (Split-Path -Parent ${script:JobsLayoutInvokeRoot}) 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    $console = [bool]$manifest.Console
+    $console = [bool]$manifest.Console -and $Action -cne 'open-deveco'
     $settings = Get-Content -LiteralPath (Join-Path (Get-JobsInstallRoot) 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $currentRelease = Split-Path -Parent ${script:JobsLayoutInvokeRoot}
     if ($settings.Version -ne 2 -or $settings.Id -cne $manifest.Id -or $settings.Enabled -ne $true -or

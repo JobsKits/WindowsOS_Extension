@@ -339,7 +339,8 @@ try {
         }
         if ($package.Name -eq 'JobsCommandShortcutCreator') {
             foreach ($name in @('SelectionPanel.psm1', 'CommandShortcut.ps1')) {
-                Copy-Item -LiteralPath (Join-Path $package.PackagePath ('Scripts/' + $name)) -Destination $scripts
+                $source = Resolve-JobsScriptLayoutPath (Join-Path $package.PackagePath ('Scripts/' + $name))
+                Copy-Item -LiteralPath $source -Destination $scripts
             }
         }
         if ($package.Name -eq 'JobsFileVolumes') {
@@ -359,7 +360,8 @@ try {
         }
         if ($package.Name -in @('JobsAndroidStudioOpener', 'JobsVSCodeOpener')) {
             foreach ($name in @('IDEProject.cs', 'ProjectEligibility.ps1')) {
-                Copy-Item -LiteralPath (Join-Path $package.PackagePath ('Scripts/' + $name)) -Destination $scripts
+                $source = Resolve-JobsScriptLayoutPath (Join-Path $package.PackagePath ('Scripts/' + $name))
+                Copy-Item -LiteralPath $source -Destination $scripts
             }
         }
         $manifest = Get-Content -LiteralPath (Join-Path $standalone 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -373,7 +375,11 @@ try {
         $imports = @($ast.FindAll({ param($node)
             $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Import-Module'
         }, $false))
-        $expectedImports = @("Import-Module (Join-Path `$PSScriptRoot 'Common.psm1') -DisableNameChecking")
+        $standaloneAction = $manifest.Id -cin @('permanent-delete', 'frontend-tools', 'disk-space-info')
+        $expectedImports = @()
+        if (-not $standaloneAction) {
+            $expectedImports += "Import-Module (Join-Path `$PSScriptRoot 'Common.psm1') -DisableNameChecking"
+        }
         if ($package.Name -eq 'JobsCommandShortcutCreator') {
             $expectedImports += "Import-Module (Join-Path `$PSScriptRoot 'SelectionPanel.psm1') -DisableNameChecking"
         }
@@ -393,9 +399,29 @@ try {
         try {
             Assert-True ($null -ne (Get-Command Get-JobsInstallRoot -ErrorAction SilentlyContinue)) ($package.Name + ' Action 导入保留入口 Common 命令')
             Assert-True ($module.ExportedCommands.Count -eq 1 -and $module.ExportedCommands.ContainsKey('Invoke-JobsFeature')) ($package.Name + ' 只暴露统一功能入口')
-            $installRoot = & $module { Get-JobsInstallRoot }
+            $installRoot = if ($standaloneAction) { & $entryCommon { Get-JobsInstallRoot } } else { & $module { Get-JobsInstallRoot } }
             $expectedRoot = Join-Path (Join-Path $testRoot 'Jobs/WindowsExtension/extensions') $manifest.Id
             Assert-True ($installRoot -eq $expectedRoot) ($package.Name + ' 安装数据归当前功能')
+            if ($standaloneAction) {
+                $expectedFailure = switch ($manifest.Id) {
+                    'disk-space-info' { '在独立终端中选择并确认清理' }
+                    'frontend-tools' { '缺少本包的前端工具脚本' }
+                    'permanent-delete' {
+                        if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { '本包 DLL 缺失' }
+                        else { '永久删除仅支持 Windows' }
+                    }
+                }
+                $failure = $null
+                try {
+                    if ($manifest.Id -eq 'frontend-tools') {
+                        & $module { param($Path) Invoke-JobsFeature -Target $Path -Kind 'web' -Action 'doctor' } $testRoot
+                    } else {
+                        & $module { param($Path) Invoke-JobsFeature -Target $Path } $testRoot
+                    }
+                } catch { $failure = $_.Exception.Message }
+                Assert-True ($failure -and $failure.Contains($expectedFailure)) ($package.Name + ' 隔离入口保留模块缺失或交互保护')
+                continue
+            }
             if ($manifest.Id -eq 'flutter-tools') {
                 $rejected = $false
                 try { & $module { param($Target) Invoke-JobsFeature -Target $Target -Action 'unknown-action' } $testRoot } catch { $rejected = $true }
@@ -412,6 +438,13 @@ try {
                 $rejected = $false
                 try { & $module { Invoke-JobsFeature -Target 'C:\fixture' -State 'Toggle' } } catch { $rejected = $true }
                 Assert-True $rejected '所选项目隐藏属性拒绝模糊Toggle，原生写入另由隔离核心夹具核验'
+                continue
+            }
+            if ($manifest.Id -eq 'mermaid-export') {
+                $rejected = $false
+                try { & $module { param($Target) Invoke-JobsFeature -Target $Target } $testRoot }
+                catch { $rejected = $_.Exception.Message.Contains('.md') }
+                Assert-True $rejected '文档入口先拒绝普通目录，不触发来源询问'
                 continue
             }
             if ($manifest.Id -eq 'file-volumes') {

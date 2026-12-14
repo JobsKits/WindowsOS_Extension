@@ -15,7 +15,16 @@ try {
  Assert ($manifest.Id -ceq 'flutter-tools') 'single menu owner'
  $plan = @(& $installer { param($m,$t) Get-JobsPackageRegistryPlan -Manifest $m -ReleasePath $t -PowerShellPath 'powershell.exe' } $manifest $temp)
  Assert (@($plan | Where-Object Enabled).Count -eq 5) 'file plus 3 directory registrations and CLSID'
- Assert (@($plan | Where-Object { -not $_.Enabled }).Count -eq 64) 'retire exactly 8 legacy owners across 4 scopes and 2 handler types'
+ $legacyIds = @('flutter-pub-get', 'flutter-version-manager', 'flutter-sdk-inspector', 'flutter-dependency-extract', 'flutter-run', 'flutter-package', 'flutter-doctor', 'flutter-codegen')
+ $legacyKeys = foreach ($id in $legacyIds) {
+  foreach ($class in @('*', 'Directory', 'Directory\Background', 'Drive', 'lnkfile')) {
+   foreach ($branch in @('shell', 'shellex\ContextMenuHandlers')) {
+    'Software\Classes\' + $class + '\' + $branch + '\Jobs.WindowsExtension.' + $id
+   }
+  }
+ }
+ $retiredKeys = @($plan | Where-Object { -not $_.Enabled } | ForEach-Object Key)
+ Assert ((($retiredKeys | Sort-Object) -join '|') -ceq (($legacyKeys | Sort-Object) -join '|')) 'retire exactly 8 legacy owners across 5 scopes and 2 handler types'
  Assert (@($plan | Group-Object Key | Where-Object Count -gt 1).Count -eq 0) 'no duplicate registry mutations'
  foreach ($row in $plan) { Assert ($row.Owner -ceq 'Jobs.WindowsExtension.v1') 'ownership protected'; Assert ($row.Key -notmatch 'open-terminal|android-simulator|harmony-simulator|clean-build-artifacts') 'unrelated registrations untouched' }
  $off = @(& $installer { param($m,$t) Get-JobsPackageRegistryPlan -Manifest $m -ReleasePath $t -PowerShellPath 'powershell.exe' -Enabled $false } $manifest $temp)

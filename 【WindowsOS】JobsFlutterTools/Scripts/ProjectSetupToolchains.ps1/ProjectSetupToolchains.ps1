@@ -598,8 +598,18 @@ function Get-JobsSetupOhosWrapper {
         $file = Join-Path $directory $name
         if ([IO.File]::Exists($file)) { Assert-JobsSetupFile $file; $wrapper = $file; break }
     }
-    if (-not $wrapper) { throw '工程缺少自身 Hvigor wrapper，请恢复工程固定版本的 wrapper。' }
-    return $wrapper
+    if ($wrapper) { return $wrapper }
+    # 当前官方模板提供工程 Hvigor 配置，启动器随已选择的 DevEco / CLT 分发。
+    if ([IO.File]::Exists((Join-Path $directory 'hvigorfile.ts')) -or [IO.File]::Exists((Join-Path $directory 'hvigorfile.js'))) {
+        foreach ($base in @($env:DEVECO_STUDIO_HOME,$env:TOOL_HOME)) {
+            if (-not $base -or -not [IO.Path]::IsPathRooted($base)) { continue }
+            foreach ($relative in @('tools/hvigor/bin/hvigorw.bat','hvigor/bin/hvigorw.bat','bin/hvigorw.bat')) {
+                $file = Join-Path $base $relative
+                if ([IO.File]::Exists($file)) { Assert-JobsSetupFile $file; return $file }
+            }
+        }
+    }
+    throw '找不到适用于当前工程的 Hvigor 启动器，请核对工程配置和已选 DevEco / CLT。'
 }
 
 function Get-JobsSetupOhosTools {
@@ -625,6 +635,414 @@ function Get-JobsSetupOhosTools {
     $help = Invoke-JobsSetupProcess $wrapper @('--help') $directory 120
     if (($help.StdOut+$help.StdErr) -notmatch '(?i)(?:^|\s)--sync(?:\s|[=,]|$)') { throw '工程 Hvigor wrapper 不支持 --sync，请恢复匹配工程的固定版本。' }
     return [pscustomobject]@{Ohpm=$tools.ohpm;Wrapper=$wrapper;VersionText=($versions -join ' / ')}
+}
+
+# 鸿蒙 SDK 在影子工程内绑定。项目的原生 FVM 与 Android 构建配置继续独立使用。
+function Get-JobsSetupHarmonyRecordPath {
+    param([string]$Project)
+    $key = [IO.Path]::GetFullPath($Project).TrimEnd('\','/').ToUpperInvariant()
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try { $digest = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($key))).Replace('-','') }
+    finally { $hash.Dispose() }
+    return Join-Path $env:LOCALAPPDATA ("JobsFlutter/ProjectToolchains/"+$digest+".json")
+}
+
+function Read-JobsSetupHarmonyTagFile {
+    param([string]$Repository, [string]$Ref, [string]$Path)
+    if ($Ref -cnotmatch '^[0-9a-f]{40}$') { throw '鸿蒙版本元数据缺少锁定提交。' }
+    $raw = "https://raw.gitcode.com/CPF-Flutter/$Repository/raw/$Ref/$Path"
+    try {
+        $data = (Invoke-WebRequest -UseBasicParsing -Uri $raw -TimeoutSec 6 -ErrorAction Stop).Content
+        if ($data -is [byte[]]) { $data = [Text.Encoding]::UTF8.GetString($data) }
+        if ($data -and $data -notmatch '^\s*<') { return [string]$data }
+    } catch [OperationCanceledException] { throw }
+    catch [Management.Automation.PipelineStoppedException] { throw }
+    catch { Write-Verbose $_.Exception.Message }
+    $file = Invoke-RestMethod -Uri "https://api.gitcode.com/api/v5/repos/CPF-Flutter/$Repository/contents/${Path}?ref=$Ref" -TimeoutSec 8 -ErrorAction Stop
+    if ($file.encoding -cne 'base64' -or $file.path -cne $Path) { throw '无法验证鸿蒙版本文件。' }
+    return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($file.content))
+}
+
+function Get-JobsSetupHarmonyDartVersion {
+    param([string]$Commit, [hashtable]$DartVersions = @{})
+    $pattern = "(?m)^\s*'(?:engine/)?src/(?:flutter/)?third_party/dart':\s*Var\('ohos_git'\)\s*\+\s*'/fluttertpc_dart_sdk\.git'\s*\+\s*'@'\s*\+\s*'([a-f0-9]{40})'"
+    try { $deps = Read-JobsSetupHarmonyTagFile 'flutter_flutter' $Commit 'DEPS_ohos' }
+    catch [OperationCanceledException] { throw }
+    catch [Management.Automation.PipelineStoppedException] { throw }
+    catch { $deps = '' }
+    if ($deps -cnotmatch $pattern) {
+        # 旧版把 Dart pin 放在独立 engine 仓库，按 framework 固定的 engine 提交读取。
+        $engine = (Read-JobsSetupHarmonyTagFile 'flutter_flutter' $Commit 'bin/internal/engine.ohos.version').Trim()
+        $deps = Read-JobsSetupHarmonyTagFile 'flutter_engine' $engine 'DEPS_ohos'
+        if ($deps -cnotmatch $pattern) { throw '正式 tag 未提供可核验的鸿蒙 Dart 提交。' }
+    }
+    $pin = $Matches[1]
+    if ($DartVersions.ContainsKey($pin)) { return $DartVersions[$pin] }
+    $version = Read-JobsSetupHarmonyTagFile 'fluttertpc_dart_sdk' $pin 'tools/VERSION'
+    if ($version -cnotmatch '(?m)^CHANNEL stable\s*$') { throw '鸿蒙 Dart 未标识为正式版。' }
+    $parts = foreach ($name in @('MAJOR','MINOR','PATCH')) {
+        if ($version -cnotmatch "(?m)^${name} (\d+)\s*$") { throw 'Dart VERSION 缺少版本号。' }
+        $Matches[1]
+    }
+    $DartVersions[$pin] = $parts -join '.'
+    return $DartVersions[$pin]
+}
+
+# 正式 tag 以提交锁定，优先使用同一提交的本机实测，否则读取鸿蒙 Dart 的锁定版本。
+function Get-JobsSetupHarmonyChoices {
+    param($Tags, $Manifest, [string[]]$Caches, [scriptblock]$Check)
+    $stable = @($Manifest.releases | Where-Object { $_.channel -ceq 'stable' -and $_.version -cmatch '^\d+\.\d+\.\d+$' })
+    $ceiling = $stable | Where-Object { $_.hash -ceq $Manifest.current_release.stable } | Select-Object -First 1
+    if (-not $ceiling) { throw '官方发布清单缺少当前 stable 版本。' }
+    $unverified = @()
+    $baseResults = @{}; $dartVersions = @{}
+    $matching = @()
+    $latest = $null
+    foreach ($tag in $Tags) {
+        if ($tag.Prerelease -or $tag.Ref -cnotmatch '^v?\d+\.\d+\.\d+[-+]ohos[-.]\d+(?:\.\d+)*(?:[-.]SP\d+)?$' -or $tag.BaseVersion -gt [version]$ceiling.version) { continue }
+        $framework = $tag.Ref.TrimStart('v')
+        $dart = ''; $source = '鸿蒙发布清单'
+        foreach ($cache in $Caches) {
+            $stamp = Join-Path $cache ('versions/'+$tag.Version+'/bin/cache/flutter.version.json')
+            if (-not [IO.File]::Exists($stamp)) { continue }
+            try { $measured = [IO.File]::ReadAllText($stamp) | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+            if ($measured.PSObject.Properties['frameworkRevision'] -and $measured.frameworkRevision -ceq $tag.Commit -and
+                $measured.PSObject.Properties['dartSdkVersion'] -and $measured.PSObject.Properties['frameworkVersion'] -and
+                ([string]$measured.frameworkVersion -split '[+-]')[0] -ceq [string]$tag.BaseVersion) {
+                $dart = [string]$measured.dartSdkVersion
+                $framework = [string]$measured.frameworkVersion
+                $source = '本机缓存，安装后复检'
+                break
+            }
+        }
+        # 远端清单按基础版本、适配修订倒序。保留最高正式版以便空集时说明差距。
+        if (-not $latest) { $latest = [pscustomobject]@{Tag=$tag; Dart=''} }
+        if (-not $baseResults.ContainsKey($framework)) { $baseResults[$framework] = & $Check $framework '' }
+        if (-not $baseResults[$framework]) {
+            if ($tag -eq $latest.Tag -and $dart -cmatch '^\d+\.\d+\.\d+$') { $latest.Dart = $dart }
+            continue
+        }
+        if (-not $dart) {
+            Write-JobsSetupMessage ('核对鸿蒙 Dart 发布记录：'+$tag.Ref)
+            try { $dart = Get-JobsSetupHarmonyDartVersion $tag.Commit $dartVersions }
+            catch [OperationCanceledException] { throw }
+            catch [Management.Automation.PipelineStoppedException] { throw }
+            catch { $unverified += $tag.Ref; continue }
+        }
+        $dart = ($dart.Trim() -split '\s+')[0]
+        if ($dart -cnotmatch '^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.+-]+)?$') {
+            $unverified += $tag.Ref
+            continue
+        }
+        if ($tag -eq $latest.Tag) { $latest.Dart = $dart }
+        if (& $Check $framework $dart) {
+            $matching += [pscustomobject]@{ Tag=$tag; Label=($tag.Ref+' | Dart '+$dart+' | '+$source) }
+        }
+    }
+    if ($unverified.Count) {
+        $message = '无法核验以下正式版的 Dart 发布元数据：'+($unverified -join '、')
+        if (-not $matching.Count) { throw $message }
+        Write-Warning $message
+    }
+    if (-not $matching.Count -and $latest -and -not $latest.Dart) {
+        try { $latest.Dart = Get-JobsSetupHarmonyDartVersion $latest.Tag.Commit $dartVersions }
+        catch [OperationCanceledException] { throw }
+        catch [Management.Automation.PipelineStoppedException] { throw }
+        catch { Write-Verbose $_.Exception.Message }
+    }
+    return [pscustomobject]@{Choices=$matching; Latest=$latest}
+}
+
+function Install-JobsSetupHarmonyChoice {
+    param($Harmony, [string]$Git, $Tag, [string]$Shadow, [string]$GlobalCache)
+    $before = Get-JobsSetupEnvironmentSnapshot @('FVM_CACHE_PATH','FVM_FLUTTER_URL','FVM_USE_GIT_CACHE')
+    try { return & $Harmony {
+        param($Git,$Tag,$Shadow,$GlobalCache)
+        $root = & $script:HarmonyManager { Get-JobsInstallRoot }
+        [void][IO.Directory]::CreateDirectory($root)
+        $lock = [IO.File]::Open((Join-Path $root 'operation.lock'),'OpenOrCreate','ReadWrite','None')
+        try {
+            $refs = Invoke-JobsHarmonyGit $Git @('ls-remote',$script:HarmonyRepository,('refs/tags/'+$Tag.Ref),('refs/tags/'+$Tag.Ref+'^{}'),('refs/heads/'+$Tag.Ref)) $Shadow
+            if ((Resolve-JobsHarmonyCommit $refs $Tag.Ref) -cne $Tag.Commit -or
+                (Resolve-JobsHarmonyCommit $refs $Tag.Ref -RawTag) -cne $Tag.TagObject) { throw '所选正式标签在选择后发生变化，请重新查询。' }
+            $fvm = & $script:HarmonyManager {
+                param($Directory)
+                $candidates = @('fvm.bat','fvm.cmd')
+                $pointer = Join-Path (Get-JobsInstallRoot) 'tools/fvm-path.txt'
+                if ([IO.File]::Exists($pointer)) { $candidates += [IO.File]::ReadAllText($pointer).Trim() }
+                Find-JobsHealthyFvmTool 'fvm.exe' $candidates $Directory
+            } $Shadow
+            if ($fvm) {
+                try {
+                    $cache = Get-JobsHarmonyCache
+                    # FVM custom 版本沿用已校验的鸿蒙 Git 缓存，仅在影子项目执行 use。
+                    $sdk = Install-JobsHarmonySdk $Git $Tag $cache $Shadow -VerifiedRemoteTag
+                    [void](Set-JobsHarmonyConfig $Shadow $Tag.Version $cache)
+                    $env:FVM_CACHE_PATH = $cache
+                    $env:FVM_FLUTTER_URL = $script:HarmonyRepository
+                    $env:FVM_USE_GIT_CACHE = 'false'
+                    $result = & $script:HarmonyManager { param($f,$v,$p) Invoke-JobsFvmTool $f @('use',$v,'--skip-setup','--skip-pub-get') $p -Visible -TimeoutSeconds 300 } $fvm $Tag.Version $Shadow
+                    if ($result.ExitCode -ne 0) { throw ('FVM 退出码 '+$result.ExitCode) }
+                    $link = Get-Item -LiteralPath (Join-Path $Shadow '.fvm/flutter_sdk') -Force -ErrorAction Stop
+                    $target = @($link.Target)
+                    if (-not ($link.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $target.Count -ne 1) { throw 'FVM 没有建立 SDK 链接。' }
+                    $path = [string]$target[0]
+                    if (-not [IO.Path]::IsPathRooted($path)) { $path = Join-Path (Split-Path -Parent $link.FullName) $path }
+                    if ([IO.Path]::GetFullPath($path).TrimEnd('\','/') -ine [IO.Path]::GetFullPath($sdk).TrimEnd('\','/')) { throw 'FVM 绑定验证失败。' }
+                    return $sdk
+                } catch [OperationCanceledException] { throw }
+                catch [Management.Automation.PipelineStoppedException] { throw }
+                catch { Write-Warning ('FVM 绑定未完成，改用用户级鸿蒙 SDK。'+$_.Exception.Message) }
+            } else { Write-Host '未找到可用的 FVM，改用用户级鸿蒙 SDK。' }
+            return Install-JobsHarmonySdk $Git $Tag $GlobalCache $Shadow -VerifiedRemoteTag
+        } finally { $lock.Dispose() }
+    } $Git $Tag $Shadow $GlobalCache }
+    finally { Restore-JobsSetupEnvironment $before }
+}
+
+# 冷启动时沿用现有数字约束读取器，并保留 Pub 对正式版边界的预发布／构建排序。
+function Test-JobsSetupColdConstraint {
+    param($Reader,[string]$Name,[string]$Constraint,[string]$Version)
+    if ($Version -cnotmatch '^(?<base>\d+\.\d+\.\d+)(?<suffix>[-+][A-Za-z0-9.+-]+)?$') { throw ('无法确认 SDK 版本：'+$Version) }
+    $base = $Matches['base']; $suffix = [string]$Matches['suffix']
+    $constraint = $Constraint.Trim()
+    if (-not $constraint -or $constraint -ceq 'any') { return $true }
+    foreach ($part in ($constraint -split '\s+')) {
+        if ($part -cnotmatch '^(?<op>\^|>=|<=|>|<)?(?<bound>\d+\.\d+\.\d+)$') {
+            throw '当前没有可用 SDK，无法精确核对这项 Pub 版本约束。'
+        }
+        $op = [string]$Matches['op']; $bound = $Matches['bound']
+        if (-not $op) {
+            if ($Version -cne $bound) { return $false }
+        } elseif ($base -ceq $bound -and $suffix) {
+            # Pub 的 <x.y.z 排除该版本的预发布；+build 高于同号无后缀版本。
+            if ($op -ceq '<' -or ($suffix.StartsWith('-') -and $op -in @('^','>=','>')) -or
+                ($suffix.StartsWith('+') -and $op -ceq '<=')) { return $false }
+        } else {
+            $result = & $Reader {param($n,$c,$v) Test-JobsVersionConstraint $n $c $v} $Name $part $base
+            if ($result.Outcome -ceq '未知') { throw $result.Detail }
+            if ($result.Outcome -ceq '不满足') { return $false }
+        }
+    }
+    return $true
+}
+
+function Select-JobsSetupHarmonySdk {
+    param($Runner, [string]$Seed, [string]$Project, [string]$Shadow, [string]$Fzf)
+    $node = 'sdk.flutter.compatibility'
+    $harmony = & $Runner { $script:JobsPrepareCore.Harmony }
+    $git = Find-JobsExecutable 'git.exe' @('git')
+    if (-not $git) { throw '缺少 Git，无法核对鸿蒙正式版本来源。' }
+    if ($Seed) {
+        $initial = & $Runner {
+            param($Flutter,$Project)
+            $actual = ConvertFrom-JobsSdkMachineOutput (Invoke-JobsRunnerTool $Flutter @('--version','--machine') $Project)
+            $ok = Test-JobsPrepareCompatibility $Flutter $Project $actual.frameworkVersion $actual.dartSdkVersion
+            $help = Invoke-JobsRunnerTool $Flutter @('build','-h') $Project 60
+            [pscustomobject]@{ Check=$ok; Hap=($help -match '(?m)^\s*hap\s'); Revision=$actual.frameworkRevision }
+        } $Seed $Shadow
+        if ($initial.Check.compatible -and $initial.Hap) {
+            $sdkRoot = Split-Path -Parent (Split-Path -Parent $Seed)
+            $tagList = & $harmony { param($g,$r,$p) Invoke-JobsHarmonyGit $g @('-C',$r,'tag','--points-at','HEAD') $p } $git $sdkRoot $Shadow
+            if (@($tagList -split '\r?\n' | Where-Object { $_ -cmatch '^v?\d+\.\d+\.\d+[-+]ohos[-.]\d+(?:\.\d+)*(?:[-.]SP\d+)?$' }).Count) {
+                return [pscustomobject]@{Flutter=$Seed;ProjectName=$initial.Check.projectName}
+            }
+        }
+        if (-not $initial.Check.compatible) { Write-JobsSetupMessage $initial.Check.reason }
+        if (-not $initial.Hap) { Write-JobsSetupMessage '当前 Flutter SDK 缺少鸿蒙 HAP 构建能力。' -Warning }
+    }
+    $answer = Read-JobsSetupInput '按回车查询推荐的鸿蒙正式版；其它输入取消' $node -HarmonyQuery
+    if ($answer) { throw [OperationCanceledException]::new('已取消鸿蒙 SDK 选择。') }
+    $globalCache = Join-Path (Get-JobsInstallRoot) 'toolchains/harmony'
+    $cache = & $harmony { Get-JobsHarmonyCache }
+    $manifestFile = Join-Path $Shadow 'releases.json'
+    $sources = @('https://storage.googleapis.com','https://storage.flutter-io.cn') | ForEach-Object { $_+'/flutter_infra_release/releases/releases_windows.json' }
+    $versionReader = Import-Module (Join-Path ${script:JobsLayoutProjectSetupToolchainsRoot} 'Actions/sdk-version/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $constraints = & $versionReader {param($p) Get-JobsEnvironmentConstraints ([IO.File]::ReadAllText((Join-Path $p 'pubspec.yaml')))} $Shadow
+    if ($Seed) {
+        $check = {
+            param($framework,$dart)
+            $mode = if ($dart) { 'sdk' } else { 'flutter' }
+            (& $Runner {param($f,$p,$v,$d,$m) Test-JobsPrepareCompatibility $f $p $v $d $m} $Seed $Shadow $framework $dart $mode).compatible
+        }
+    } else {
+        if ($null -eq $constraints) { throw '当前没有可用 SDK，无法可靠读取项目版本范围。' }
+        $check = {
+            param($framework,$dart)
+            if (-not (Test-JobsSetupColdConstraint $versionReader 'environment.flutter' $constraints.Flutter $framework)) { return $false }
+            return -not $dart -or (Test-JobsSetupColdConstraint $versionReader 'environment.sdk' $constraints.Sdk $dart)
+        }
+    }
+    $requirements = '工程要求来自 pubspec.yaml 的 environment.flutter 与 environment.sdk。'
+    if ($null -ne $constraints) {
+        $flutterRange = if ($constraints.Flutter) { $constraints.Flutter } else { 'any' }
+        $dartRange = if ($constraints.Sdk) { $constraints.Sdk } else { 'any' }
+        $requirements += "Flutter $flutterRange · Dart $dartRange"
+    }
+    $recommendLatest = $false
+    do {
+        Set-JobsSetupProgress $node running '正在查询鸿蒙正式版本'
+        $tags = @(& $harmony { param($g,$p) Get-JobsHarmonyTagChoices (Invoke-JobsHarmonyGit $g @('ls-remote','--tags',$script:HarmonyRepository) $p) } $git $Shadow)
+        [void](Receive-JobsSetupFile $sources $manifestFile 60)
+        $manifest = [IO.File]::ReadAllText($manifestFile) | ConvertFrom-Json -ErrorAction Stop
+        $catalog = Get-JobsSetupHarmonyChoices $tags $manifest @($cache,$globalCache) $check
+        $choices = @($catalog.Choices)
+        if ($choices.Count) { Write-JobsSetupMessage $requirements; break }
+
+        $reason = '当前没有符合本工程 Flutter 和 Dart 约束的鸿蒙正式版。'
+        $latest = $catalog.Latest
+        $available = if ($latest) {
+            $dartVersion = if ($latest.Dart) { $latest.Dart } else { '安装后核验' }
+            "最新鸿蒙正式版（官方 stable 范围内）：$($latest.Tag.Ref) · Dart $dartVersion"
+        } else { '正式目录中没有处于官方 stable 范围内的鸿蒙版本。' }
+        Write-JobsSetupMessage $reason
+        Write-JobsSetupMessage $requirements
+        Write-JobsSetupMessage $available
+        $summary = @($reason,$requirements,$available) -join [Environment]::NewLine
+        if (-not (Test-JobsSetupInteractive)) {
+            $result = [InvalidOperationException]::new($summary)
+            $result.Data['JobsSetupState'] = 'attention'
+            throw $result
+        }
+        if (-not $latest) {
+            $action = Select-JobsSetupChoice $Fzf '暂无正式标签' @('重新查询') -RequireConfirmation
+            if ($action -ceq '重新查询') { continue }
+            throw [OperationCanceledException]::new('已取消鸿蒙 SDK 选择。')
+        }
+        $recommendation = "推荐安装 · $($latest.Tag.Ref) · Dart $dartVersion（仅安装 SDK，工程待适配）"
+        Write-JobsSetupMessage '优先使用 FVM。若复检仍不符合工程要求，仅保留独立 SDK，跳过本工程的鸿蒙构建。'
+        $action = Select-JobsSetupChoice $Fzf '推荐最高鸿蒙正式版' @($recommendation,'重新查询')
+        if ($action -ceq '重新查询') { continue }
+        if ($action -cne $recommendation) { throw [OperationCanceledException]::new('已取消鸿蒙 SDK 选择。') }
+        $recommendLatest = $true
+        $choices = @($latest)
+        break
+    } while ($true)
+    while ($choices.Count) {
+        if ($recommendLatest) {
+            $tag = $latest.Tag
+        } else {
+            $labels = @($choices | ForEach-Object { $_.Label })
+            $labels[0] = '推荐 · '+$labels[0]
+            $label = Select-JobsSetupChoice $Fzf '选择鸿蒙正式 SDK（FVM 优先）' $labels -RequireConfirmation
+            $index = [array]::IndexOf($labels,$label)
+            if ($index -lt 0) { throw [OperationCanceledException]::new('已取消鸿蒙 SDK 选择。') }
+            $tag = $choices[$index].Tag
+        }
+        Set-JobsSetupProgress $node running ('安装并复检 '+$tag.Ref)
+        $sdk = Install-JobsSetupHarmonyChoice $harmony $git $tag $Shadow $globalCache
+        $flutter = Join-Path $sdk 'bin/flutter.bat'
+        $actual = & $Runner {param($f,$p) Invoke-JobsPrepareCompatibilityBridge $f $p '' '' 'bootstrap'} $flutter $Shadow
+        if ($actual.frameworkRevision -cne $tag.Commit) { throw '安装后实测的 Flutter commit 与所选 tag 不符。' }
+        $ok = & $Runner {param($f,$p,$a) Test-JobsPrepareCompatibility $f $p $a.frameworkVersion $a.dartSdkVersion} $flutter $Shadow $actual
+        $sameBase = ($actual.frameworkVersion -split '[+-]')[0] -ceq [string]$tag.BaseVersion
+        $measuredDart = ($actual.dartSdkVersion.Trim() -split '\s+')[0]
+        if ($recommendLatest -and (-not $sameBase -or $measuredDart -cnotmatch '^\d+\.\d+\.\d+$' -or
+            ($latest.Dart -and $measuredDart -cne $latest.Dart))) { throw '实测 Flutter 或 Dart 版本与推荐正式版不符，请重新查询。' }
+        if ($ok.compatible -and $sameBase) {
+            Set-JobsSetupProgress $node done ('已复检 '+$tag.Ref+'，继续鸿蒙工具链配置') -Version ($actual.frameworkVersion+' / Dart '+$actual.dartSdkVersion)
+            return [pscustomobject]@{Flutter=$flutter;ProjectName=$ok.projectName}
+        }
+        if ($recommendLatest) {
+            $version = "Flutter $($actual.frameworkVersion) / Dart $measuredDart"
+            $notice = "鸿蒙 SDK 已就绪，工程待适配。已跳过鸿蒙构建，主线绑定未变。实测 $version。$requirements"
+            Write-JobsSetupMessage "已复检 $version，HAP 命令可用。SDK 路径：$sdk"
+            Write-JobsSetupMessage $notice
+            Set-JobsSetupProgress $node attention $notice -Version $version
+            return [pscustomobject]@{SdkOnlyNotice=$notice}
+        }
+        Write-JobsSetupMessage ('实测 Flutter '+$actual.frameworkVersion+' / Dart '+$actual.dartSdkVersion+' 未通过复检。'+$ok.reason)
+        $choices = @($choices | Where-Object { $_.Tag.Commit -cne $tag.Commit })
+    }
+    throw '所选鸿蒙版本均未通过安装后复检，请查看实测 Flutter 和 Dart 版本。'
+}
+
+function Initialize-JobsSetupHarmonyEnvironment {
+    param([string]$Project, $Flutter, [string]$Fzf, [string]$ExpectedRecordHash)
+    $runner = Import-Module (Join-Path ${script:JobsLayoutProjectSetupToolchainsRoot} 'Actions/run/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $recordPath = Get-JobsSetupHarmonyRecordPath $Project
+    $seed = if ($Flutter) { $Flutter.Flutter } else { $null }
+    if ([IO.File]::Exists($recordPath)) {
+        $saved = Get-Content -LiteralPath $recordPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($saved.Project -eq $Project) {
+            $savedFlutter = Join-Path $saved.FlutterSdk 'bin/flutter.bat'
+            if ([IO.File]::Exists($savedFlutter)) { $seed = $savedFlutter }
+            if (-not ($env:TOOL_HOME -or $env:DEVECO_STUDIO_HOME) -and [IO.Directory]::Exists($saved.ToolHome)) { $env:TOOL_HOME = $saved.ToolHome }
+        }
+    }
+    if (-not $seed) {
+        $binding = Join-Path $Project '.fvm/flutter_sdk/bin/flutter.bat'
+        if ([IO.File]::Exists($binding)) { $seed = $binding }
+        else { $seed = Find-JobsExecutable 'flutter.bat' @('flutter.exe','flutter') }
+    }
+    $choices = @()
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
+        if (-not $base) { continue }
+        foreach ($suffix in @('Huawei/DevEco Studio','DevEco Studio','Programs/Huawei/DevEco Studio')) {
+            $choices += Join-Path $base $suffix
+        }
+    }
+    $cache = Join-Path $env:LOCALAPPDATA 'Jobs/HarmonySimulator/tools'
+    if ([IO.Directory]::Exists($cache)) { $choices += @(Get-ChildItem -LiteralPath $cache -Directory -Filter 'clt-*' | ForEach-Object { $_.FullName }) }
+    $choices = @($choices | Where-Object { [IO.Directory]::Exists((Join-Path $_ 'sdk/default/openharmony')) } | Select-Object -Unique)
+    if (-not ($env:TOOL_HOME -or $env:DEVECO_STUDIO_HOME) -and $choices.Count -gt 1) {
+        $env:TOOL_HOME = Select-JobsSetupChoice $Fzf '选择本项目的 DevEco / CLT' $choices
+    }
+    $harmony = & $runner { $script:JobsPrepareCore = Import-JobsPrepareCore; $script:JobsPrepareCore.Harmony }
+    $shadow = Join-Path ([IO.Path]::GetTempPath()) ('JobsFlutterHarmonySdk-'+[guid]::NewGuid().ToString('N'))
+    [void][IO.Directory]::CreateDirectory($shadow)
+    try {
+        Copy-Item -LiteralPath (Join-Path $Project 'pubspec.yaml') -Destination $shadow
+        if ($ExpectedRecordHash) {
+            # 独立体检修复沿用已有的确认入口与回执。
+            $selected = & $runner {
+                param($Seed,$Project)
+                if (-not $Seed) {
+                    & $script:JobsPrepareCore.Harmony {param($p) Invoke-JobsHarmonySdkAction -Target $p -RequireCompletion -StableOnly} $Project
+                    $initialSdk = Resolve-JobsRunnerPackageDirectory (Join-Path $Project '.fvm/flutter_sdk')
+                    $Seed = Join-Path $initialSdk 'bin/flutter.bat'
+                }
+                Initialize-JobsPrepareSdk $Seed $Project
+            } $seed $shadow
+        } else {
+            $selected = Select-JobsSetupHarmonySdk $runner $seed $Project $shadow $Fzf
+            # SDK 已在独立缓存完成复检。工程约束不符时，避免发布绑定、生成 ohos 或运行依赖。
+            if ($selected.PSObject.Properties['SdkOnlyNotice']) { return $selected }
+        }
+        Set-JobsSetupProgress platform.tools running '复检 DevEco 工具与工程平台'
+        $sdk = & $runner {
+            param($selected,$Project,$shadow)
+            $selectedRoot = Split-Path -Parent (Split-Path -Parent $selected.Flutter)
+            $binary = Join-Path (Resolve-JobsRunnerPackageDirectory $selectedRoot) 'bin/flutter.bat'
+            if ($binary.StartsWith($shadow+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw '鸿蒙 SDK 没有解析到持久缓存。' }
+            [void](Initialize-JobsPrepareTools $Project)
+            New-JobsPrepareOhosPlatform $binary $Project $selected.ProjectName
+            foreach ($file in @('build-profile.json5','oh-package.json5','AppScope/app.json5')) {
+                if (-not [IO.File]::Exists((Join-Path $Project ('ohos/'+$file)))) { throw ('已有 ohos 目录缺少 '+$file+'，请核对现有业务工程。') }
+            }
+            return $binary
+        } $selected $Project $shadow
+    } finally { & $harmony {param($p) Remove-JobsHarmonyEntry $p} $shadow }
+    $adapted = Get-JobsSetupFlutter $sdk $Project 'system'
+    $env:PATH = (Join-Path $adapted.Root 'bin')+[IO.Path]::PathSeparator+$env:PATH
+    [void](Get-JobsSetupOhosTools $Project)
+    $hdc = Find-JobsExecutable 'hdc.exe'
+    if (-not $hdc) { throw '缺少 HDC，无法完成鸿蒙工具链复检。' }
+    [void](Invoke-JobsSetupProcess $hdc @('-v') $Project 30)
+    $record = [ordered]@{Project=$Project;FlutterSdk=$adapted.Root;ToolHome=$env:TOOL_HOME;DevEcoSdkHome=$env:DEVECO_SDK_HOME;OhosSdkHome=$env:OHOS_SDK_HOME;JavaHome=$env:JAVA_HOME}
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($recordPath))
+    $temporary = $recordPath+'.'+[guid]::NewGuid().ToString('N')
+    try {
+        [IO.File]::WriteAllText($temporary,($record | ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+        if ($ExpectedRecordHash -and (-not [IO.File]::Exists($recordPath) -or
+            ((Get-Item -LiteralPath $recordPath).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            (Get-FileHash -LiteralPath $recordPath -Algorithm SHA256).Hash -ne $ExpectedRecordHash)) {
+            throw '独立鸿蒙工具链记录在准备期间已经变化，请重新体检。'
+        }
+        if ([IO.File]::Exists($recordPath)) { [IO.File]::Replace($temporary,$recordPath,[NullString]::Value) }
+        else { [IO.File]::Move($temporary,$recordPath) }
+    } finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
+    return $adapted
 }
 
 function Initialize-JobsSetupOhos {

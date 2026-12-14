@@ -298,19 +298,41 @@ try {
         function script:Get-JobsInstallRoot {$script:fixture}
         function script:Get-JobsSetupFzf {param($p) 'fixture-fzf'}
         function script:Select-JobsSetupPlatform {param($p,$f)$script:platform}
-        function script:Select-JobsSetupFlutter {param($p,$f,$t)[pscustomobject]@{Mode='system';Flutter='fixture';Root='fixture'}}
+        function script:Select-JobsSetupFlutter {param($p,$f,$t)if($t -ceq 'Ohos'){throw 'unexpected native Flutter selection'};[pscustomobject]@{Mode='system';Flutter='fixture';Root='fixture'}}
+        function script:Initialize-JobsSetupHarmonyEnvironment {param($p,$f,$z)if($null -ne $f){throw 'unexpected native binding'};$script:events.Add('harmony');[pscustomobject]@{Mode='system';Flutter='fixture-hap';Root='fixture'}}
         function script:Select-JobsSetupJava {throw 'unexpected Java installation'}
         function script:Initialize-JobsSetupPlatform {param($p,$f,$j,$z,$t)if($null-ne$j){throw 'irrelevant Java passed'};$script:events.Add('platform')}
         function script:Invoke-JobsSetupDependencies {param($p,$f,$g)$script:events.Add('pub')}
         function script:Invoke-JobsSetupTargetDependencies {param($p,$f,$j,$z,$t,$g)$script:events.Add('target');return ,@('build','web','--debug')}
-        function script:Get-JobsSetupReadiness {param($p,$f)[pscustomobject]@{Ready=$true}}
+        function script:Get-JobsSetupReadiness {param($p,$f,$t)if($t -cne $script:platform){throw 'unscoped readiness'};[pscustomobject]@{Ready=$true}}
         function script:Invoke-JobsSetupRunVerification {param($p,$f,$z,$t,$a)$script:events.Add('run')}
     } $temp
     foreach ($platform in @('Web','Windows','Ohos')) {
         & $module {param($p)$script:platform=$p;$script:events.Clear()} $platform
         & $module {param($p)Invoke-JobsProjectSetupAction $p 'project-setup'} $project
-        Assert ((& $module {$script:events -join ','}) -ceq 'platform,pub,target,run') ($platform+' 不要求或使用无关 Java，仍完成后续流程')
+        $expected = if ($platform -ceq 'Ohos') { 'harmony,platform,pub,target,run' } else { 'platform,pub,target,run' }
+        Assert ((& $module {$script:events -join ','}) -ceq $expected) ($platform+' 使用选中平台的 SDK 和体检，仍完成后续流程')
     }
+    $originalTargets = $env:JOBS_SETUP_TARGETS
+    try {
+        $env:JOBS_SETUP_TARGETS = 'Ohos,Web'
+        [void][IO.Directory]::CreateDirectory((Join-Path $project 'web'))
+        & $module {
+            $script:events.Clear()
+            $script:platform = 'Web'
+            function script:Initialize-JobsSetupHarmonyEnvironment {
+                [pscustomobject]@{SdkOnlyNotice='鸿蒙 SDK 已就绪，工程待适配。'}
+            }
+            function script:Set-JobsSetupProgress {
+                param($Node,$State,$Detail,$Version)
+                if ($Node.StartsWith('targets.')) { $script:events.Add("$Node $State") }
+            }
+        }
+        $notices = @{}
+        & $module {param($p,$n)Invoke-JobsProjectSetupAction $p 'project-setup' -Notices $n} $project $notices
+        Assert ($notices.Ohos -ceq '鸿蒙 SDK 已就绪，工程待适配。') '独立 SDK 结果以非致命提示交给控制台'
+        Assert ((& $module {$script:events -join ','}) -ceq 'targets.ohos running,targets.ohos attention,targets.web running,platform,pub,target,run,targets.web succeeded') '鸿蒙仅就绪 SDK 时不执行工程依赖或构建，下一平台继续'
+    } finally { $env:JOBS_SETUP_TARGETS = $originalTargets }
     Remove-Module $module
     $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     & $module {
@@ -506,6 +528,225 @@ try {
     & $module {function script:Select-JobsSetupChoice {param($Fzf,$Title,$Choices)$Choices[2]};$script:attempts=0}
     Assert-Throws {& $module {param($p)Initialize-JobsSetupOhos $p 'fixture-fzf'} $project} 'OHOS 用户停止传播，不运行依赖同步'
     Assert ((& $module {$script:attempts}) -eq 1) '取消无下游二次执行'
+
+    # 从真实入口进入选择、发布与复验；下载和 FVM 由夹具替代。
+    Remove-Module $module
+    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $fixture = Join-Path $temp 'harmony-choice'
+    [void][IO.Directory]::CreateDirectory($fixture)
+    [IO.File]::WriteAllText((Join-Path $fixture 'pubspec.yaml'),"name: fixture`nenvironment:`n  sdk: '>=3.14.0 <4.0.0'`n  flutter: '>=3.50.0'`n")
+    $runner = New-Module {
+        $script:core=New-Module {
+            $script:HarmonyRepository='fixture'
+            $script:olderFramework=$false
+            function Invoke-JobsHarmonyGit { return 'fixture' }
+            function Get-JobsHarmonyCache {return [IO.Path]::GetTempPath()}
+            function Get-JobsHarmonyTagChoices {
+                $releases = if ($script:olderFramework) {
+                    @('3.50.0+ohos-0.0.1-pre','3.44.9+ohos-1.0.0','3.44.8+ohos-1.0.0')
+                } else {
+                    @('3.51.0+ohos-1.0.0','3.50.0+ohos-1.0.3-pre','3.50.0+ohos-1.0.3-debug','3.50.0+ohos-1.0.2','3.50.0+ohos-1.0.1','3.50.0+ohos-1.0.0','3.49.0+ohos-1.0.0')
+                }
+                foreach ($name in $releases) {
+                    [pscustomobject]@{Ref=$name;Commit=$name;TagObject=$name;Version=$name;BaseVersion=[version]($name -split '\+')[0];Prerelease=$name.Contains('-pre')}
+                }
+            }
+        }
+        $script:JobsPrepareCore = @{Harmony=$script:core}
+        function Invoke-JobsRunnerTool {param($f,$options) if ($options[0] -ceq 'build') { return 'hap    build' }; return 'seed'}
+        function ConvertFrom-JobsSdkMachineOutput {return @{frameworkVersion='3.49.0';dartSdkVersion='3.12.2';frameworkRevision='seed'}}
+        function Test-JobsPrepareCompatibility {
+            param($f,$p,$framework,$dart,$mode)
+            return [pscustomobject]@{compatible=([version]($framework -split '\+')[0] -ge [version]'3.50.0' -and ($mode -ceq 'flutter' -or [version]$dart -ge [version]'3.14.0'));projectName='fixture';reason='fixture constraints'}
+        }
+        function Invoke-JobsPrepareCompatibilityBridge {
+            param($f,$p,$framework,$dart,$mode)
+            if ($mode -cne 'bootstrap') { throw 'missing bootstrap' }
+            $tag=Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $f))
+            $version = if ($tag.StartsWith('3.44.9')) {'3.12.2'} elseif ($tag.EndsWith('.2')) {'3.12.0'} elseif ($tag.EndsWith('.1')) {'3.13.0'} else {'3.14.0'}
+            return @{frameworkRevision=$tag;frameworkVersion=$tag;dartSdkVersion=$version}
+        }
+    }
+    & $module {
+        param($base)
+        $script:base=$base;$script:messages=@();$script:queries=0;$script:scenario='normal';$script:events=@();$script:offered=@()
+        function script:Write-JobsSetupMessage {param($message)$script:messages+=@($message)}
+        function script:Test-JobsSetupInteractive { return $script:scenario -ne 'redirected' }
+        function script:Find-JobsExecutable {return 'git'}
+        function script:Get-JobsInstallRoot {return $script:base}
+        function script:Receive-JobsSetupFile {
+            param($sources,$path)
+            $script:queries++
+            if ($script:scenario -ceq 'no-official') {
+                [IO.File]::WriteAllText($path,'{"current_release":{"stable":"fixture"},"releases":[{"channel":"stable","hash":"fixture","version":"3.40.0"}]}')
+                return
+            }
+            [IO.File]::WriteAllText($path,'{"current_release":{"stable":"fixture"},"releases":[{"channel":"stable","hash":"fixture","version":"3.50.0"}]}')
+        }
+        function script:Get-JobsSetupHarmonyDartVersion {
+            param($commit)
+            if ($script:scenario -ceq 'metadata') { throw 'metadata offline' }
+            if ($script:scenario -ceq 'mismatch') { return '3.12.1' }
+            if ($commit.EndsWith('.2') -or $script:scenario -in @('none','retry','empty-escape','redirected')) { return '3.12.0' }
+            return '3.14.0'
+        }
+        function script:Read-JobsSetupInput {
+            $script:events+='enter'
+            if ($script:scenario -ceq 'cancel') {return 'q'}
+            return ''
+        }
+        function script:Select-JobsSetupChoice {
+            param($fzf,$title,$items,[switch]$RequireConfirmation)
+            if ($items.Count -eq 1 -and -not $RequireConfirmation) { throw '单项选择必须显式确认' }
+            $script:events+='fzf';$script:offered+=($items -join ',')
+            if ($script:scenario -in @('retry','no-official') -and $items -ccontains '重新查询') {
+                $script:scenario='normal'
+                return '重新查询'
+            }
+            if ($script:scenario -in @('escape','empty-escape')) {throw [OperationCanceledException]::new('已取消选择')}
+            return $items[0]
+        }
+        function script:Install-JobsSetupHarmonyChoice {
+            param($h,$g,$tag)
+            $script:events+=('install '+$tag.Ref)
+            return Join-Path $script:base $tag.Ref
+        }
+    } $fixture
+    foreach ($seed in @('fixture-seed','')) {
+        & $module {$script:events=@();$script:offered=@()}
+        $accepted=& $module {param($r,$s,$p)Select-JobsSetupHarmonySdk $r $s $p $p 'fixture-fzf'} $runner $seed $fixture
+        $offered=& $module {$script:offered -join ';'}
+        Assert ($accepted.ProjectName -ceq 'fixture' -and $accepted.Flutter.Contains('3.50.0+ohos-1.0.0')) '候选实际 Dart 不符后排除该提交并重选，安装复检通过后返回所选 SDK'
+        Assert ($offered -notmatch 'debug|pre|3\.51|3\.49|1\.0\.2' -and $offered -match 'Dart 3.14.0') 'fzf 仅显示不超官方上界且 Flutter、鸿蒙 Dart 匹配的正式候选'
+        Assert ((& $module {$script:events -join ','}) -ceq 'enter,fzf,install 3.50.0+ohos-1.0.1,fzf,install 3.50.0+ohos-1.0.0') '按回车后选定才安装，实测失败版本不会重复出现'
+    }
+    foreach ($seed in @('fixture-seed','')) {
+        & $module { $script:scenario='none'; $script:events=@(); $script:messages=@(); $script:offered=@() }
+        $accepted = & $module {param($r,$s,$p)Select-JobsSetupHarmonySdk $r $s $p $p 'fzf'} $runner $seed $fixture
+        $messages = & $module { $script:messages -join ';' }
+        Assert ($accepted.SdkOnlyNotice -match '鸿蒙 SDK 已就绪，工程待适配' -and -not $accepted.PSObject.Properties['Flutter']) '复检仍受工程约束时只承认独立 SDK 就绪'
+        Assert ((& $module {$script:offered -join ';'}) -ceq '推荐安装 · 3.50.0+ohos-1.0.2 · Dart 3.12.0（仅安装 SDK，工程待适配）,重新查询') '默认推荐最高正式版，忽略预览、调试与超上界版本'
+        Assert ((& $module {$script:events -join ','}) -ceq 'enter,fzf,install 3.50.0+ohos-1.0.2') '无匹配时只确认一次并按选择安装'
+        Assert ($messages.Contains('Flutter >=3.50.0 · Dart >=3.14.0 <4.0.0') -and $messages.Contains('3.50.0+ohos-1.0.2 · Dart 3.12.0')) '终端展示工程两项约束与上游最新正式版的真实配套 Dart'
+    }
+    & $module { $script:scenario='mismatch' }
+    Assert-Throws { & $module {param($r,$p)Select-JobsSetupHarmonySdk $r '' $p $p 'fzf'} $runner $fixture } '实测 Dart 与推荐记录冲突不能标记就绪'
+    foreach ($scenario in @('cancel','escape','metadata','empty-escape','redirected')) {
+        & $module {param($s)$script:scenario=$s;$script:events=@();$script:messages=@();$script:offered=@()} $scenario
+        $reason=''; $state=''
+        try { & $module {param($r,$p)Select-JobsSetupHarmonySdk $r 'seed' $p $p 'fzf'} $runner $fixture | Out-Null }
+        catch { $reason=$_.Exception.Message; $state=$_.Exception.Data['JobsSetupState'] }
+        $expected=@{cancel='取消';escape='取消';metadata='无法核验';'empty-escape'='取消';redirected='没有符合'}
+        Assert ($reason -match $expected[$scenario] -and ((& $module {$script:events -join ','}) -notmatch 'install')) ($scenario+' 的不同退出状态和零安装')
+        $offered = & $module { $script:offered -join ';' }
+        if ($scenario -ceq 'redirected') { Assert ($state -ceq 'attention') '无交互终端时保留待处理状态' }
+        if ($scenario -in @('metadata','redirected')) {
+            Assert (-not $offered) '目录不完整或无终端时不等待空选单'
+        }
+    }
+
+    $diagnostic = & $module {
+        $script:scenario = 'metadata'
+        $tag = [pscustomobject]@{Ref='3.44.9+ohos-1.0.0';BaseVersion=[version]'3.44.9';Commit='old';Prerelease=$false}
+        $manifest = @{current_release=@{stable='s'};releases=@(@{channel='stable';version='3.50.3';hash='s'})}
+        Get-JobsSetupHarmonyChoices @($tag) $manifest @() { $false }
+    }
+    Assert ($diagnostic.Choices.Count -eq 0 -and $diagnostic.Latest.Tag.Ref -ceq '3.44.9+ohos-1.0.0' -and -not $diagnostic.Latest.Dart) 'Flutter 已排除候选时显示已验证的最高标签，附加 Dart 元数据不可达时保留未知'
+    $tagSource = & $runner { $script:core }
+    & $tagSource { $script:olderFramework=$true }
+    & $module { $script:events=@(); $script:offered=@(); $script:messages=@() }
+    $older = & $module {param($r,$p)Select-JobsSetupHarmonySdk $r '' $p $p 'fzf'} $runner $fixture
+    Assert ((& $module {$script:events -join ','}) -ceq 'enter,fzf,install 3.44.9+ohos-1.0.0') '工程要求 Flutter 3.50 时推荐 3.44.9 正式版并跳过 3.50 预览'
+    Assert ($older.SdkOnlyNotice -match '已跳过鸿蒙构建' -and $older.SdkOnlyNotice.Contains('pubspec.yaml 的 environment.flutter 与 environment.sdk') -and $older.SdkOnlyNotice.Contains('3.44.9+ohos-1.0.0 / Dart 3.12.2')) '复检提示包含版本来源、实际 SDK 和未执行的构建'
+    Assert ($older.SdkOnlyNotice -match 'Flutter >=3.50.0' -and (& $module {$script:messages -join ';'}) -match 'Dart 3.12.2，HAP 命令可用') '预查 Dart 不可用时由实际安装结果补足版本，保留主工程要求'
+    & $tagSource { $script:olderFramework=$false }
+    & $module { $script:scenario='retry';$script:queries=0;$script:offered=@() }
+    $again = & $module {param($r,$p) Select-JobsSetupHarmonySdk $r '' $p $p 'fzf'} $runner $fixture
+    Assert ($again.ProjectName -ceq 'fixture' -and (& $module {$script:queries}) -eq 2) '重新查询确实再次读取正式目录，新匹配版本能继续安装'
+    & $module { $script:scenario='no-official';$script:queries=0;$script:offered=@() }
+    $again = & $module {param($r,$p) Select-JobsSetupHarmonySdk $r '' $p $p 'fzf'} $runner $fixture
+    Assert ($again.ProjectName -ceq 'fixture' -and (& $module {$script:offered[0]}) -ceq '重新查询' -and (& $module {$script:queries}) -eq 2) '没有正式标签时只提供明确的重新查询，等待用户确认'
+
+    # 通过真实的临时工程生命周期，确认仅就绪 SDK 时不会为业务工程发布记录或生成 ohos。
+    $env:LOCALAPPDATA = $fixture
+    $env:TOOL_HOME = $fixture
+    $binding = Join-Path $fixture '.fvmrc'
+    [IO.File]::WriteAllText($binding,'{"flutter":"stable"}')
+    $record = & $module {param($p)Get-JobsSetupHarmonyRecordPath $p} $fixture
+    & $module {
+        function script:Select-JobsSetupHarmonySdk {
+            param($Runner,$Seed,$Project,$Shadow,$Fzf)
+            if ($Project -eq $Shadow) { throw 'expected shadow' }
+            $script:lastShadow = $Shadow
+            [IO.File]::WriteAllText((Join-Path $Shadow '.fvmrc'),'fixture')
+            [pscustomobject]@{SdkOnlyNotice='ready'}
+        }
+    }
+    $result = & $module {param($p)Initialize-JobsSetupHarmonyEnvironment $p $null 'fzf'} $fixture
+    Assert ($result.SdkOnlyNotice -ceq 'ready' -and -not [IO.Directory]::Exists((& $module {$script:lastShadow}))) 'SDK 复检与临时绑定仅在影子工程内，完成后清理'
+    Assert ([IO.File]::ReadAllText($binding) -ceq '{"flutter":"stable"}' -and -not [IO.File]::Exists($record) -and -not [IO.Directory]::Exists((Join-Path $fixture 'ohos'))) '工程保持 stable，未发布适配记录与平台目录'
+
+    # 用同一安装入口验证 FVM 绑定成功、退回全局缓存、显式取消。
+    $manager = New-Module {
+        function Get-JobsInstallRoot { return $script:root }
+        function Find-JobsHealthyFvmTool { if ($script:mode -ne 'absent') { return 'fixture-fvm' } }
+        function Invoke-JobsFvmTool {
+            param($f,$argsList,$p)
+            if ($script:mode -ceq 'cancel') { throw [OperationCanceledException]::new('已取消') }
+            if ($script:mode -ceq 'broken') { return @{ExitCode=2} }
+            $linkDir = Join-Path $p '.fvm'
+            [void][IO.Directory]::CreateDirectory($linkDir)
+            $sdk = Join-Path $env:FVM_CACHE_PATH ('versions/'+$argsList[1])
+            $linkType = if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { 'Junction' } else { 'SymbolicLink' }
+            [void](New-Item -ItemType $linkType -Path (Join-Path $linkDir 'flutter_sdk') -Target $sdk)
+            return @{ExitCode=0}
+        }
+    }
+    $harmony = New-Module {
+        function Invoke-JobsHarmonyGit {return 'fixture refs'}
+        function Resolve-JobsHarmonyCommit {param($r,$tag,[switch]$RawTag) if($RawTag){return 'object'} return 'commit'}
+        function Get-JobsHarmonyCache {return Join-Path $script:root 'FVM'}
+        function Set-JobsHarmonyConfig {param($p,$v,$c) [IO.File]::WriteAllText((Join-Path $p '.fvmrc'),$v)}
+        function Install-JobsHarmonySdk {
+            param($git,$tag,$cache,$p,[switch]$VerifiedRemoteTag)
+            if (-not $VerifiedRemoteTag) { throw 'missing verification' }
+            $script:installs += Split-Path -Leaf $cache
+            $sdk = Join-Path $cache ('versions/'+$tag.Version)
+            [void][IO.Directory]::CreateDirectory($sdk)
+            return $sdk
+        }
+    }
+    & $manager {param($p)$script:root=$p} $fixture
+    & $harmony {param($p,$m)$script:root=$p;$script:HarmonyRepository='fixture';$script:HarmonyManager=$m} $fixture $manager
+    $installer=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking -Force
+    $tag=@{Ref='3.50.0+ohos-1.0.0';TagObject='object';Commit='commit';Version='custom_fixture'}
+    foreach ($mode in @('ready','broken','absent','cancel')) {
+        & $manager {param($m)$script:mode=$m} $mode
+        & $harmony {$script:installs=@()}
+        $shadow=Join-Path $fixture $mode; [void][IO.Directory]::CreateDirectory($shadow)
+        $cacheBefore=[Environment]::GetEnvironmentVariable('FVM_CACHE_PATH','Process')
+        try {
+            $sdk=& $installer {param($h,$t,$p,$cache)Install-JobsSetupHarmonyChoice $h 'git' $t $p $cache} $harmony $tag $shadow (Join-Path $fixture 'global')
+            Assert ($mode -ne 'cancel' -and [IO.Directory]::Exists($sdk)) '安装返回可用的持久缓存'
+        } catch [OperationCanceledException] { Assert ($mode -ceq 'cancel') '取消向上传递' }
+        $expected=@{ready='FVM';broken='FVM,global';absent='global';cancel='FVM'}
+        Assert ((& $harmony {$script:installs -join ','}) -ceq $expected[$mode]) ($mode+' 按 FVM、全局的顺序处理同一提交')
+        Assert ([string]::Equals($cacheBefore,[Environment]::GetEnvironmentVariable('FVM_CACHE_PATH','Process'),[StringComparison]::Ordinal)) '退出恢复原进程 FVM 缓存设置'
+    }
+    $module=$installer
+    $reader=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-version/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    foreach ($case in @(
+        @('>=3.50.0','3.50.0-ohos-1.0.0',$false),
+        @('>=3.50.0','3.50.0+ohos-1.0.0',$true),
+        @('3.50.0','3.50.0+ohos-1.0.0',$false),
+        @('<=3.50.0','3.50.0+ohos-1.0.0',$false),
+        @('>3.50.0','3.50.0+ohos-1.0.0',$true),
+        @('<3.50.0','3.50.0-ohos-1.0.0',$false),
+        @('^3.50.0','4.0.0-ohos-1.0.0',$false)
+    )) {
+        $ok=& $installer {param($r,$c,$v)Test-JobsSetupColdConstraint $r 'flutter' $c $v} $reader $case[0] $case[1]
+        Assert ($ok -eq $case[2]) ('冷启动 Pub 约束边界 '+$case[0]+' / '+$case[1])
+    }
 
     Write-Host ('PASS: FlutterProjectToolchains.Tests.ps1 ('+$count+' assertions; mocked tools only, no installs/downloads/builds/registry)')
 } finally {

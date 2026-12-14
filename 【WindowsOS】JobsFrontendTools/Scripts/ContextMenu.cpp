@@ -182,17 +182,36 @@ public:
         const auto& actions = JobsFrontend::MenuActions;
         const auto visible = JobsFrontend::VisibleActions(selected, group);
         if (visible.count == 0 || visible.count - 1 > last - first) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
-        const HMENU submenu = CreatePopupMenu();
-        if (!submenu) return E_FAIL;
+        HMENU submenu = nullptr;
         for (size_t offset = 0; offset < visible.count; ++offset) {
             const auto& action = actions[visible.indices[offset]];
+            if (action.topLevelGroup) continue;
+            if (!submenu) submenu = CreatePopupMenu();
+            if (!submenu) return E_FAIL;
             if (!AppendMenuW(submenu, MF_STRING, first + static_cast<UINT>(offset), JobsFrontend::MenuActionTitle(category, action))) {
                 DestroyMenu(submenu);
                 return E_FAIL;
             }
         }
-        if (!InsertMenuW(menu, position, MF_BYPOSITION | MF_POPUP, reinterpret_cast<UINT_PTR>(submenu), category.title)) {
-            DestroyMenu(submenu);
+
+        UINT nextPosition = position;
+        const auto rollback = [&]() {
+            if (submenu) DestroyMenu(submenu);
+            while (nextPosition > position) DeleteMenu(menu, --nextPosition, MF_BYPOSITION);
+        };
+        for (size_t offset = 0; offset < visible.count; ++offset) {
+            const auto& action = actions[visible.indices[offset]];
+            if (!action.topLevelGroup) continue;
+            if (!InsertMenuW(menu, nextPosition, MF_BYPOSITION | MF_STRING,
+                first + static_cast<UINT>(offset), JobsFrontend::MenuActionTitle(category, action))) {
+                rollback();
+                return E_FAIL;
+            }
+            ++nextPosition;
+        }
+        if (submenu && !InsertMenuW(menu, nextPosition, MF_BYPOSITION | MF_POPUP,
+            reinterpret_cast<UINT_PTR>(submenu), category.title)) {
+            rollback();
             return E_FAIL;
         }
         shownKind = kind;
@@ -227,7 +246,8 @@ public:
         STARTUPINFOW startup = {};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION process = {};
-        if (!CreateProcessW(powershell.c_str(), &command[0], nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr, folder.c_str(), &startup, &process)) {
+        const DWORD processFlags = std::string(actions[action].id) == "open-deveco" ? CREATE_NO_WINDOW : CREATE_NEW_CONSOLE;
+        if (!CreateProcessW(powershell.c_str(), &command[0], nullptr, nullptr, FALSE, processFlags, nullptr, folder.c_str(), &startup, &process)) {
             return HRESULT_FROM_WIN32(GetLastError());
         }
         CloseHandle(process.hThread);

@@ -66,17 +66,17 @@ try {
             }
         }
     }
-    # 提示是纯展示：按能力分段着色，所有输入与删除业务继续由原函数决定。
+    # 提示整段着色，所有输入与删除行为继续由原函数决定。
     $promptEsc = [string][char]27
     $promptQuestion = '是否继续清理以上失败项？'
     $promptEnter = '回车 = 继续'
     $promptText = '输入任意字符后回车 = 停止'
     $promptPlain = $promptQuestion + '[' + $promptEnter + ' / ' + $promptText + ']：'
     $promptStyled = Format-CleanPrompt $promptQuestion $promptEnter $promptText -Ansi $true
-    $promptExpected = $promptEsc + '[1;36m' + $promptQuestion + $promptEsc + '[0m[' + $promptEsc + '[1;32m' + $promptEnter + $promptEsc + '[0m / ' + $promptEsc + '[1;31m' + $promptText + $promptEsc + '[0m]：'
-    Assert-CleanTest ($promptStyled -ceq $promptExpected) '询问正文青粗体、仅回车绿粗体、非空红粗体，分隔符前均复位'
+    $promptExpected = $promptEsc + '[1;31m' + $promptPlain + $promptEsc + '[0m'
+    Assert-CleanTest ($promptStyled -ceq $promptExpected) '询问正文、选项和分隔符统一红色加粗，输入前复位'
     Assert-CleanTest ((Format-CleanPrompt $promptQuestion $promptEnter $promptText) -ceq $promptPlain) '纯文本降级保留完整操作说明且没有ANSI'
-    Assert-CleanTest ((Format-CleanPrompt '仅有询问？' -Ansi $true) -ceq ($promptEsc + '[1;36m仅有询问？' + $promptEsc + '[0m')) '无回车或非空选项的询问也青色粗体且末尾复位'
+    Assert-CleanTest ((Format-CleanPrompt '仅有询问？' -Ansi $true) -ceq ($promptEsc + '[1;31m仅有询问？' + $promptEsc + '[0m')) '无回车或非空选项的询问也红色粗体且末尾复位'
     $promptCapabilities = @{ HostName = 'ConsoleHost'; InputRedirected = $false; OutputRedirected = $false; ErrorRedirected = $false; NoColorPresent = $false; PlainOutput = ''; Term = 'xterm-256color'; VirtualTerminal = $true; SourceTree = $false }
     Assert-CleanTest (Test-CleanPromptAnsi $promptCapabilities) '已知交互VT宿主允许ANSI询问'
     foreach ($override in @(@{ HostName = 'UnknownHost' }, @{ InputRedirected = $true }, @{ OutputRedirected = $true }, @{ ErrorRedirected = $true },
@@ -97,11 +97,11 @@ try {
         function Test-CleanPromptAnsi { param($Capabilities) return $true }
         Show-CleanDevelopmentConfirmation
         $developmentPrompt = $script:promptWrites[$script:promptWrites.Count - 1]
-        Assert-CleanTest ($developmentPrompt.NoNewline -and $developmentPrompt.Text.StartsWith($promptEsc + '[1;36m确认仅执行以上开发范围' + $promptEsc + '[0m：')) '开发最终确认使用共同样式，原无换行输入位置保留'
+        Assert-CleanTest ($developmentPrompt.NoNewline -and $developmentPrompt.Text.StartsWith($promptEsc + '[1;31m确认仅执行以上开发范围：[')) '开发最终确认使用共同样式，原无换行输入位置保留'
         Assert-CleanTest ((Invoke-CleanDevelopmentStage $null -ReadAnswer { 'skip' }) -eq 0) '初始开发询问展示变化不改变非空跳过行为'
-        Assert-CleanTest (@($script:promptWrites | Where-Object { $_.Text.StartsWith($promptEsc + '[1;36m是否进入开发分组？' + $promptEsc + '[0m') -and $_.NoNewline }).Count -eq 1) '初始开发询问同样有青色正文与操作选项'
+        Assert-CleanTest (@($script:promptWrites | Where-Object { $_.Text.StartsWith($promptEsc + '[1;31m是否进入开发分组？[') -and $_.NoNewline }).Count -eq 1) '初始开发询问同样整段红色加粗'
         Assert-CleanTest ((Read-CleanChoice '仅有询问？' @('取消', '执行') -ReadKey { [ConsoleKey]::Escape }) -eq 0) '无选项问句展示变化不改变原菜单取消'
-        Assert-CleanTest (@($script:promptWrites | Where-Object { $_.Text -ceq ($promptEsc + '[1;36m仅有询问？' + $promptEsc + '[0m') }).Count -eq 1) '原生菜单标题复用无选项青色粗体询问'
+        Assert-CleanTest (@($script:promptWrites | Where-Object { $_.Text -ceq ($promptEsc + '[1;31m仅有询问？' + $promptEsc + '[0m') }).Count -eq 1) '原生菜单标题复用无选项红色粗体询问'
         function Invoke-CleanPlan {
             param($Plan, $Context, $FailedEntries)
             foreach ($entry in $Plan.Entries) { $FailedEntries.Add($entry) }
@@ -110,7 +110,7 @@ try {
         $promptPlan = [pscustomobject]@{ Kind = 'cache'; Project = ''; Entries = @([pscustomobject]@{ Path = (Join-Path $temporary 'prompt-only-fixture') }) }
         $promptOutcome = Invoke-CleanRegularPlan $promptPlan $null -ReadAnswer { 'stop' }
         Assert-CleanTest ($promptOutcome.Stopped -and $promptOutcome.Failed -eq 1) '失败重试问句展示变化不改变非空停止语义'
-        Assert-CleanTest (@($script:promptWrites | Where-Object { $_.Text -ceq $promptExpected -and $_.NoNewline }).Count -eq 1) '真实重试分支使用分段提示且不额外换行'
+        Assert-CleanTest (@($script:promptWrites | Where-Object { $_.Text -ceq $promptExpected -and $_.NoNewline }).Count -eq 1) '真实重试分支使用整段红色提示且不额外换行'
         function Test-CleanPromptAnsi { param($Capabilities) return $false }
         Write-CleanPrompt $promptQuestion $promptEnter $promptText -NoNewline
         Assert-CleanTest ($script:promptWrites[$script:promptWrites.Count - 1].Text -ceq $promptPlain) '能力不足时实际输出路径原地纯文本降级'
@@ -290,8 +290,53 @@ try {
         }
     }
     & {
-        $harmonyEmulator = Join-Path $profile 'Huawei tools/Emulator.exe'
-        Write-CleanFixture $harmonyEmulator
+        $toolHome = Join-Path $profile 'DevEco Studio 中文'
+        $firstEmulator = Join-Path $toolHome 'tools/emulator/Emulator.exe'
+        $secondEmulator = Join-Path $toolHome 'emulator/Emulator.exe'
+        Write-CleanFixture $firstEmulator
+        Write-CleanFixture $secondEmulator
+        $savedBin = [Environment]::GetEnvironmentVariable('HARMONY_EMULATOR_BIN')
+        $savedStudio = [Environment]::GetEnvironmentVariable('DEVECO_STUDIO_HOME')
+        $calls = New-Object 'Collections.Generic.List[string]'
+        function Invoke-CleanHarmonyQuery {
+            param($Emulator, $Arguments)
+            $calls.Add($Arguments + ' ' + $Emulator)
+            if ($Arguments -ceq '-help') { return '-list -details -imageList' }
+            return '[Empty]'
+        }
+        try {
+            $env:HARMONY_EMULATOR_BIN = $null
+            $env:DEVECO_STUDIO_HOME = $toolHome
+            $preview = Get-CleanPlan $context 'harmony-logs'
+            Assert-CleanTest ($preview.Entries.Count -eq 0 -and ($preview.Notes -join ' ') -match '交互选择或用 HARMONY_EMULATOR_BIN') '多个兼容来源时只读预览不随机使用一个来源'
+            $calls.Clear()
+            $calls.Clear()
+            $compatible = @(Get-CleanHarmonyEmulator $context -ListCompatible)
+            Assert-CleanTest ($compatible.Count -eq 2 -and $compatible[0] -ceq $firstEmulator -and $compatible[1] -ceq $secondEmulator -and $calls.Count -eq 2) '交互列出所有兼容 DevEco 路径，选定前只查询能力'
+            $calls.Clear()
+            [void](Get-CleanPlan $context 'harmony-logs' -HarmonyEmulators @($secondEmulator))
+            Assert-CleanTest ($calls.Count -eq 1 -and $calls[0] -ceq ('-list -details ' + $secondEmulator)) '只扫描实际选中的 DevEco 来源'
+            $calls.Clear()
+            [void](Get-CleanPlan $context 'harmony-logs' -HarmonyEmulators $compatible)
+            Assert-CleanTest ($calls.Count -eq 2 -and $calls[0] -ceq ('-list -details ' + $firstEmulator) -and $calls[1] -ceq ('-list -details ' + $secondEmulator)) '全选按顺序逐个扫描 DevEco 来源'
+            $env:HARMONY_EMULATOR_BIN = $firstEmulator
+            $calls.Clear()
+            [void](Get-CleanPlan $context 'harmony-logs')
+            Assert-CleanTest ($calls.Count -eq 2 -and $calls[0] -ceq ('-help ' + $firstEmulator) -and $calls[1] -ceq ('-list -details ' + $firstEmulator)) '显式 DevEco 来源优先并直接使用'
+            $env:HARMONY_EMULATOR_BIN = Join-Path $toolHome 'missing/Emulator.exe'
+            $calls.Clear()
+            $invalid = Get-CleanPlan $context 'harmony-logs'
+            Assert-CleanTest ($invalid.Entries.Count -eq 0 -and $invalid.Notes.Count -eq 1 -and $calls.Count -eq 0) '显式来源失效时保留日志，不回退到其他 DevEco'
+        } finally {
+            [Environment]::SetEnvironmentVariable('HARMONY_EMULATOR_BIN', $savedBin)
+            [Environment]::SetEnvironmentVariable('DEVECO_STUDIO_HOME', $savedStudio)
+        }
+    }
+    & {
+        $fixtureHarmonyEmulator = Join-Path $profile 'Huawei tools/Emulator.exe'
+        $secondHarmonyEmulator = Join-Path $profile 'DevEco CLI/Emulator.exe'
+        Write-CleanFixture $fixtureHarmonyEmulator
+        Write-CleanFixture $secondHarmonyEmulator
         $harmonyDevice = Join-Path $context.Local 'Temp/Harmony Phone'
         $harmonyLogs = Join-Path $harmonyDevice 'logs'
         $harmonyLog = Join-Path $harmonyLogs 'emulator.log'
@@ -311,10 +356,18 @@ try {
         }
         $records = New-Object 'Collections.Generic.List[object]'
         $records.Add($record)
-        function Get-CleanHarmonyEmulator { return $harmonyEmulator }
+        $allowDiscovery = $true
+        $script:secondHarmonyRecord = $null
+        function Get-CleanHarmonyEmulator {
+            if (-not $allowDiscovery) { throw '夹具：确认后不应重新选择 DevEco 来源' }
+            return $fixtureHarmonyEmulator
+        }
         function Invoke-CleanHarmonyQuery {
             param($Emulator, $Arguments)
-            Assert-CleanTest ($Arguments -ceq '-list -details') '鸿蒙清理的 CLI 仅查询实例详情'
+            Assert-CleanTest ($Emulator -cin @($fixtureHarmonyEmulator, $secondHarmonyEmulator) -and $Arguments -ceq '-list -details') '鸿蒙清理只从原 DevEco 来源查询实例详情'
+            if ($Emulator -ceq $secondHarmonyEmulator -and $null -ne $script:secondHarmonyRecord) {
+                return ConvertTo-Json -InputObject @($record, $script:secondHarmonyRecord) -Compress
+            }
             return ConvertTo-Json -InputObject $records.ToArray() -Compress
         }
         Assert-CleanTest (@((Get-CleanPlan $context 'cache').Entries | Where-Object Path -eq $harmonyDevice).Count -eq 0) '常规 Temp 回合保留带专属日志的鸿蒙实例'
@@ -330,8 +383,34 @@ try {
         Write-CleanFixture $harmonyConfig ('name=Harmony Phone' + [Environment]::NewLine + 'settings=changed')
         Assert-CleanThrows { Invoke-CleanPlan $plan $context } '确认后鸿蒙配置变化则保留日志'
         $plan = Get-CleanPlan $context 'harmony-logs'
+        $allowDiscovery = $false
+        [IO.File]::Move($fixtureHarmonyEmulator, $fixtureHarmonyEmulator + '.disabled')
+        Assert-CleanThrows { Invoke-CleanPlan $plan $context } '所选 DevEco 来源失效时不切换到其他来源'
+        Assert-CleanTest ([IO.File]::Exists($harmonyLog) -and [IO.File]::Exists($rotatedLog)) 'DevEco 来源失效时日志保留'
+        [IO.File]::Move($fixtureHarmonyEmulator + '.disabled', $fixtureHarmonyEmulator)
         Assert-CleanTest ((Invoke-CleanPlan $plan $context) -eq 0 -and -not [IO.File]::Exists($harmonyLog) -and -not [IO.File]::Exists($rotatedLog)) '确认为停止的鸿蒙实例直属日志清理成功'
         Assert-CleanTest ([IO.File]::Exists($harmonyData) -and [IO.File]::Exists($harmonyConfig) -and [IO.File]::Exists((Join-Path $harmonyLogs 'nested/keep.log')) -and [IO.File]::Exists((Join-Path $harmonyLogs 'unrelated.txt'))) '鸿蒙应用数据、登记、递归子树及非日志文件均保留'
+
+        $secondDevice = Join-Path $context.Local 'Temp/Harmony Second'
+        $secondLogs = Join-Path $secondDevice 'log'
+        $secondLog = Join-Path $secondLogs 'run.log'
+        $script:secondHarmonyRecord = [pscustomobject]@{
+            name = 'Harmony Second'; uuid = 'second-uuid'; isRunning = $false
+            instancePath = $secondDevice; logPath = $secondLogs
+        }
+        Write-CleanFixture (Join-Path $secondDevice 'config.ini') 'name=Harmony Second'
+        Write-CleanFixture $secondLog
+        Write-CleanFixture $harmonyLog
+        Write-CleanFixture $rotatedLog
+        $both = Get-CleanPlan $context 'harmony-logs' -HarmonyEmulators @($fixtureHarmonyEmulator, $secondHarmonyEmulator)
+        Assert-CleanTest ($both.Entries.Count -eq 3 -and @($both.Entries | Where-Object { $_.Simulator.Emulator -ceq $fixtureHarmonyEmulator }).Count -eq 2) '两个兼容来源列出同一文件时去重，保留首次核验的来源'
+        $subset = [pscustomobject]@{ Kind = $both.Kind; Project = $both.Project; Entries = @($both.Entries | Where-Object { $_.Path -cne $rotatedLog }); SelectedOnly = $true }
+        $script:secondHarmonyRecord.isRunning = $true
+        Assert-CleanThrows { Invoke-CleanPlan $subset $context } '第二个来源的所选日志失去停机证明时，拒绝整个确认批次'
+        Assert-CleanTest ([IO.File]::Exists($harmonyLog) -and [IO.File]::Exists($secondLog)) '任一已确认来源变化后不提前删除另一来源文件'
+        $script:secondHarmonyRecord.isRunning = $false
+        Assert-CleanTest ((Invoke-CleanPlan $subset $context) -eq 0 -and -not [IO.File]::Exists($harmonyLog) -and -not [IO.File]::Exists($secondLog) -and [IO.File]::Exists($rotatedLog)) '多来源复验采用原 CLI，只删除已确认文件'
+        Remove-Variable secondHarmonyRecord -Scope Script
     }
     Assert-CleanTest ([IO.File]::Exists($orphan) -and [IO.File]::Exists($valid)) '恢复设备与正常设备登记保留'
     $project = Join-Path $profile 'project 中文 & space'
@@ -398,6 +477,18 @@ try {
         $script:pickerExit = 0; $script:pickerOutput = "0`t当前候选"
         Assert-CleanTest (@(Select-CleanGroupEntries $archivePlan 'fixture-fzf').Count -eq 1) '开发组选中的当前候选准确映射'
         Assert-CleanTest (@($script:pickerOptions | Where-Object { $_ -like '--bind=*enter:toggle,space:accept-non-empty*' }).Count -eq 1) '开发组与缓存组使用同一原生确认动作'
+        $sourceBack = $false
+        $script:pickerOutput = "`n1`t第二个来源`n0`t第一个来源"
+        $multiSources = @(Select-CleanGroupEntries $archivePlan 'fixture-fzf' -HarmonySource -Back ([ref]$sourceBack))
+        $pickerRows = [IO.File]::ReadAllLines($script:pickerRowsPath)
+        Assert-CleanTest ($multiSources.Count -eq 2 -and $multiSources[0].Path -ceq $archivePlan.Entries[0].Path -and -not $sourceBack) 'DevEco 来源可多选，并按原列表顺序传入扫描'
+        Assert-CleanTest ($pickerRows[0] -ceq "__ALL__`t全选兼容的 DevEco Emulator" -and $pickerRows[1] -ceq "__SKIP__`t跳过鸿蒙模拟器日志" -and ($script:pickerOptions -clike '--expect=left*').Count -eq 1) 'DevEco 来源有首行全选、次行跳过和独立返回键'
+        foreach ($leftExit in @(0, 1)) {
+            $script:pickerExit = $leftExit; $script:pickerOutput = "left`n__ALL__"
+            Assert-CleanTest (@(Select-CleanGroupEntries $archivePlan 'fixture-fzf' -HarmonySource -Back ([ref]$sourceBack)).Count -eq 0 -and $sourceBack) '左箭头单独表示返回，忽略附带的全选输出'
+        }
+        $script:pickerExit = 130; $script:pickerOutput = 'left'
+        Assert-CleanTest (@(Select-CleanGroupEntries $archivePlan 'fixture-fzf' -HarmonySource -Back ([ref]$sourceBack)).Count -eq 0 -and -not $sourceBack) 'Esc 或中断不伪装成返回'
         $script:pickerExit = 130; $script:pickerOutput = '__ALL__'
         Assert-CleanTest (@(Select-CleanGroupEntries $archivePlan 'fixture-fzf' -UserCache).Count -eq 0) '中断状态即使带全选输出也不返回候选'
         $script:pickerExit = 2
@@ -502,6 +593,55 @@ try {
         Assert-CleanTest ($stageResult -eq 2 -and $script:stageExecuteCalls -eq 1 -and $script:stageChoiceCalls -eq 1) '开发执行失败立即结束阶段并返回未完成数量'
         $script:stageChoiceCalls = 0; $script:stageCancel = $true
         Assert-CleanThrows { Invoke-CleanDevelopmentStage $context -ReadAnswer { '' } -ReadConfirmation { 'confirm' } } '开发阶段取消异常不会被组内错误处理吞掉'
+        & {
+            $trace = New-Object 'Collections.Generic.List[string]'
+            $groupChoices = New-Object 'Collections.Generic.Queue[int]'
+            foreach ($groupChoice in @(-1, 3, 3, 3, 0)) { $groupChoices.Enqueue($groupChoice) }
+            $sourceChoices = New-Object 'Collections.Generic.Queue[string]'
+            foreach ($sourceChoice in @('skip', 'back', 'all', 'second')) { $sourceChoices.Enqueue($sourceChoice) }
+            $fileChoices = New-Object 'Collections.Generic.Queue[string]'
+            foreach ($fileChoice in @('back', 'select', 'select')) { $fileChoices.Enqueue($fileChoice) }
+            $confirmations = New-Object 'Collections.Generic.Queue[string]'
+            foreach ($decision in @('back', 'confirm')) { $confirmations.Enqueue($decision) }
+            function Read-CleanChoice {
+                param($Title, $Choices, [switch]$AllowBack)
+                Assert-CleanTest $AllowBack '开发组允许返回进入提示'
+                $trace.Add('groups')
+                return $groupChoices.Dequeue()
+            }
+            function Get-CleanHarmonyEmulator {
+                param($Context, [switch]$ListCompatible)
+                Assert-CleanTest $ListCompatible '开发阶段选择前列出兼容来源'
+                return @('first.exe', 'second.exe')
+            }
+            function Get-CleanPlan {
+                param($Context, $Kind, $Project, [string[]]$HarmonyEmulators)
+                $trace.Add('scan ' + ($HarmonyEmulators -join ','))
+                return [pscustomobject]@{ Kind = $Kind; Project = $Project; Notes = @(); Entries = @([pscustomobject]@{ Path = (Join-Path $temporary 'fixture.log') }) }
+            }
+            function Select-CleanGroupEntries {
+                param($Plan, $Executable, [switch]$HarmonySource, [ref]$Back)
+                if ($HarmonySource) {
+                    $trace.Add('sources')
+                    switch ($sourceChoices.Dequeue()) {
+                        'skip' { return @() }
+                        'back' { $Back.Value = $true; return @() }
+                        'all' { return $Plan.Entries }
+                        'second' { return $Plan.Entries[1] }
+                    }
+                }
+                $trace.Add('files')
+                if ($fileChoices.Dequeue() -ceq 'back') { $Back.Value = $true; return @() }
+                return $Plan.Entries
+            }
+            function Initialize-CleanLog { $trace.Add('log') }
+            function Invoke-CleanPlan { $trace.Add('execute'); return 0 }
+            $result = Invoke-CleanDevelopmentStage $context -ReadAnswer { $trace.Add('entry'); '' } -ReadConfirmation {
+                $trace.Add('confirm')
+                $confirmations.Dequeue()
+            }
+            Assert-CleanTest ($result -eq 0 -and ($trace -join '|') -ceq 'entry|groups|entry|groups|sources|groups|sources|groups|sources|scan first.exe,second.exe|files|sources|scan second.exe|files|confirm|files|confirm|log|execute|groups') '鸿蒙多来源逐层返回，跳过和返回之前不扫描，确认后只执行一次'
+        }
         function Invoke-CleanDevelopmentStage {
             param($Context)
             switch ($script:developmentBehavior) {

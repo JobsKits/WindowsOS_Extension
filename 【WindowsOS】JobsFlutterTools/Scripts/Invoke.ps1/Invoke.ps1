@@ -1,7 +1,7 @@
 ﻿# Invoke.ps1 | WindowsOS@Extension 单功能运行入口
 # Created by Jobs on 2026年10月18日，星期日.
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$Target, [Parameter(Mandatory = $true)][ValidateSet('run','pub-get','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','maintenance','repair-android','repair-imports','repair-namespace','upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native')][string]$Action, [switch]$Check)
+param([Parameter(Mandatory = $true)][string]$Target, [Parameter(Mandatory = $true)][ValidateSet('run','pub-get','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor','maintenance','repair-android','repair-imports','repair-namespace','upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native')][string]$Action, [switch]$Check)
 # JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
 $script:JobsLayoutInvokeRoot = $(if ([IO.Path]::GetFileName($PSScriptRoot) -ceq 'Invoke.ps1') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot })
 
@@ -15,7 +15,7 @@ function New-JobsTerminalStyleState {
     foreach ($key in [Environment]::GetEnvironmentVariables().Keys) {
         if ([string]$key -match '^(?i:SOURCE_?TREE)') { return $null }
     }
-    if (-not ('Jobs.TerminalStyleV1.Native' -as [type])) {
+    if (-not ('Jobs.FlutterTools.TerminalStyleV1.Native' -as [type])) {
         try {
         Add-Type -ErrorAction Stop -TypeDefinition @'
 using System;
@@ -25,7 +25,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
-namespace Jobs.TerminalStyleV1 {
+namespace Jobs.FlutterTools.TerminalStyleV1 {
     public static class Native {
         [StructLayout(LayoutKind.Explicit, Size=20, CharSet=CharSet.Unicode)]
         public struct InputRecord {
@@ -125,7 +125,7 @@ namespace Jobs.TerminalStyleV1 {
             }
             state.Fallback = true;
         }
-        public static void Enter(State state) {
+        public static void Enter(State state, bool textOnly) {
             try {
                 state.Input = GetStdHandle(-10); state.Output = GetStdHandle(-11);
                 uint inputMode;
@@ -141,11 +141,12 @@ namespace Jobs.TerminalStyleV1 {
                         try { if (Process.GetProcessById(pid).StartTime.ToUniversalTime().Ticks == started) { return; } } catch {}
                     }
                 }
-                state.Foreground = Console.ForegroundColor; state.Background = Console.BackgroundColor;
                 if ((state.OutputMode & 4) == 0) {
                     if (!SetConsoleMode(state.Output,state.OutputMode | 4)) { Plain(state); return; }
                     state.ModeChanged = true;
                 }
+                if (textOnly) { return; }
+                state.Foreground = Console.ForegroundColor; state.Background = Console.BackgroundColor;
                 state.Original = Query(state);
                 if (state.Original == null) { Restore(state); Plain(state); return; }
                 state.Applied = new Dictionary<string,string>();
@@ -231,11 +232,11 @@ namespace Jobs.TerminalStyleV1 {
             return @{ JobsTerminalPlainFallback = $true; Before = @{} }
         }
     }
-    return New-Object Jobs.TerminalStyleV1.Native+State
+    return New-Object Jobs.FlutterTools.TerminalStyleV1.Native+State
 }
 # Guard setup is optional; failure keeps business behavior and the user's original terminal settings.
 function Start-JobsTerminalStyle {
-    param($State)
+    param($State, [switch]$TextOnly)
     if ($State -is [Collections.IDictionary] -and $State.Contains('JobsTerminalPlainFallback')) {
         foreach ($key in @('NO_COLOR', 'PLAIN_OUTPUT', 'FORCE_COLOR', 'CLICOLOR', 'ANSI_COLORS_DISABLED')) {
             $State.Before[$key] = [Environment]::GetEnvironmentVariable($key)
@@ -243,7 +244,7 @@ function Start-JobsTerminalStyle {
         }
         return
     }
-    if ($null -ne $State) { [Jobs.TerminalStyleV1.Native]::Enter($State) }
+    if ($null -ne $State) { [Jobs.FlutterTools.TerminalStyleV1.Native]::Enter($State, [bool]$TextOnly) }
 }
 # A finally block also runs for script exit and Ctrl+C; direct .NET calls avoid stopped pipelines.
 function Stop-JobsTerminalStyle {
@@ -255,7 +256,7 @@ function Stop-JobsTerminalStyle {
         }
         return
     }
-    if ($null -ne $State) { [Jobs.TerminalStyleV1.Native]::Restore($State) }
+    if ($null -ne $State) { [Jobs.FlutterTools.TerminalStyleV1.Native]::Restore($State) }
 }
 # END JOBS_TERMINAL_STYLE_V1
 
@@ -263,7 +264,9 @@ $__jobsTerminalStyleState = $null
 try {
     if ($MyInvocation.InvocationName -ne '.') {
         $__jobsTerminalStyleState = New-JobsTerminalStyleState
-        Start-JobsTerminalStyle $__jobsTerminalStyleState
+        # 依赖升级仅需文字样式，传统 CMD 也可使用已验证的 VT 模式。
+        $upgradeTextStyle = $Action.StartsWith('upgrade-', [StringComparison]::Ordinal)
+        Start-JobsTerminalStyle $__jobsTerminalStyleState -TextOnly:$upgradeTextStyle
     }
 # BEGIN JOBS_TERMINAL_STYLE_ORIGINAL_BODY
 function Test-JobsEnterChoiceColor {

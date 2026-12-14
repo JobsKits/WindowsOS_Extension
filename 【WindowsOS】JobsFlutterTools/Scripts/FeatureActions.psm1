@@ -49,7 +49,13 @@ function Get-JobsFlutterActionCatalog {
         @('upgrade-harmony', '🕊️ 升级 OpenHarmony 依赖', 8),
         @('upgrade-web', '🌐 升级 Web / JavaScript 依赖', 8),
         @('upgrade-windows', '🪟 升级 Windows 依赖', 8),
-        @('upgrade-native', '🧱 升级原生清单依赖', 8)
+        @('upgrade-native', '🧱 升级原生清单依赖', 8),
+        @('android-doctor', '🤖 Android Flutter 环境体检', 1),
+        @('ios-doctor', '🍏 iOS Flutter 环境体检', 1),
+        @('web-doctor', '🌐 Web Flutter 环境体检', 1),
+        @('macos-doctor', '💻 macOS Flutter 环境体检', 1),
+        @('windows-doctor', '🪟 Windows Flutter 环境体检', 1),
+        @('linux-doctor', '🐧 Linux Flutter 环境体检', 1)
     )
     foreach ($row in $rows) {
         [pscustomobject]@{ Id = [string]$row[0]; Label = [string]$row[1]; Group = $groups[[int]$row[2]] }
@@ -73,7 +79,13 @@ function Get-JobsFlutterStateActionIds {
     param($Settings)
     if ($null -eq $Settings.PSObject.Properties['ActionIds']) { return @(Get-JobsFlutterActionCatalog | ForEach-Object { $_.Id }) }
     if ($Settings.ActionIds -isnot [Array]) { throw 'Flutter ActionIds 必须是数组。' }
-    return @(Resolve-JobsFlutterActionIds -ActionIds @($Settings.ActionIds))
+    $selected = @(Resolve-JobsFlutterActionIds -ActionIds @($Settings.ActionIds))
+    $platformDoctors = @('android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor')
+    if ($null -eq $Settings.PSObject.Properties['PlatformDoctorsVersion'] -and 'native-doctor' -cin $selected -and
+        @($selected | Where-Object { $_ -cin $platformDoctors }).Count -eq 0) {
+        $selected = @(Resolve-JobsFlutterActionIds -ActionIds ($selected + $platformDoctors))
+    }
+    return $selected
 }
 
 Export-ModuleMember -Function Get-JobsFlutterActionCatalog, Resolve-JobsFlutterActionIds, Get-JobsFlutterStateActionIds

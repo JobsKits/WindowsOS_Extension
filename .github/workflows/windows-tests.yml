@@ -45,7 +45,11 @@ jobs:
       - name: Independent package contents and orchestration
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
-        run: .\Tests\Architecture.Tests.ps1\Architecture.Tests.ps1
+        run: |
+          # Keep the suite's expected negative child exit codes out of the Actions step wrapper.
+          $powerShell = Join-Path $PSHOME 'powershell.exe'
+          & $powerShell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PWD 'Tests/Architecture.Tests.ps1/Architecture.Tests.ps1')
+          if ($LASTEXITCODE -ne 0) { throw ('Architecture tests failed; exit=' + $LASTEXITCODE) }
       - name: Selection panel layout, confirmation gates, and package plans
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
@@ -262,15 +266,17 @@ jobs:
         run: .\Tests\FileVolumes.Tests.ps1\FileVolumes.Tests.ps1
   runner-tests:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         id: checkout
-      - name: Flutter runner project, lifecycle, and native build guards
+      - name: Flutter runner project, lifecycle, and virtual devices
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         shell: powershell
         run: |
           $powerShell = Join-Path $PSHOME 'powershell.exe'
           foreach ($test in @('Tests/FlutterRunner.Tests.ps1/FlutterRunner.Tests.ps1', 'Tests/FlutterRunnerVirtualStart.Tests.ps1/FlutterRunnerVirtualStart.Tests.ps1')) {
+            Write-Host ('Running ' + $test)
             & $powerShell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PWD $test)
             if ($LASTEXITCODE -ne 0) { throw ('Runner test failed: ' + $test + '; exit=' + $LASTEXITCODE) }
           }

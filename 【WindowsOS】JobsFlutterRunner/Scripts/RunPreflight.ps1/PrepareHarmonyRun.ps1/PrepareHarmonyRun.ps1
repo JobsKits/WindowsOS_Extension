@@ -44,10 +44,8 @@ function Invoke-JobsPrepareProcess {
 function Test-JobsPrepareCompatibility {
     param([string]$Flutter,[string]$Project,[string]$Framework,[string]$DartVersion='',[string]$Mode='sdk')
     $sdk=Split-Path -Parent (Split-Path -Parent $Flutter)
-    $dart=Join-Path $sdk 'bin/cache/dart-sdk/bin/dart.exe'
-    $packages=Join-Path $sdk 'packages/flutter_tools/.dart_tool/package_config.json'
-    if (-not [IO.File]::Exists($dart) -or -not [IO.File]::Exists($packages)) { throw '当前 SDK 缺少约束解析所需的同源 Dart / 包索引，未选择不明版本。' }
-    $output=Invoke-JobsRunnerReadOnlyTool $dart @('--disable-dart-dev',('--packages='+$packages),(Join-Path $PSScriptRoot 'SdkCompatibility.dart'),$Project,$Mode,$Framework,$DartVersion) $Project 30 -AllowedExitCodes @(0,1)
+    $helper=Join-Path $PSScriptRoot 'SdkCompatibility.dart'
+    $output=Invoke-JobsRunnerSdkProbe $sdk $helper @($Project,$Mode,$Framework,$DartVersion) $Project -AllowedExitCodes @(0,1) -Repair
     $result=$output|ConvertFrom-Json -ErrorAction Stop
     if ($result.schemaVersion-ne1-or$result.compatible-isnot[bool]) { throw 'SDK 兼容性检查未返回有效结果。' }
     return $result
@@ -74,9 +72,15 @@ function Initialize-JobsPrepareSdk {
             $stamp=Get-JobsHarmonyBindingStamp $Project
             $tags=Invoke-JobsHarmonyGit $Git @('ls-remote','--tags',$script:HarmonyRepository) $Project
             $choices=@(Get-JobsHarmonyTagChoices $tags|Where-Object{-not$_.Prerelease})
+            if (-not $choices.Count) { throw '上游正式 tag 列表为空；请检查来源和正式发布状态后重试。' }
+            $firstMismatch=$null
+            $measuredMismatch=$null
             foreach($choice in $choices){
                 $base=&$Compatibility $CurrentFlutter $Project ([string]$choice.BaseVersion) '' 'flutter'
-                if(-not$base.compatible){continue}
+                if (-not $base.compatible) {
+                    if (-not $firstMismatch) { $firstMismatch=$choice.Ref+' · '+$base.reason }
+                    continue
+                }
                 $refs=Invoke-JobsHarmonyGit $Git @('ls-remote',$script:HarmonyRepository,('refs/tags/'+$choice.Ref),('refs/tags/'+$choice.Ref+'^{}'),('refs/heads/'+$choice.Ref)) $Project
                 if ((Resolve-JobsHarmonyCommit $refs $choice.Ref) -cne $choice.Commit -or
                     (Resolve-JobsHarmonyCommit $refs $choice.Ref -RawTag) -cne $choice.TagObject) { throw '正式 tag 在准备期间变化，未发布 SDK。' }
@@ -88,15 +92,21 @@ function Initialize-JobsPrepareSdk {
                 # 在调用方作用域执行可见 SDK 自举，不重放项目发布或业务构建。
                 $actual=&$Compatibility $candidate $Project '' '' 'bootstrap'
                 if($actual.frameworkRevision-cne$choice.Commit){throw 'SDK 实际版本提交与锁定 tag 不一致，未发布项目绑定。'}
-                $ok=&$Compatibility $CurrentFlutter $Project $actual.frameworkVersion $actual.dartSdkVersion 'sdk'
-                if(-not$ok.compatible){& $Display ('候选与工程约束不符，缓存保留：'+$ok.reason);continue}
+                $ok=&$Compatibility $candidate $Project $actual.frameworkVersion $actual.dartSdkVersion 'sdk'
+                if (-not $ok.compatible) {
+                    $mismatch=$choice.Ref+' · '+$ok.reason
+                    if (-not $measuredMismatch) { $measuredMismatch=$mismatch }
+                    & $Display ('候选与工程约束不符，缓存保留：'+$mismatch)
+                    continue
+                }
                 Assert-JobsHarmonySdk $Git $sdk $choice.Commit $Project
                 $config=&$script:HarmonyManager {param($Path)Get-JobsProjectFvmConfig $Path} $Project
                 foreach($pair in @(@('flutter',$choice.Version),@('cachePath',$cache),@('flutterUrl',$script:HarmonyRepository),@('updateMelosSettings',$false),@('useGitCache',$false))){$config|Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1] -Force}
                 Publish-JobsHarmonyBinding $Project $sdk (($config|ConvertTo-Json -Depth 100)+[Environment]::NewLine) $stamp
                 return [pscustomobject]@{Flutter=$candidate;ProjectName=$ok.projectName}
             }
-            throw '没有满足工程 Flutter / Dart 约束的正式鸿蒙 SDK；未绑定预览版或修改全局版本。'
+            $evidence=if ($measuredMismatch) { $measuredMismatch } else { $firstMismatch }
+            throw ('没有满足工程约束的正式鸿蒙 SDK。'+$evidence+'。请等待支持该约束的正式版，或在确认工程代码及依赖兼容后调整 pubspec.yaml 的 environment 约束，再重新配置鸿蒙。')
         }finally{if($lock){$lock.Dispose()}}
     } $git $Flutter $Project ${function:Invoke-JobsPrepareCompatibilityBridge} ($compat.compatible-and$help-match'(?m)^\s*hap\s') $version.frameworkRevision ${function:Write-JobsPrepareDisplay}
 }
@@ -254,7 +264,7 @@ function Invoke-JobsPrepareHarmonyPipeline {
         New-JobsPrepareOhosPlatform $flutter $Project $selected.ProjectName
         [void](Invoke-JobsRunnerTool $flutter @('precache','--ohos') $Project 1800)
         [void](Invoke-JobsPrepareProcess $flutter @('pub','get') $Project 900)
-        Assert-JobsRunnerProjectPackages $Project -Harmony -Flutter $flutter
+        Assert-JobsRunnerProjectPackages $Project -Harmony -Flutter $flutter -RepairToolCache
         $directory=Join-Path $Project 'ohos'
         $wrapper=$null
         foreach($name in @('hvigorw.bat','hvigorw.cmd')){$path=Join-Path $directory $name;if([IO.File]::Exists($path)){$wrapper=$path;break}}

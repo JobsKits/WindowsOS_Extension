@@ -52,30 +52,55 @@ function Invoke-JobsFzfProcess {
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = [bool]$Probe
-    $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $utf8 = New-Object Text.UTF8Encoding($false, $true)
     if ($Probe) { $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false) }
     foreach ($key in @('FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE', 'FZF_DEFAULT_COMMAND')) { [void]$start.EnvironmentVariables.Remove($key) }
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $start
+    $reader = $null
     try {
-        [void]$process.Start()
-        $outputTask = $process.StandardOutput.ReadToEndAsync()
+        # Framework 在创建子进程时用当前控制台编码初始化 stdin，恢复后再写真实输入。
+        if ($null -ne $start.PSObject.Properties['StandardInputEncoding']) {
+            $start.StandardInputEncoding = $utf8
+            [void]$process.Start()
+        } else {
+            $previousInputEncoding = [Console]::InputEncoding
+            try {
+                [Console]::InputEncoding = $utf8
+                [void]$process.Start()
+            } finally { [Console]::InputEncoding = $previousInputEncoding }
+        }
+        $reader = New-Object IO.StreamReader($process.StandardOutput.BaseStream, $utf8, $false)
+        $outputTask = $reader.ReadToEndAsync()
         $errorTask = if ($Probe) { $process.StandardError.ReadToEndAsync() } else { $null }
-        $inputWriter = New-Object IO.StreamWriter($process.StandardInput.BaseStream, (New-Object Text.UTF8Encoding($false)))
-        $inputWriter.NewLine = "`n"
-        try { foreach ($line in $InputLines) { $inputWriter.WriteLine($line) } } finally { $inputWriter.Dispose() }
+        $input = $process.StandardInput.BaseStream
+        $inputFailure = $null
+        try {
+            if ($InputLines.Count -gt 0) {
+                $bytes = $utf8.GetBytes(($InputLines -join "`n") + "`n")
+                $input.Write($bytes, 0, $bytes.Length)
+            }
+        } catch [IO.IOException] { $inputFailure = $_ }
+        finally { $input.Close() }
         if ($Probe) {
             if (-not $process.WaitForExit(10000)) {
                 $process.Kill(); $process.WaitForExit()
                 return [pscustomobject]@{ Code = 124; Lines = @(); Error = 'fzf 健康探针超时（10 秒）。' }
             }
         } else { $process.WaitForExit() }
+        $code = $process.ExitCode
+        # 选择或取消可能早于 stdin 写完，已知结束码仍需交由选择器校验返回内容。
+        if ($null -ne $inputFailure -and $code -notin @(0, 1, 130)) { throw $inputFailure }
         $output = $outputTask.GetAwaiter().GetResult()
         $errorText = if ($errorTask) { $errorTask.GetAwaiter().GetResult() } else { '' }
         $lines = @()
-        if ($output.Length -gt 0) { $lines = @($output.Replace("`r`n", "`n").TrimEnd([char]10) -split "`n") }
-        return [pscustomobject]@{ Code = $process.ExitCode; Lines = $lines; Error = $errorText }
+        if ($output.Length -gt 0) {
+            $lines = @([regex]::Split($output, '\r?\n'))
+            if ($output.EndsWith("`n")) { $lines = @($lines | Select-Object -First ($lines.Count - 1)) }
+        }
+        return [pscustomobject]@{ Code = $code; Lines = $lines; Error = $errorText }
     } finally {
+        if ($null -ne $reader) { $reader.Dispose() }
         try { if ($process.Id -gt 0 -and -not $process.HasExited) { $process.Kill(); $process.WaitForExit() } } catch { }
         $process.Dispose()
     }
@@ -88,7 +113,7 @@ function Test-JobsFzfPath {
         $version = Invoke-JobsFzfProcess $Path @('--version') -Probe
         if ($version.Code -ne 0) { return $false }
         $marker = '__JOBS_FZF_HEALTH__'
-        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
+        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
         return ($probe.Code -eq 0 -and $probe.Lines.Count -gt 0 -and $probe.Lines[-1] -ceq "P`t$marker")
     } catch [Management.Automation.PipelineStoppedException] { throw } catch { return $false }
 }
@@ -248,14 +273,17 @@ function Select-JobsFzfItems {
         $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
-        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
+        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
-        $result = Invoke-JobsFzfProcess $fzf $arguments @($rows)
+        $result = Invoke-JobsSetupDecision $Title { Invoke-JobsFzfProcess $fzf $arguments @($rows) }
         $lines = @($result.Lines)
         $query = if ($lines.Count -gt 0) { [string]$lines[0] } else { '' }
         $key = if ($lines.Count -gt 1) { [string]$lines[1] } else { '' }
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
-        if ($key -ceq 'left') { return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() } }
+        if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
+            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
+        }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($result.Code -ne 0) { throw ('fzf 选择失败，退出码：' + $result.Code) }
         $record = if ($lines.Count -eq 3) { [string]$lines[2] } else { '' }
@@ -482,13 +510,17 @@ Import-Module (Join-Path $PSScriptRoot 'ProjectSetupProgress.psm1') -DisableName
 
 # 输出脱敏来源和步骤，同时保留本次运行日志。
 function Write-JobsSetupMessage {
-    param([string]$Message,[switch]$AuditOnly)
+    param([string]$Message, [switch]$AuditOnly, [switch]$Success, [switch]$Warning)
     $Message = $Message -replace '\x1b\][^\x07]*(?:\x07|\x1b\\)', '' -replace '\x1b\[[0-?]*[ -/]*[@-~]', ''
     $Message = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@' -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]' -replace '(?im)((?:token|password|secret|authorization)\s*[:=]\s*)\S+', '$1[已省略]'
     $safe = $Message -replace '(?i)(https?://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
     $safe = $safe -replace '(?im)((?:token|password|secret|authorization)\s*[:=]\s*)\S+', '$1[已省略]'
-    if (-not $AuditOnly) { Write-JobsEnterChoiceText $safe }
+    if (-not $AuditOnly) {
+        if ($Warning) { Write-JobsEnterChoiceText $safe -ForegroundColor Red }
+        elseif ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+        else { Write-JobsEnterChoiceText $safe }
+    }
     if (Get-Variable SetupLog -Scope Script -ErrorAction SilentlyContinue) { [IO.File]::AppendAllText($script:SetupLog, $safe + [Environment]::NewLine, (New-Object Text.UTF8Encoding($true))) }
 }
 # 使用参数数组执行工具；BAT 通过固定环境载体进入 CMD。
@@ -589,15 +621,10 @@ function Get-JobsSetupFzf {
 }
 # 单选支持真实左键回上一层，取消不会返回默认项。
 function Select-JobsSetupChoice {
-    param([string]$Fzf, [string]$Title, [string[]]$Choices, [switch]$Back)
-    $active = Get-JobsSetupActiveNode
-    if ($active) { Set-JobsSetupProgress $active waiting $Title }
-    Set-JobsSetupProgress overall waiting $Title
-    $selection = Select-JobsFzfItems -Title $Title -Items $Choices -Child:$Back
+    param([string]$Fzf, [string]$Title, [string[]]$Choices, [switch]$Back, [switch]$RequireConfirmation)
+    $selection = Select-JobsFzfItems -Title $Title -Items $Choices -Child:$Back -RequireConfirmation:$RequireConfirmation
     if ($selection.Action -ceq 'back') { return $null }
     if ($selection.Action -cne 'selected') { throw '已取消选择，后续步骤未执行。' }
-    if ($active) { Set-JobsSetupProgress $active running ('已选择：' + $Title) }
-    Set-JobsSetupProgress overall running ('已选择：' + $Title)
     return $selection.Items[0]
 }
 # 复用已有管理器；文本FVM先补实际Dart运行时，取消不作为版本未知处理。
@@ -654,16 +681,23 @@ function Select-JobsSetupFlutter {
         if ($mode.StartsWith('FVM')) {
             $choice = Select-JobsSetupChoice $Fzf '项目 FVM' @('安装/切换项目 Flutter SDK','复用当前项目 FVM SDK') -Back
             if ($null -eq $choice) { continue }
+            $manager = Import-Module (Join-Path $PSScriptRoot 'Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
             if ($choice.StartsWith('安装')) {
-if ($Platform -ceq 'Ohos') {
-    $manager = Import-Module (Join-Path $PSScriptRoot 'HarmonySdk.psm1') -PassThru -DisableNameChecking
-    & $manager { param($p) Invoke-JobsHarmonySdkAction -Target $p -RequireCompletion } $Project
-} else {
-    $manager = Import-Module (Join-Path $PSScriptRoot 'Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
-    & $manager { param($p) Invoke-JobsFlutterVersionAction -Directory $p -RequireCompletion } $Project
-}
+                & $manager { param($p) Invoke-JobsFlutterVersionAction -Directory $p -RequireCompletion } $Project
             }
-            return Get-JobsSetupFlutter (Join-Path $Project '.fvm/flutter_sdk/bin/flutter.bat') $Project 'fvm'
+            $path = Join-Path $Project '.fvm/flutter_sdk/bin/flutter.bat'
+            $config = & $manager { param($p) Get-JobsProjectFvmConfig $p } $Project
+            $pin = if ($config.PSObject.Properties['flutter']) { [string]$config.flutter } else { '' }
+            if ($pin -cnotmatch '^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.+-]+)?$') { return Get-JobsSetupFlutter $path $Project 'fvm' }
+            if ([IO.File]::Exists($path)) {
+                $actual = Get-JobsSetupFlutter $path $Project 'fvm'
+                if ($actual.FrameworkVersion -ceq $pin) { return $actual }
+            }
+            Write-JobsSetupMessage ('正在按项目固定版本恢复 FVM 绑定：'+$pin)
+            & $manager { param($p,$version) Invoke-JobsFlutterVersionAction -Directory $p -DeclaredVersion $version -RequireCompletion } $Project $pin
+            $actual = Get-JobsSetupFlutter $path $Project 'fvm'
+            if ($actual.FrameworkVersion -cne $pin) { throw ('恢复 FVM 绑定后实测 Flutter 仍不是 '+$pin) }
+            return $actual
         }
         $options = @('手动指定现有 Flutter SDK 目录','从 Flutter 官方归档安装 SDK 到用户缓存')
         $system = Find-JobsExecutable 'flutter.bat'
@@ -672,7 +706,7 @@ if ($Platform -ceq 'Ohos') {
         if ($null -eq $choice) { continue }
         if ($choice.StartsWith('使用 PATH')) { return Get-JobsSetupFlutter $system $Project 'system' }
         if ($choice.StartsWith('手动')) {
-            $sdk = (Read-JobsEnterChoiceHost '输入 Flutter SDK 根目录（空输入取消）').Trim().Trim('"')
+            $sdk = (Read-JobsSetupInput '输入 Flutter SDK 根目录（空输入取消）' sdk.flutter).Trim().Trim('"')
             if (-not $sdk) { throw '已取消。' }
             return Get-JobsSetupFlutter (Join-Path $sdk 'bin/flutter.bat') $Project 'system'
         }
@@ -724,7 +758,9 @@ function Install-JobsSetupFlutter {
     $cache = Join-Path (Get-JobsInstallRoot) ('toolchains/flutter-' + [guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($cache)
     $metadata = Join-Path $cache 'releases.json'
-    [void](Receive-JobsSetupFile @('https://storage.googleapis.com/flutter_infra_release/flutter/releases/releases_windows.json') $metadata 60)
+    $sources=@('https://storage.googleapis.com/flutter_infra_release/releases','https://storage.flutter-io.cn/flutter_infra_release/releases')
+    $manifestUrls=@($sources | ForEach-Object { $_+'/releases_windows.json' })
+    [void](Receive-JobsSetupFile $manifestUrls $metadata 60)
     $manifest = Get-Content -LiteralPath $metadata -Raw -Encoding UTF8 | ConvertFrom-Json
     $choices = @($manifest.releases | Where-Object { $_.channel -ceq 'stable' -and $_.version -match '^\d+\.\d+\.\d+$' } | Select-Object -First 80)
     $labels = @($choices | ForEach-Object { $_.version + ' | ' + $_.archive })
@@ -733,7 +769,8 @@ function Install-JobsSetupFlutter {
     $release = $choices[[array]::IndexOf($labels, $selected)]
     if ($release.archive -cnotmatch '^stable/windows/flutter_windows_[A-Za-z0-9.+_-]+\.zip$' -or $release.sha256 -cnotmatch '^[a-fA-F0-9]{64}$') { throw '官方 Flutter 归档元数据无效。' }
     $zip = Join-Path $cache 'flutter.zip'
-    [void](Receive-JobsSetupFile @(('https://storage.googleapis.com/flutter_infra_release/flutter/' + $release.archive), ('https://storage.flutter-io.cn/flutter_infra_release/flutter/' + $release.archive)) $zip 1800 -Sha256 $release.sha256)
+    $archiveUrls=@($sources | ForEach-Object { $_+'/'+$release.archive })
+    [void](Receive-JobsSetupFile $archiveUrls $zip 1800 -Sha256 $release.sha256)
     if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $release.sha256) { throw 'Flutter SHA-256 校验失败，未解压。' }
     Expand-JobsSetupZip $zip (Join-Path $cache 'sdk')
     return Get-JobsSetupFlutter (Join-Path $cache 'sdk/flutter/bin/flutter.bat') $Project 'system'
@@ -777,7 +814,7 @@ function Select-JobsSetupJava {
         while ($true) {
         $choice = Select-JobsSetupChoice $Fzf '选择 Java SDK' $labels -Back
         if ($null -eq $choice) { continue management }
-        if ($choice.StartsWith('手动')) { $jdk = (Read-JobsEnterChoiceHost '输入 JDK 根目录（空输入取消）').Trim().Trim('"'); if (-not $jdk) { throw '已取消。' } }
+        if ($choice.StartsWith('手动')) { $jdk = (Read-JobsSetupInput '输入 JDK 根目录（空输入取消）' sdk.java).Trim().Trim('"'); if (-not $jdk) { throw '已取消。' } }
         elseif ($choice.StartsWith('安装')) { $jdk = Install-JobsSetupJava $Project $Fzf; if ($null -eq $jdk) { continue } }
         else { $jdk = $choice.Substring('使用 JDK：'.Length) }
         $java = Get-JobsSetupJava $jdk $Project
@@ -1161,7 +1198,11 @@ function Invoke-JobsSetupDependencies {
 }
 # doctor 与设备只读诊断，准备成功不等于应用已经可运行。
 function Get-JobsSetupReadiness {
-    param([string]$Project, $Flutter)
+    param([string]$Project, $Flutter, [string]$Platform)
+    if ($Platform) {
+        Invoke-JobsSetupScopedDoctor $Project $Flutter $Platform
+        return [pscustomobject]@{ Ready=$true; Issues=@(); Platforms=@($Platform) }
+    }
     $issues = New-Object 'System.Collections.Generic.List[string]'
     $platforms = @(@('android','windows','web','ohos') | Where-Object { [IO.Directory]::Exists((Join-Path $Project $_)) })
     if (-not $platforms.Count) { $issues.Add('工程没有当前 Windows 可用的 android/windows/web/ohos 平台目录。') }
@@ -1216,12 +1257,51 @@ function Restore-JobsSetupEnvironment {
 function Test-JobsSetupInteractive { return -not [Console]::IsInputRedirected }
 # 独立入口负责自述、防误触、步骤停止和环境精确恢复。
 function Invoke-JobsProjectSetupAction {
-    param([string]$Target, [ValidateSet('project-setup','gradle-download','java-manage')][string]$Action)
+    param([string]$Target, [ValidateSet('project-setup','gradle-download','java-manage')][string]$Action, [hashtable]$Notices = @{})
     Write-Host 'Flutter 项目环境与 Gradle 插件准备' -ForegroundColor Red
     Write-Host '影响：可安装所选 Flutter/JDK/jEnv 与平台工具、绑定工程 SDK、获取依赖并实际运行；Windows C++ 安装可能请求管理员 UAC，由本人确认。保留原版本声明，不改全局 SDK/PATH、代理或持久镜像。'
     Write-Host 'FVM/jEnv 优先，可用 fzf 选择系统 SDK；Esc/Ctrl+C 取消，← 返回上一层。已完成的安装/绑定会保留，取消仅停止后续步骤。日志位于本包 logs。'
+    if ($env:JOBS_SETUP_SESSION) { Write-Host '电源键可取消本次任务。菜单和键盘输入时间不计入用时。鸿蒙无匹配正式版时可单独安装 SDK，工程仍需适配。' }
     if (-not (Test-JobsSetupInteractive)) { throw '当前无可交互控制台，请从右键仪表盘或真实终端运行。' }
     if ((Read-JobsEnterChoiceHost '回车继续，任意非空输入取消') -ne '') { throw '已取消，未配置环境。' }
+    if ($Action -ne 'project-setup' -or [string]::IsNullOrWhiteSpace($env:JOBS_SETUP_TARGETS)) {
+        Invoke-JobsSetupTargetAction $Target $Action -Notices $Notices
+        return
+    }
+    $project = Resolve-JobsTarget $Target
+    $available = @(Get-JobsDependencyPlatforms $project) + @('Ohos')
+    $platforms = @(foreach ($key in $env:JOBS_SETUP_TARGETS.Split(',')) {
+        $platform = @('Android','Windows','Web','Ohos') | Where-Object { $_ -ieq $key.Trim() }
+        if (-not $platform -or $platform -notin $available) { throw ('当前工程无法配置所选平台：' + $key) }
+        $platform
+    })
+    $failed = @()
+    foreach ($platform in @($platforms | Select-Object -Unique)) {
+        $node = 'targets.' + $platform.ToLowerInvariant()
+        Set-JobsSetupProgress $node running $platform
+        try {
+            Invoke-JobsSetupTargetAction $project $Action $platform -Notices $Notices
+            if ($Notices[$platform]) {
+                Set-JobsSetupProgress $node attention $Notices[$platform]
+                continue
+            }
+            Set-JobsSetupProgress $node succeeded $platform
+        } catch {
+            $reason = $_.Exception.Message
+            $stage = Get-JobsSetupActiveNode
+            $state = if ($_.Exception.Data['JobsSetupState'] -ceq 'attention') { 'attention' } else { 'failed' }
+            if ($stage -and $stage -ne $node) { Set-JobsSetupProgress $stage $state $reason }
+            Set-JobsSetupProgress $node $state $reason
+            if ($_.Exception -is [OperationCanceledException] -or $reason -match '^已取消|用户取消|用户已取消') { throw }
+            $failed += ($platform + '：' + $reason)
+            Write-JobsSetupMessage $failed[-1]
+        }
+    }
+    if ($failed.Count) { throw ($failed -join [Environment]::NewLine) }
+}
+
+function Invoke-JobsSetupTargetAction {
+    param([string]$Target, [string]$Action, [string]$SelectedPlatform, [hashtable]$Notices = @{})
     $project = Resolve-JobsTarget $Target
     Assert-JobsSetupDirectory $project
     $worker = Import-Module (Join-Path $PSScriptRoot 'Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
@@ -1230,11 +1310,11 @@ function Invoke-JobsProjectSetupAction {
     [void][IO.Directory]::CreateDirectory($logs)
     $script:SetupLog = Join-Path $logs ('project-setup-' + [guid]::NewGuid().ToString('N') + '.log')
     Write-JobsSetupMessage ('工程：' + $project + '；动作：' + $Action + '；日志：' + $script:SetupLog)
-    $saved = Get-JobsSetupEnvironmentSnapshot @('JAVA_HOME','PATH','GRADLE_OPTS','ANDROID_HOME','ANDROID_SDK_ROOT','TOOL_HOME','DEVECO_STUDIO_HOME','DEVECO_SDK_HOME','NO_COLOR','FORCE_COLOR','CLICOLOR','ANSI_COLORS_DISABLED','npm_config_color')
+    $saved = Get-JobsSetupEnvironmentSnapshot @('JAVA_HOME','PATH','GRADLE_OPTS','ANDROID_HOME','ANDROID_SDK_ROOT','TOOL_HOME','DEVECO_STUDIO_HOME','DEVECO_SDK_HOME','OHOS_SDK_HOME','FLUTTER_ROOT','NO_COLOR','FORCE_COLOR','CLICOLOR','ANSI_COLORS_DISABLED','npm_config_color')
     try {
         $fzf = Get-JobsSetupFzf $project
         $platform = $null
-        if ($Action -eq 'project-setup') { Set-JobsSetupProgress platform.select running '选择本工程已存在的平台'; $platform = Select-JobsSetupPlatform $project $fzf; Set-JobsSetupProgress platform.select done $platform }
+        if ($Action -eq 'project-setup') { Set-JobsSetupProgress platform.select running '选择本工程已存在的平台'; $platform = if ($SelectedPlatform) { $SelectedPlatform } else { Select-JobsSetupPlatform $project $fzf }; Set-JobsSetupProgress platform.select done $platform }
         $profile = if ($Action -eq 'gradle-download') { Get-JobsSetupProfile $project } else { $null }
         if ($Action -eq 'java-manage') {
             $java = Select-JobsSetupJava $project $fzf
@@ -1245,7 +1325,14 @@ function Invoke-JobsProjectSetupAction {
         }
         $needsJava = $Action -eq 'gradle-download' -or $platform -ceq 'Android'
         $java = $null
-        if ($profile) {
+        if ($platform -ceq 'Ohos') {
+            Set-JobsSetupProgress sdk.flutter running '核对工程要求及鸿蒙 Flutter 正式版'
+            $flutter = Initialize-JobsSetupHarmonyEnvironment $project $null $fzf
+            if ($flutter.PSObject.Properties['SdkOnlyNotice']) {
+                $Notices[$platform] = $flutter.SdkOnlyNotice
+                return
+            }
+        } elseif ($profile) {
             $flutter = Get-JobsSetupFlutter $profile.FlutterPath $project $profile.FlutterMode
             if ($needsJava) { $java = Get-JobsDependencyJava $project $fzf }
         } else {
@@ -1259,6 +1346,7 @@ function Invoke-JobsProjectSetupAction {
                 Assert-JobsSetupFile $javaFile
                 $javaSaved = Get-Content -LiteralPath $javaFile -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($javaSaved.Platform -ceq 'Windows' -and $javaSaved.JavaMode -cin @('jenv','system')) {
+                    Set-JobsSetupProgress sdk.java running '核对已保存的 Java SDK'
                     $reuse = Select-JobsSetupChoice $fzf 'Java 已保存选择' @('复用已保存的 Java SDK','重新安装/切换 Java SDK')
                     if ($reuse.StartsWith('复用')) { $java = Get-JobsSetupJava $javaSaved.JavaHome $project; $java | Add-Member -NotePropertyName Mode -NotePropertyValue $javaSaved.JavaMode }
                 }
@@ -1280,19 +1368,23 @@ function Invoke-JobsProjectSetupAction {
         elseif ($Action -eq 'gradle-download') { throw '当前工程没有 Android 平台，下载 Gradle 插件不适用。' }
         else { Write-JobsSetupMessage '本次未选择 Android 平台，Gradle 不适用；继续 pub 与运行前检查。' }
         Set-JobsSetupProgress deps.gradle $(if($gradle){'done'}else{'skipped'}) 'Gradle 分发阶段结束'
-        Save-JobsSetupProfile $project $flutter $java
+        if ($platform -cne 'Ohos') { Save-JobsSetupProfile $project $flutter $java }
         Invoke-JobsSetupDependencies $project $flutter $gradle $fzf
         $buildArguments = $null
         if ($Action -eq 'project-setup') { $buildArguments = Invoke-JobsSetupTargetDependencies $project $flutter $java $fzf $platform $gradle }
-        Write-JobsSetupMessage '所选 SDK 与 pub 依赖准备完成；存在 Android 平台时，固定 Gradle 分发和构建插件已解析。'
-        Set-JobsSetupProgress run.doctor running '只读 doctor 与设备诊断'
-        $readiness = Get-JobsSetupReadiness $project $flutter
-        Set-JobsSetupProgress run.doctor $(if($readiness.Ready){'done'}else{'waiting'}) '诊断结果见原始终端；可继续处理所选平台运行目标'
-        if ($Action -eq 'project-setup') { Invoke-JobsSetupRunVerification $project $flutter $fzf $platform $buildArguments }
+        Write-JobsSetupMessage '所选 SDK 与 pub 依赖准备完成；存在 Android 平台时，固定 Gradle 分发和构建插件已解析。' -Success
+        Set-JobsSetupProgress run.doctor running '正在检查所选环境'
+        try { $readiness = Get-JobsSetupReadiness $project $flutter $platform }
+        catch { Set-JobsSetupProgress run.doctor failed $_.Exception.Message; throw }
+        Set-JobsSetupProgress run.doctor $(if($readiness.Ready){'done'}else{'waiting'}) '环境诊断已完成，详情见原始终端'
+        if ($Action -eq 'project-setup') {
+            Set-JobsSetupProgress run.launch running '选择最终运行阶段'
+            Invoke-JobsSetupRunVerification $project $flutter $fzf $platform $buildArguments
+        }
         elseif (-not $readiness.Ready) { throw ('环境准备完成，但运行前诊断仍有缺项；未验证应用可运行。日志：' + $script:SetupLog) }
     } finally {
         Restore-JobsSetupEnvironment $saved
         Remove-Variable SetupLog -Scope Script -ErrorAction SilentlyContinue
     }
 }
-Export-ModuleMember -Function Invoke-JobsProjectSetupAction, Invoke-JobsProjectDependencyAction, Invoke-JobsProjectDependencyArchiveAction
+Export-ModuleMember -Function Get-JobsSetupHarmonyRecordPath, Invoke-JobsProjectSetupAction, Invoke-JobsProjectDependencyAction, Invoke-JobsProjectDependencyArchiveAction

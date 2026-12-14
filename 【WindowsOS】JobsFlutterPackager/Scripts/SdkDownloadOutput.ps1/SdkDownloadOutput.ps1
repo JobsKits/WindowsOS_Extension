@@ -439,7 +439,7 @@ function Receive-JobsSdkWebFileAttempt {
         }
         $output.Flush()
         if ($response.ContentLength -ge 0 -and $received -ne $response.ContentLength) { throw 'SDK 下载字节数与响应总量不一致。' }
-        Write-Host ('下载完成：{0} 字节；耗时 {1:N1} 秒。' -f ($offset + $received), $watch.Elapsed.TotalSeconds)
+        Write-JobsSdkSuccess ('下载完成：{0} 字节；耗时 {1:N1} 秒。' -f ($offset + $received), $watch.Elapsed.TotalSeconds)
     }
     finally {
         if ($null -ne $output) { $output.Dispose() }
@@ -456,13 +456,25 @@ function Get-JobsSdkRetryLog {
     }
     return $script:JobsSdkRetryLog
 }
-function Write-JobsSdkRetryMessage {
+# 下载与获取成功只给当前交互控制台着色，纯文本日志保留原文。
+function Write-JobsSdkSuccess {
     param([string]$Message)
+    $environment = [Environment]::GetEnvironmentVariables('Process')
+    $sourceTree = $env:IS_SOURCETREE_RUNTIME -eq '1' -or @($environment.Keys -match '^(?i:SOURCE_?TREE)').Count -gt 0
+    $interactive = $Host.Name -eq 'ConsoleHost' -and
+        -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected -and -not [Console]::IsErrorRedirected
+    $plain = $environment.Contains('NO_COLOR') -or $env:TERM -ieq 'dumb' -or $env:PLAIN_OUTPUT -eq '1' -or $sourceTree
+    if ($interactive -and -not $plain) { Write-Host $Message -ForegroundColor Green }
+    else { Write-Host $Message }
+}
+function Write-JobsSdkRetryMessage {
+    param([string]$Message, [switch]$Success)
     $safe = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
     $safe = $safe -replace '(?im)(authorization\s*[:=]\s*)[^\r\n]+', '$1[已省略]'
     $safe = $safe -replace '(?im)((?:access[_-]?token|password|secret)\s*[:=]\s*)\S+', '$1[已省略]'
-    Write-Host $safe
+    if ($Success) { Write-JobsSdkSuccess $safe }
+    else { Write-Host $safe }
     [IO.File]::AppendAllText((Get-JobsSdkRetryLog), $safe + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false)))
 }
 function Invoke-JobsSdkAcquire {
@@ -483,7 +495,7 @@ function Invoke-JobsSdkAcquire {
                 foreach ($field in @('StdOut','StdErr')) { if ($null -ne $result.PSObject.Properties[$field]) { $detail += [string]$result.$field } }
                 $failure=New-Object InvalidOperationException ('SDK 获取失败，退出码 {0}：{1}' -f $result.ExitCode,$detail);if($result.PSObject.Properties['SdkRouteAutoSource']){$failure.Data['JobsSdkAutoSource']=$result.SdkRouteAutoSource};throw $failure
             }
-            Write-JobsSdkRetryMessage ('{0} 获取成功；共 {1} 次。' -f $Label,$attempt)
+            Write-JobsSdkRetryMessage ('{0} 获取成功；共 {1} 次。' -f $Label,$attempt) -Success
             return $result
         }
         catch {

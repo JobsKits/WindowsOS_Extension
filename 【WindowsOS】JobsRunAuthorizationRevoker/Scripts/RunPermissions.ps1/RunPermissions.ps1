@@ -342,8 +342,28 @@ function Invoke-JobsPermissionChange {
         elseif ([IO.File]::Exists($RecordPath)) { [IO.File]::Delete($RecordPath) }
         throw $errorRecord
     }
-    Write-Host ('已验证当前用户的 ExecuteFile：' + $Mode + '；精确恢复记录：' + $RecordPath)
+    Write-JobsActionLine ('已验证当前用户的 ExecuteFile：' + $Mode + '；精确恢复记录：' + $RecordPath) Green
 }
+function Write-JobsActionLine {
+    param([string]$Text, [ValidateSet('Red', 'Green')][string]$Color, [switch]$NoNewline)
+    $environment = [Environment]::GetEnvironmentVariables('Process')
+    $sourceTree = $env:IS_SOURCETREE_RUNTIME -eq '1' -or @($environment.Keys -match '^(?i:SOURCE_?TREE)').Count -gt 0
+    $plain = $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected -or $environment.Contains('NO_COLOR') -or $env:TERM -ieq 'dumb' -or $env:PLAIN_OUTPUT -eq '1' -or $sourceTree
+    if ($plain) {
+        Write-Host $Text -NoNewline:$NoNewline
+        return
+    }
+    $virtualTerminal = $Host.UI.PSObject.Properties['SupportsVirtualTerminal']
+    if ($null -ne $virtualTerminal -and $virtualTerminal.Value) {
+        $code = if ($Color -eq 'Red') { '1;31' } else { '1;32' }
+        $escape = [string][char]27
+        [Console]::Write($escape + '[' + $code + 'm' + $Text + $escape + '[0m')
+        if (-not $NoNewline) { [Console]::WriteLine() }
+        return
+    }
+    Write-Host $Text -NoNewline:$NoNewline -ForegroundColor $Color
+}
+
 # Both independently installed packages use the same per-user file identity records, not each other's code.
 function Invoke-JobsRunPermissionAction {
     param([string]$Target, [ValidateSet('Grant', 'Revoke')][string]$Mode)
@@ -353,7 +373,7 @@ function Invoke-JobsRunPermissionAction {
     Write-Host '只修改这个普通 NTFS 文件对当前用户的 ExecuteFile ACL；解除会添加精确拒绝执行项，重新授权会撤回本工具拒绝并添加允许项。'
     Write-Host '其它 ACL 和继承设置保持原样；不会执行文件、改 ExecutionPolicy、移除来源标记或修改管理员权限。脚本仍可被有读取权限的解释器读取，此操作不是全面防执行隔离。'
     Write-Host '精确快照保存在当前用户 LOCALAPPDATA/Jobs/WindowsExtension/run-permissions。文件身份或外部 ACL 变化时停止；正常编辑内容后仍可切换；Ctrl+C 取消。'
-    Write-Host '输入 YES 执行，任意其它输入取消：' -NoNewline
+    Write-JobsActionLine '输入全大写 YES 并回车执行，其它输入或输入结束取消：' Red -NoNewline
     $answer = [Console]::ReadLine()
     if ($null -eq $answer -or $answer -cne 'YES') { throw '已取消，没有修改文件权限。' }
     if (-not ('Jobs.RunPermissionFile' -as [type])) { Add-Type -Path (Join-Path ${script:JobsLayoutRunPermissionsRoot} 'RunPermissionFile.cs') }

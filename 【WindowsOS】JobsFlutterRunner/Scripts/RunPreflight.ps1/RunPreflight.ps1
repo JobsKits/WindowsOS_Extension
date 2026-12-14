@@ -218,8 +218,58 @@ function Invoke-JobsRunnerReadOnlyTool {
         $process.Dispose()
     }
     if ($result.ExitCode -in @(130,143,-1073741510)) { throw [OperationCanceledException]::new('本地工具操作已取消。') }
-    if ($result.ExitCode -notin $AllowedExitCodes) { throw ('体检命令失败：' + [IO.Path]::GetFileName($Executable) + '，退出码 ' + $result.ExitCode + '；' + $result.StdErr) }
+    if ($result.ExitCode -notin $AllowedExitCodes) {
+        $failure=[InvalidOperationException]::new(('体检命令失败：' + [IO.Path]::GetFileName($Executable) + '，退出码 ' + $result.ExitCode + '；' + $result.StdErr))
+        $failure.Data['JobsRunnerExitCode']=$result.ExitCode
+        throw $failure
+    }
     return ([string]$result.StdOut + [Environment]::NewLine + [string]$result.StdErr).Trim()
+}
+
+# 约束、插件和 doctor 探针共享所选 SDK 的 flutter_tools 索引。只在准备入口修复。
+function Invoke-JobsRunnerSdkProbe {
+    param([string]$Sdk,[string]$Helper,[string[]]$ProbeArguments,[string]$Project,[int[]]$AllowedExitCodes=@(0),[hashtable]$Environment=@{},[switch]$Repair)
+    $dart=Join-Path $Sdk 'bin/cache/dart-sdk/bin/dart.exe'
+    $tools=Join-Path $Sdk 'packages/flutter_tools'
+    $packages=Join-Path $tools '.dart_tool/package_config.json'
+    if (-not [IO.File]::Exists($dart)) { throw ('所选 SDK 缺少同源 Dart：'+$dart) }
+    if (-not [IO.File]::Exists($Helper)) { throw ('运行器缺少探针文件：'+$Helper) }
+    for ($attempt=0;$attempt -le 2;$attempt++) {
+        if ($attempt -gt 0) {
+            if (-not [IO.File]::Exists((Join-Path $tools 'pubspec.yaml'))) { throw ('所选 SDK 缺少 flutter_tools/pubspec.yaml，无法修复工具依赖：'+$tools) }
+            $start=[Diagnostics.ProcessStartInfo]::new()
+            $start.FileName=$dart
+            $start.WorkingDirectory=$tools
+            $start.EnvironmentVariables['FLUTTER_ROOT']=$Sdk
+            $start.EnvironmentVariables['DART_SUPPRESS_ANALYTICS']='true'
+            $start.Arguments='pub get'
+            if ([IO.File]::Exists((Join-Path $tools 'pubspec.lock'))) { $start.Arguments+=' --enforce-lockfile' }
+            if ($attempt -eq 1) {
+                $start.Arguments+=' --offline'
+                $offline=Invoke-JobsSdkLiveProcess $start 120 -Sanitize
+                if ($offline.ExitCode -in @(129,130,137,143,-1073741510)) { throw [OperationCanceledException]::new('SDK 工具依赖修复已取消。') }
+                if ($offline.ExitCode -ne 0) { continue }
+            } else {
+                # 独立缓存可复原已有目录内丢失的库文件，避免破坏其它 SDK 共享的 Pub 缓存。
+                $start.EnvironmentVariables['PUB_CACHE']=Join-Path $Sdk 'bin/cache/jobs-flutter-tools-pub'
+                [void](Invoke-JobsSdkAcquireProcess $start 300 -Sanitize -Label '所选 SDK 的 flutter_tools 工具依赖')
+            }
+        }
+        $reason='缺少包索引 '+$packages
+        if ([IO.File]::Exists($packages)) {
+            try {
+                $arguments=@('--disable-dart-dev',('--packages='+$packages),$Helper)+$ProbeArguments
+                return Invoke-JobsRunnerReadOnlyTool $dart $arguments $Project 60 -AllowedExitCodes $AllowedExitCodes -Environment $Environment
+            } catch {
+                $failure=$_.Exception
+                if ($failure.Data['JobsRunnerExitCode'] -ne 254 -or $failure.Message -notmatch "(?is)Could(?:n't| not) resolve (?:the )?package|Not found:\s*'package:|(?:Error when reading|Error: Cannot (?:read|open)).*(?:\.pub-cache|[/\\]hosted[/\\]|pub_semver|[/\\]yaml[/\\])|(?:package configuration|package_config\.json).*(?:invalid|could not|error)") { throw }
+                $reason=$failure.Message
+            }
+        }
+        $diagnostic='所选 Flutter SDK 的 flutter_tools 工具依赖缓存损坏，探针未能启动。'+$reason
+        if (-not $Repair -or $attempt -eq 2) { throw ($diagnostic+'；请使用一键配置修复该 SDK 的工具依赖。') }
+        Write-JobsRunnerDisplayText $diagnostic -ForegroundColor Yellow
+    }
 }
 
 function ConvertFrom-JobsRunnerDoctorScope {
@@ -296,7 +346,7 @@ function Resolve-JobsRunnerPackageDirectory {
     throw 'SDK目录链接层数过多或循环，未通过依赖索引校验。'
 }
 function Assert-JobsRunnerProjectPackages {
-    param([string]$Project, [switch]$Harmony, [string]$Flutter)
+    param([string]$Project, [switch]$Harmony, [string]$Flutter,[switch]$RepairToolCache)
     $path = Join-Path $Project '.dart_tool/package_config.json'
     if (-not [IO.File]::Exists($path)) { throw '缺少 .dart_tool/package_config.json；请先解析工程依赖。' }
     $config = [IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop
@@ -317,21 +367,15 @@ function Assert-JobsRunnerProjectPackages {
             if (-not [string]::Equals($actualPath, $expected, $comparison)) { throw ('工程依赖索引未指向本次所选 Flutter SDK：' + $package.name + '；先使用所选 SDK 执行 pub get。') }
         }
     }
-    $unsupported = @()
+    if ($Harmony) {
+        if ([string]::IsNullOrWhiteSpace($Flutter)) { throw '鸿蒙插件检查需要所选 Flutter SDK。' }
+        $helper = Join-Path $PSScriptRoot 'PrepareHarmonyRun.ps1/SdkCompatibility.dart'
+        $null = Invoke-JobsRunnerSdkProbe $sdk $helper @($Project,'plugins',$sdk) $Project -Repair:$RepairToolCache
+        return
+    }
     foreach ($package in $config.packages) {
         $uri = [Uri]::new($baseUri, [string]$package.rootUri)
         if (-not $uri.IsFile -or -not [IO.Directory]::Exists($uri.LocalPath)) { throw ('依赖路径不可用：' + $package.name) }
-        if ($Harmony) {
-            $spec = Join-Path $uri.LocalPath 'pubspec.yaml'
-            if (-not [IO.File]::Exists($spec)) { throw ('依赖缺少 pubspec.yaml：' + $package.name) }
-            $yaml = [IO.File]::ReadAllText($spec)
-            # 与既有 Harmony 环境体检一致；缺少平台声明时不能宣称原生插件可编译。
-            if ($yaml -match '(?m)^\s+plugin\s*:' -and $yaml -notmatch '(?m)^\s+ohos\s*:') { $unsupported += $package.name }
-        }
-    }
-    if ($unsupported.Count) {
-        throw ('原生插件尚未声明 ohos 支持：' + [Environment]::NewLine +
-            (($unsupported | ForEach-Object { '- ' + $_ }) -join [Environment]::NewLine))
     }
 }
 
@@ -402,11 +446,9 @@ function Get-JobsRunnerPreflight {
         $version = ConvertFrom-JobsSdkMachineOutput $versionText
         if ([string]::IsNullOrWhiteSpace([string]$version.frameworkVersion)) { throw '当前 SDK 未返回有效 Flutter 版本。' }
         $scope = Join-Path $PSScriptRoot 'DoctorScope.dart'
-        $packages = Join-Path $sdk 'packages/flutter_tools/.dart_tool/package_config.json'
-        foreach ($file in @($scope, $packages)) { if (-not [IO.File]::Exists($file)) { throw ('本地体检依赖未就绪：' + $file) } }
         # 只执行官方本地工具链 validator，联网及设备发现不是环境健康的前提。
         $environment = @{ FLUTTER_ROOT = $sdk; PATH = ((Join-Path $sdk 'bin') + [IO.Path]::PathSeparator + $env:PATH) }
-        $output = Invoke-JobsRunnerReadOnlyTool $dart @('--disable-dart-dev', ('--packages=' + $packages), $scope, 'all') $Project 60 -AllowedExitCodes @(0, 1) -Environment $environment
+        $output = Invoke-JobsRunnerSdkProbe $sdk $scope @('all') $Project -AllowedExitCodes @(0, 1) -Environment $environment
         $sections = ConvertFrom-JobsRunnerDoctorScope $output
         $context = Get-JobsRunnerSdkContext $Flutter $Project
         if ($context.DeclaredFlutter -match '(\d+\.\d+\.\d+)') {

@@ -46,9 +46,9 @@
 
 “🚀 一键配置 Flutter 项目”（`project-setup`）、“📚 下载Gradled分发与构建插件”（`gradle-download`）及“☕ 安装/切换Java SDK”（`java-manage`）由 [ProjectSetup.psm1](./Scripts/ProjectSetup.psm1) 实现，都是本包可独立勾选的叶动作。源码更新后通过本包 `Manage.cmd` 或总管理面板安装 / 更新并选中；新增原生动作需要重启 Explorer 或注销后载入新 DLL。只改源码不会更新已安装菜单。
 
-一键流程：原生仪表盘 → 下半真实 CMD 自述回车 → fzf 选择工程已有 Android / Web / Windows / OpenHarmony 目标 → Flutter SDK 与目标所需工具（Android 选择 Java，鸿蒙复检匹配 DevEco 的 Java）→ 补齐所选平台工具与 Flutter 平台资源 → Android 所选 JDK / Gradle / AGP 兼容检查、固定分发与 Wrapper 初始化 → `pub get` / 构建插件 → 对应 Maven、OHPM / Hvigor 或可选 JS 依赖 → 按所选启动配置实际 debug 构建原生库与延迟依赖 → doctor / 设备诊断 → 选择实际运行或本次仅准备。只有 Android 目标需要 Gradle；选择 Android 却缺少合法 Wrapper 时停止，未选 Android 不受该目录的 Wrapper 故障阻断，独立 Gradle 动作在没有 Android 平台时拒绝执行。Apple 目标要求 macOS，Linux 桌面要求 Linux 宿主，不显示为 Windows 可运行平台；OpenHarmony 始终要求鸿蒙适配 SDK 与已有 DevEco 工具。
+右键 Flutter 工程文件夹，在 Flutter 开发相关辅助工具中打开“🚀 一键配置 Flutter 项目”。原生仪表盘先显示纵向平台复选框，默认空选，至少选一项才可开始。Windows 可选已有 Android、Web、Windows 工程及 HarmonyOS。Apple 和 Linux 目标在本宿主禁用。勾选 HarmonyOS 可生成缺少的 `ohos/`。开始后在下方终端选择所需 SDK 与启动配置，按选中的平台逐项准备工具、解析依赖、匹配设备。Android 使用工程固定 Wrapper 并校验兼容性。每个平台单独记录结果，取消时停止余下平台。最后可选实际运行或仅准备。
 
-- **Flutter 选择**：首项推荐 [FVM](https://fvm.app/)，复用当前工程 SDK 或进入已有安装 / 切换流程；该流程结束后输入 `CONTINUE` 才继续使用实际项目 SDK，取消不会默默进入下游。系统模式复用 PATH 中的普通 Flutter、手动指定 SDK 根目录，或从 [Flutter 官方归档](https://docs.flutter.dev/install/archive) 选择 Stable 版并校验官方元数据 SHA-256、解压到当前用户缓存。系统模式只绑定本工具本次流程及工程配置，不改计算机全局 PATH、不删除原 `.fvmrc`。两个模式均检查 Flutter 与同源 Dart。
+- **Flutter 选择**：主线平台首项推荐 [FVM](https://fvm.app/)，复用当前工程 SDK 或进入已有安装 / 切换流程；该流程结束后输入 `CONTINUE` 才继续使用实际项目 SDK，取消不会默默进入下游。系统模式复用 PATH 中的普通 Flutter、手动指定 SDK 根目录，或从 [Flutter 官方归档](https://docs.flutter.dev/install/archive) 选择 Stable 版并校验官方元数据 SHA-256、解压到当前用户缓存。系统模式只绑定本工具本次流程及工程配置，不改计算机全局 PATH、不删除原 `.fvmrc`。两个模式均检查 Flutter 与同源 Dart。
 - **Java 选择**：仅 Android / 独立 Gradle 和 Java 管理动作需要该选择。纯 Web / Windows 桌面跳过 JDK；OpenHarmony 使用实际匹配 DevEco 的 Java 并显示检测版本。首项推荐原生 [JEnv-for-Windows](https://github.com/FelixSelter/JEnv-for-Windows)，它与 macOS 的 [jenv.be](https://www.jenv.be/) 为不同实现。也可复用系统 JDK、手动指定目录，或选择 [Temurin](https://adoptium.net/) 主版本 17 / 21 / 25 / 27 / 26 / 11 / 8，按本机 x64 / ARM64 获取官方 API 元数据与 ZIP 并校验 SHA-256。系统中只有 JRE、java/javac 主版本不一致，或选择与工程 Gradle/AGP 不兼容时停止，不擅自升级工程版本。
 - **jEnv 安装与绑定**：有健康 Git 时从作者仓库首次克隆到用户缓存，显示并记录提交，后续复用同一缓存；源码改动或 origin 不符时停止。直接调用上游 `add` / `local` 模块写入其原生 `APPDATA` 下 `JEnv/jenv.config.json`，保留 global 和其它项目映射并先备份；避开主脚本会修改全局 PATH 的初始化，不安装全局 shim。缺 Git 时经确认复用本包 WinGet 依赖安装与复检；取消则停止，或返回选择系统 Java。后续在其它终端使用 jEnv 时仍须按上游说明自行初始化；本工具直接为 Gradle 子进程绑定 JDK。
 - **Java 生效范围**：所选完整 JDK 通过本次进程 `JAVA_HOME`、PATH 和 `GRADLE_OPTS` 的 `org.gradle.java.home` 传给 Wrapper 与构建插件，结束后精确恢复未设置 / 空值 / 原值。工程已有 `android/gradle/gradle-daemon-jvm.properties` 时停止要求核对，它优先于常规 Java 环境。不会运行全局 `flutter config --jdk-dir`。
@@ -61,24 +61,29 @@
 
 fzf 中 Enter 选定、Esc / Ctrl+C 取消；子层 `←` 返回真正上一选择层。返回 / 取消停止后续步骤，已经完成的安装、项目绑定、配置和缓存保留，不能视为全流程回滚。首次自述取消不执行 SDK 安装或配置。未安装 fzf 时经确认使用 WinGet 当前用户安装并复检；选择系统模式不强制安装 FVM。日志脱敏，不记录私库密码或 Token。
 
-**准备完成不等于已运行。** 一键流程末尾 fzf 明确选择“实际编译安装并启动验证”或“仅完成环境准备”。运行分支列真实平台设备，空列表有重新加载、等待设备授权、启动现有 Android AVD 或新建 AVD；镜像 / 机型用 fzf 选择并支持 `←` 返回，镜像下载、许可与硬件加速按现有 Android 核心检查，不自动启用虚拟化或重置设备。Android 模拟器只支持上游允许的 x64 宿主，ARM64 可走真机及相应桌面 / Web 目标。AVD 创建不覆盖已有设备。
+**准备完成不等于已运行。** 一键流程末尾 fzf 明确选择“实际编译安装并启动验证”或“仅完成环境准备”。运行分支列真实平台设备，空列表有重新加载、等待设备授权、启动现有 Android AVD 或新建 AVD；镜像 / 机型用 fzf 选择并支持 `←` 返回。选定机型和系统后可输入模拟器名称，直接回车采用提示中的默认名。提交有效名称即创建并启动，重名或格式不符只重问名称。镜像下载、许可与硬件加速按现有 Android 核心检查，不自动启用虚拟化或重置设备。Android 模拟器只支持上游允许的 x64 宿主，ARM64 可走真机及相应桌面 / Web 目标。AVD 创建不覆盖已有设备。
 
 运行参数来自工程实际入口及用户选择：`lib/main*.dart` 或手动指定工程内 `.dart`、debug / profile / release、Android flavor（静态候选或手动输入），可选已有 JSON `dart-define-from-file`。不记录 define 的值，不将输入当 Shell 命令。最后输入 `RUN` 才会实际编译、安装并启动到所选设备；其它输入停止，准备结果保留。Flutter 以 machine 协议运行，先关联本次 `app.start` 的 `appId`，只有收到相同 `appId` 的 `app.started` 才标为运行验证成功；15 分钟未启动、进程失败或只有普通日志文字都不能算通过。启动后保留终端 `r` 热重载、`R` 热重启、`q` 停止控制。设备签名、Android 许可、私库认证及 UAC 均由本人处理，不自动同意；Pub 失败可在处理凭证 / 网络后明确重试一次。
 
 ### 平台工具准备
 
-- Android 复用随包 `Actions/android-support` 的 Google 官方下载、健康检查与修复核心，确定工程 compileSdk、选择或遵循 build-tools，补齐 platform-tools 与所声明的 NDK / CMake，安装后检查关键文件。最新命令行工具需要 Java21+ 时使用独立工具 JDK，Gradle 仍绑定所选项目 JDK。SDK 许可证直接在下方控制台由本人阅读接受，不自动回答 yes。
+- Android 复用随包 `Actions/android-support` 的 Google 官方下载、健康检查与修复核心，确定工程 compileSdk、选择或遵循 build-tools，补齐 platform-tools 与所声明的 NDK / CMake，安装后检查关键文件。最新命令行工具需要 Java21+ 时使用独立工具 JDK，Gradle 仍绑定所选项目 JDK。SDK 许可证直接在下方控制台由本人阅读接受，不自动回答 yes。 在受支持的 x64 宿主上，核对 Flutter 可找到的 `avdmanager.bat`、Pixel 设备定义、Emulator 和完整的 Google Play 整数 API 镜像。同架构镜像优先复用，缺项从 Google 稳定目录安装，组件保存在本机 Android SDK。VS Code 可用这些组件创建 AVD。ARM64 宿主继续准备真机工具。
 - Windows 桌面同时核对对应架构的 MSVC、VS CMake 组件和实际 `cmake --version`，以及同一 Windows SDK 版本的 headers、libraries、`rc.exe`。缺失时可选择补齐 VC、CMake 与 Windows SDK 26100；已有 VS 实例通过官方 Installer `modify` 修复，否则使用 WinGet 官方源安装 Build Tools 2022。安装器可能请求管理员 UAC；复检全部通过后才标记完成，未授权停止，要求重启时提示本人处理，不自动重启。其它目标不会强装 C++。
 - Web 检查 Chrome / Edge；缺失时可选择经 WinGet 安装 Chrome。存在 `package.json` 和唯一管理器锁文件时，同时检查 [**Node.js**](https://nodejs.org/) 与 npm / pnpm / Yarn。`engines.node`、数字 `.nvmrc` / `.node-version` 共同约束运行时，由 npm 自带 semver 解释范围；无法核验的别名停止，要求先固定版本。健康工具直接复用，缺失或不匹配时明确选择安装 / 切换 Node、只准备包管理器或自行处理后复检。
 - Node 安装必须输入精确 `x.y.z`，从 [Node 官方归档](https://nodejs.org/dist/) 取得对应架构 ZIP 和 `SHASUMS256.txt`，核对 SHA-256 后放入本包 `toolchains/node-<版本>-<架构>/`；相同版本健康缓存直接复用，损坏分支条件修复，旧目录保留为具名备份。包管理器遵守 `packageManager` 精确版本，未固定时也须本人输入精确版本；使用当前 npm registry 及已有认证，通过显式 `--prefix` 安装到本包用户缓存，不写全局 npm 配置。现代 Yarn 使用 `@yarnpkg/cli-dist`。Node / npm、项目版本范围和管理器精确版本二次复检通过后，才继续 `npm ci` / 冻结锁安装；只刷新本次进程 PATH，结束恢复。生命周期脚本按项目原有行为执行。
-- OpenHarmony 在平台阶段先检查已有工程声明、工程自身 Hvigor wrapper、DevEco / SDK 环境与 Node、npm、OHPM、Java 的实际版本及 `--sync` 能力。缺失时可指定已安装的 DevEco / SDK 路径，或打开 [DevEco 官方安装说明](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-software-install)，由本人完成匹配版本与许可后复检；不自动装全局最新 OHPM / Hvigor。复检失败停止，不会因 `precache` 成功就宣称鸿蒙工具链完成。所选目录仅影响本次进程，结束精确恢复。
+- HarmonyOS 使用独立适配版 Flutter 和匹配的 DevEco／CLT。已有 SDK 缺少 HAP 能力时，终端用红字提示，绿色文字引导按回车查询正式版本。版本不符也可查询。fzf 首项推荐满足工程 Flutter 和 Dart 要求的最高正式版。若暂无匹配，首项改为独立安装官方 stable 范围内的最高鸿蒙正式版，另可选择「重新查询」。回车安装，Esc 取消。安装优先使用 FVM，必要时回退到当前用户的全局鸿蒙 SDK。
+- 安装后自动复检 Flutter、Dart、HAP 命令与工程要求。若仍有版本差距，面板提示「鸿蒙 SDK 已就绪，工程待适配」，保留 SDK 缓存及原工程声明、主线绑定，继续其余所选平台。复检匹配后才继续准备 DevEco／CLT、补齐缺失的 `ohos/`、核对已有目录声明，检查 Hvigor、OHPM、Java、HDC 等，并按项目保存本机工具路径。
 - 各平台执行对应 `flutter precache`，不擅自生成其它平台工程。
 
 ### 原生仪表盘与完整日志
 
-[ProjectSetupDashboard.ps1](./Scripts/ProjectSetupDashboard.ps1/ProjectSetupDashboard.ps1) 顶部单独显示“一键配置 Flutter 项目”，项目名与工具版号另占一行。下方为五组横向里程碑与各组子节点，组间以等宽 ASCII `>>>>>` 连接，节点名称与状态分行显示。流程区默认按实际内容取紧凑高度，放大窗口时额外空间留给终端；实际版本出现后按需增高，手动拖过分隔条后保留用户选择，高度不足时流程区可滚动。上部里程碑与下部黑色终端使用可拖动的水平分隔条，分别保留最小高度，拖动同步调整原生控制台，按实际事件显示未开始 / 进行中 / 等待用户 / 已完成 / 失败 / 不适用；进行中每 0.35 秒循环显示 0～5 个 ASCII 小圆点，固定状态控件宽度避免跳动，退出或转为其它状态时清点停止，不使用估算百分比。下方优先通过独立经典 `conhost.exe` 承载 CMD / PowerShell，再用 Win32 `SetParent`、子窗口样式和 `MoveWindow` 嵌入真实控制台；fzf、许可、启动参数和运行控制均保持原生 TTY 输入。嵌入前核对 HWND 可见、未最小化且客户区非零；ConPTY 仅消息 HWND 或系统 DPI / 终端宿主等条件不允许嵌入时，界面明确显示“独立终端”回退，下方增量显示原始工具日志末尾；不能把该回退称为已成功嵌入。日志读取保留字节 offset 与 UTF8 Decoder，每轮最多读取 128 KiB，回退视图最多显示约 20 万 UTF16 字符，积压时直接追到有界尾部；跨块中文 / emoji 保持完整，原始文件从不截断。此原生路径仍须目标 Windows 桌面验收。
+系统标题栏仅显示功能名，目标项目名紧跟面板标题。右侧圆形电源键启动配置，运行中再次点击可取消本次任务。等待 fzf 选择或终端输入时显示「等待中」，总计时、平台和阶段计时同步暂停。交回程序后继续计时，动画点与时长分列。单平台时，放大的平台名、状态圆点和用时同排居中。多选平台时，此处随执行进度更新为当前平台。节点接收实际事件后开始计时，结束时保留用时，悬停子步骤可查看实测版本与完整事件。主题可选跟随系统、白天、黑夜或液态玻璃。常规主题和语言沿用管理面板偏好，液态玻璃另存于当前用户。此模式跟随系统明暗，在支持的 Windows 11 窗框使用 Acrylic 材质。关闭透明效果、开启高对比度或材质不可用时使用实色。语言可跟随系统或选择十种界面语言。可拖动分隔条调整终端与阶段区的高度。[仪表盘实现](./Scripts/ProjectSetupDashboard.ps1/ProjectSetupDashboard.ps1)
 
-窗口工具版号取同包 [SetupVersion.json](./Scripts/SetupVersion.json)，当前为 `v1.1.0 build 2026.10.29.2`。版本与节点状态分开显示：Flutter / 同源 Dart / FVM、完整 Java / javac / 厂商构建号 / jEnv、Wrapper 实际 Gradle、同一 Gradle 进程已加载 AGP、Android API / Build Tools / platform-tools / NDK / CMake / cmdline-tools、VS / MSVC / Windows SDK 或浏览器。安装后读取实际工具输出、组件 `source.properties` 和本机文件版本；尚未收到实际版本时不额外占行；明确不适用时显示“不适用”，不拿期望安装号当实测号。节点小字容纳不下的完整版本可悬停查看。AGP 探针以临时只读 init script 运行并清理，不改项目版本或仓库。
+阶段名位于连线上方。线下第一行显示阶段状态与耗时；每个子步骤用一行显示状态符号和名称。空间足够时带上实测短版本（如 Node 24.14.1），窗口较窄或诊断较长时可悬停查看完整内容。运行时绿色波峰带渐隐尾迹沿线路向右流到当前站，站点同步显示向外扩散、变淡变细的同心圆。等待处理、结束或系统关闭动画时线路静止。上方平台路线仅供查看。点击阶段或子步骤「待处理」左侧的红底白色问号，弹窗指向图标，显示原因、下一步和日志入口。
+
+下方优先通过独立经典 `conhost.exe` 承载 CMD / PowerShell，再用 Win32 `SetParent`、子窗口样式和 `MoveWindow` 嵌入真实控制台；fzf、许可、启动参数和运行控制均保持原生 TTY 输入。嵌入前核对 HWND 可见、未最小化且客户区非零；ConPTY 仅消息 HWND 或系统 DPI / 终端宿主等条件不允许嵌入时，界面明确显示“独立终端”回退，下方增量显示原始工具日志末尾；不能把该回退称为已成功嵌入。日志读取保留字节 offset 与 UTF8 Decoder，每轮最多读取 128 KiB，回退视图支持选中文本后按 Ctrl+C 复制，最多显示约 20 万 UTF16 字符，积压时直接追到有界尾部；跨块中文 / emoji 保持完整，原始文件从不截断。此原生路径仍须目标 Windows 桌面验收。
+
+悬停「打开完整日志」可查看同包 [SetupVersion.json](./Scripts/SetupVersion.json) 中的工具版本与构建号，当前为 `v1.2.1 build 2026.12.13.1`。悬停相应节点可查看实测版本，包括Flutter / 同源 Dart / FVM、完整 Java / javac / 厂商构建号 / jEnv、Wrapper 实际 Gradle、同一 Gradle 进程已加载 AGP、Android API / Build Tools / platform-tools / NDK / CMake / cmdline-tools、VS / MSVC / Windows SDK 或浏览器。安装后读取实际工具输出、组件 `source.properties` 和本机文件版本；只展示收到的实际版本，完整提示包含该节点的本地化状态和诊断信息。AGP 探针以临时只读 init script 运行并清理，不改项目版本或仓库。
 
 每次 GUI 会话在系统临时目录创建 `JobsFlutterSetup-<运行编号>/`：`events.jsonl` 保存里程碑，`raw.log` 保存未经过脱敏或摘要替换的工具 stdout / stderr，`transcript.log` 保存交互会话文本，`raw.log.stdout.bin` / `raw.log.stderr.bin` 额外保留两条原始字节流，便于外部工具使用不同编码时复核；fzf 原生屏幕绘制不作为可复现日志承诺。终端与原始文件同步输出，不用阶段摘要代替原始内容。日志仅保留在本机；“打开完整日志”可定位该会话目录。独立 CLI 的原始日志与本包 `project-setup-*.log` 审计日志相邻；审计日志继续脱敏。窗口关闭时可选择只停止本次 PID 子树、转独立终端继续、或取消关闭；不按进程名终止其它 Flutter 会话。停止不卸载已经安装的设备应用、SDK 或已创建 AVD。
 
@@ -215,7 +220,13 @@ Windows 此资源菜单只提供本机支持的已有 Android / Windows / Web / 
 ├─ 🏥 Flutter项目体检
 │  ├─ 🔎 查看当前Flutter项目工程的SDK版本
 │  ├─ 🧑‍⚕️ 原生Flutter项目体检
-│  └─ 💓 OpenHarmony Flutter 环境体检
+│  ├─ 💓 OpenHarmony Flutter 环境体检
+│  ├─ 🤖 Android Flutter 环境体检
+│  ├─ 🍏 iOS Flutter 环境体检
+│  ├─ 🌐 Web Flutter 环境体检
+│  ├─ 💻 macOS Flutter 环境体检
+│  ├─ 🪟 Windows Flutter 环境体检
+│  └─ 🐧 Linux Flutter 环境体检
 └─ ♻️ Flutter清理维护工具
 🔧 Flutter项目修复
 ├─ 🩹 修复 Android SDK / platforms 缺失
@@ -225,7 +236,7 @@ Windows 此资源菜单只提供本机支持的已有 Android / Windows / Web / 
 
 <span id="dependency-upgrade"></span>
 
-在 Flutter 工程根目录右键，展开「⬆️ 升级 Flutter 项目依赖」，选择全部或单组。终端先列出检测到的清单和执行范围，输入区分大小写的 `YES` 后开始。每组以 `====================` 分隔，工具原始输出实时显示，末尾汇总完成、失败和跳过。单组失败后，全部升级会继续处理其它组，并最终返回非零退出码。
+在 Flutter 工程根目录右键，展开「⬆️ 升级 Flutter 项目依赖」，选择全部或单组。终端先列出清单和执行范围，整行红色加粗提示输入区分大小写的 `YES`。每个成功步骤的 `[完成]` 行和末尾汇总中的已完成数量用绿色加粗显示，工具原始输出实时显示。禁色或重定向时输出纯文本。单组失败后，全部升级会继续处理其它组，并最终返回非零退出码。
 
 Pub 使用工程当前 Flutter SDK，在 `pubspec.yaml` 约束内更新 `pubspec.lock`。Android 使用项目 Gradle Wrapper，解析 Gradle 锁文件并检查可安全识别的直接 Maven 声明。OpenHarmony 使用 OHPM 更新工程和模块。Web 根据 `packageManager` 或锁文件选择 npm、pnpm、Yarn 或 Bun。原生清单按项目实际检测 Bundler、Cargo、vcpkg 和 Conan 2。Apple 项目在全部升级日志中标注需要 macOS 与 Xcode。固定工具链版本、不能自动解析的声明和验收范围见[双端资产盘点](../../项目相关报告/Flutter依赖升级资产盘点.md)。
 
@@ -268,6 +279,10 @@ Pub 使用工程当前 Flutter SDK，在 `pubspec.yaml` 约束内更新 `pubspec
 
 Harmony 体检先检查同一套 **FVM 管理的 Harmony Flutter SDK 的基础环境**，再检查 `hap` 构建能力、DevEco/CLT、Node、OHPM、Hvigor、HDC、Java、SDK 编译组件、项目 `ohos/` 结构及已解析原生插件的 `ohos` 声明。只有全部通过才报告健康；不会仅凭模拟器已启动就报告项目可运行。静态插件声明检查不能代替实际构建，联邦插件的替代实现需按失败列表核对。
 
+Windows 终端的 SDK 对照信息在官方 API 超时后依次查询官方存储、CFUG 同路径镜像，并标明返回数据的来源。FVM 的发布列表与系统 Flutter 安装也支持同路径镜像。系统安装从 releases 目录读取清单，归档按选定记录的 SHA-256 校验。
+
+鸿蒙 SDK 约束探针实际运行后才判定工程版本是否兼容。SDK 工具索引失效或缺少 pub_semver、yaml 等库时，一键配置先在所选 SDK 的 flutter_tools 目录按已有锁文件离线恢复；仍缺包时用该 SDK 的私有 Pub 缓存补齐，再重跑探针。只读体检会列出缺失包和修复入口。
+
 Harmony Flutter 是适配分支，普通 Flutter 安装并不会自动带来 Harmony 构建能力。“安装/切换Flutter@OpenHarmony SDK”从 [CPF-Flutter 适配仓库](https://gitcode.com/CPF-Flutter/flutter_flutter) 读取带 `ohos` 的正式或预发布 tag（兼容 `v` 前缀），稳定 tag 优先、同组按基础版本倒序，以 fzf 单选；Esc／Ctrl+C 取消，← 返回版本列表并保留查询。最终选中明确执行项后按空格继续。显示完整来源、tag、不可变 commit 和缓存位置，不默认安装浮动最新版。原生 SDK 选择器仍使用原生 Flutter 发布清单。
 
 OpenHarmony SDK 下载到当前用户本地应用数据中的 `JobsFlutter/fvm/harmony/versions/custom_jobs_ohos_<commit>`，仅复用来源、commit 及源码状态相符的缓存；冲突目录和已有源码改动会阻断，不覆盖。克隆使用完整 Git 历史，所选 tag 在选择期间改变、与分支同名或缺少 `build hap` 能力时停止。缺 Git/FVM/fzf 时沿用原生选版入口的健康检查与分别确认安装；FVM 独立 ZIP 核对官方 SHA-256。
@@ -282,7 +297,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass `
   -Target 'D:\Projects\MyFlutterApp'
 ```
 
-SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 DevEco/CLT、插件与项目适配，真实签名和 HAP 构建另验。多套 DevEco/CLT 并存时通过本次终端的 `TOOL_HOME` 或 `DEVECO_STUDIO_HOME` 指定。Java 安装 / 切换与一键配置使用上方的 Windows 原生流程。
+SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 DevEco/CLT、插件与项目适配，真实签名和 HAP 构建另验。多套 DevEco/CLT 并存时，补齐流程可选择本次使用的工具，也可提前用 `TOOL_HOME` 或 `DEVECO_STUDIO_HOME` 指定。Java 安装 / 切换与一键配置使用上方的 Windows 原生流程。
 
 需要切回原生 SDK 时，使用相邻的“安装/切换Flutter SDK”。仅当当前绑定符合本工具的 CPF 来源、`custom_jobs_ohos_<commit>` 与隔离 `harmony` 缓存约定时，进入专用反向流程：在影子项目选择官方 Flutter 版本，明确使用 `https://github.com/flutter/flutter.git` 和同级独立 `official` 缓存，安装、实际版本及来源核验通过后再发布真实项目绑定。失败或取消保留原 OpenHarmony SDK 与配置；SDK 缓存保留，可再次从 OpenHarmony 菜单切回。未知 fork 不自动迁移，也不会用官方发布清单从未知来源下载安装。
 
@@ -326,7 +341,7 @@ SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 Dev
 
 平台依赖闭环回归：`Tests/FlutterProjectToolchains.Tests.ps1` 覆盖按平台跳过 Java、旧选择保留、Node 精确版本 / SHA / 缓存复用、包管理器修复与失败复检、OHOS 缺失引导和 VS SDK/CMake 健康门禁。全部使用隔离替身，不执行真实安装、下载、构建或注册。
 
-一键配置隔离回归：`Tests/FlutterProjectSetup.Tests.ps1`，验证版本门禁、官方 / 备用线路、SHA-256、标准 Wrapper 缓存、锁冲突、配置备份、阶段顺序、取消、失败停止与环境恢复；仪表盘、原始流与机器协议见 `Tests/FlutterProjectSetupDashboard.Tests.ps1`，增量日志与消息 HWND 门禁见 `Tests/FlutterProjectSetupLogTail.Tests.ps1`。版本、独立标题、ASCII 连接符及可拖分隔协议见 `Tests/FlutterProjectSetupVersion.Tests.ps1`；仪表盘回归还执行真实状态动画回调、终态清点及紧凑高度计算，不创建业务窗口。这些测试不会真实下载 SDK、注册菜单或修改业务工程。
+一键配置隔离回归：`Tests/FlutterProjectSetup.Tests.ps1`，验证版本门禁、官方 / 备用线路、SHA-256、标准 Wrapper 缓存、锁冲突、配置备份、阶段顺序、取消、失败停止与环境恢复；仪表盘、原始流与机器协议见 `Tests/FlutterProjectSetupDashboard.Tests.ps1`，增量日志与消息 HWND 门禁见 `Tests/FlutterProjectSetupLogTail.Tests.ps1`。版本、独立标题、站点连线及可拖分隔协议见 `Tests/FlutterProjectSetupVersion.Tests.ps1`；仪表盘回归还执行真实状态动画回调、终态清点及紧凑高度计算，不创建业务窗口。这些测试不会真实下载 SDK、注册菜单或修改业务工程。
 
 迁移快照保留工程声明和锁文件，可能包含私有地址或开发机路径；自行写在源码、声明中的敏感内容不能依靠缓存文件名过滤消除，跨人分享前应检查产物。导入使用预检计划指纹绑定本次源文件与目标状态，确认期间发生变化会停止。
 
@@ -346,9 +361,9 @@ SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 Dev
 
 **SDK 环境准备：** 已选择的 SDK／版本所需下载、安装及首次 Flutter／Dart 缓存补齐自动执行；网络失败或无进度超时后持续重试，间隔逐步增加并封顶 30 秒，没有次数和总时长上限，直到成功或本人 Ctrl+C／停止。仍在输出下载进度的传输不按总时长截断；成功后才进入后续业务。目标／版本选择、官方许可证与系统权限仍由本人处理；路径、权限、磁盘或明确不存在的版本会报告具体原因。每次尝试和真实进度追加到终端所示日志；同一 URL 有 ETag／Last-Modified 时安全续传，跨来源保留独立临时文件，不拼接不同来源。失败／取消保留下载现场；业务构建和配置写入不因网络重试而整体重放。
 
-**下载前版本上下文：** 每次 SDK 初始化／平台缓存获取前，先显示项目声明的 Flutter、本地 SDK 的版本标识与实际路径、目标内置 Dart、engine 提交以及宿主系统／架构，并写入同一获取日志。这里只读取本地文件及本地 Git exact tag，不执行 Flutter／Dart 探测或联网查询版本。Dart 只采用明确的源码版本文件、engine 匹配的版本 JSON 或 engine stamp 匹配的当前缓存；旧缓存及 `dart-sdk.old` 不作为目标版本。缺少可信依据时明确显示“未解析”，下载完成后再确认。
+**下载前版本上下文：** 每次 SDK 初始化／平台缓存获取前，先显示项目声明的 Flutter、本地 SDK 的版本标识与实际路径、目标内置 Dart、engine 提交以及宿主系统／架构，并写入同一获取日志。本机版本取自 SDK 文件和本地 Git 精确标签。最新 stable 由运行器另行查询，官方服务超时后可读取 CFUG 镜像并显示来源。Dart 只采用明确的源码版本文件、engine 匹配的版本 JSON 或 engine stamp 匹配的当前缓存；旧缓存及 `dart-sdk.old` 不作为目标版本。缺少可信依据时明确显示“未解析”，下载完成后再确认。
 
-**环境补齐与日志展示：** 体检每条结果单独显示，满足为绿色 ✅，缺项为整条红色 ❌。选定 Android / Harmony 后自动补齐必要环境并复检；选用已有目标时，可按提示为其它缺失移动平台启动可选后台准备。新建设备就绪后直接复检并运行原 Dart 入口。后台准备只在私有工程与 SDK 副本及私有缓存执行，不修改本次运行的FVM、平台或依赖索引，不等待后台下载结束才运行当前平台。日志保留任务位置和待应用说明，官方许可或外部链接无法安全处理时如实记录未完成。阶段标题红色、URL绿色下划线、错误正文红色，结构标签保留原文并加语义图标；纯文本不增加ANSI。
+**环境补齐与日志展示：** 体检每条结果单独显示，满足为绿色 ✅，缺项为整条红色 ❌。选定 Android / Harmony 后自动补齐必要环境并复检；选用已有目标时，可按提示为其它缺失移动平台启动可选后台准备。新建设备就绪后直接复检并运行原 Dart 入口。后台准备只在私有工程与 SDK 副本及私有缓存执行，不修改本次运行的FVM、平台或依赖索引，不等待后台下载结束才运行当前平台。日志保留任务位置和待应用说明，官方许可或外部链接无法安全处理时如实记录未完成。SDK 下载上下文的说明为绿色，网址为蓝色下划线。其它阶段标题和错误为红色，其它网址沿用绿色下划线。纯文本输出不添加 ANSI。
 
 **运行前环境体检：** SDK 公共组件准备后先展示 iOS / Android / 鸿蒙状态（Windows 的 iOS 不适用）。设备选择或新建结束后复查，基础环境和本次运行平台全部通过才继续目标缓存准备与应用启动；其它平台未就绪只显示原因。检查不下载、不切换 SDK、不生成平台文件；原有 SDK 自动准备保持独立。普通 SDK 缺少 HAP、HDC / 工具链缺失、`ohos/` 或插件适配缺失、doctor 警告、超时和无法解析均明确显示。详细规则及验证边界见[体检说明](./Scripts/Actions/run/Scripts/RunPreflight.ps1/README.md)。
 
@@ -362,7 +377,9 @@ SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 Dev
 
 **面板标题与对齐：** 主标题为“自定义Explorer右键菜单”；原有图标和功能名分别放入固定图标列、文字列，逐行对齐，长文字按可用空间换行。点击复选框、图标、文字、普通状态区和行内空白均仅切换对应项一次，失败日志链接保留原动作，主题及语言切换继续保留窗口、勾选与运行状态。未安装项在卸载操作下保留勾选但禁用，不进入卸载计划；本人全不选仍可清空选择。
 
-**启动虚拟设备：** 顶层选择“移动端虚拟设备”，二级按 Android / Harmony 分组，Windows 不提供 iOS；每个系统先列已有实例，然后提供「刷新设备」，末尾为「新建模拟器…」。选中已有实例直接复用或启动。选择新建后，用 fzf 选定机型与系统，随后直接创建并启动本次实例。没有实例时仍可刷新或新建。先自动体检、补齐启动工具与必要配置，复检后才列已有实例；仅启动阶段不切业务工程 FVM、不生成 `ohos/` 或检查项目插件，只启动本人选中的一项，不创建替代设备。Android 仅更新当前 SDK 的正式 Emulator / ADB 组件，缺镜像只补原 AVD 的确切包；鸿蒙仅补原实例的确切 Release 镜像，SDK 配置需修复时先保留原字节备份。已运行实例直接复用，不自动停止、重置或清数据。之后按原 AVD serial / 原实例 UUID、路径与 HDC 端口等待 Flutter，项目平台或插件门禁不通过时保留实例，不运行 App，也不改选其它设备。
+**启动虚拟设备：** 顶层选择“移动端虚拟设备”，二级按 Android / Harmony 分组，Windows 不提供 iOS；每个系统先列已有实例，然后提供「刷新设备」，末尾为「新建模拟器…」。选中已有实例直接复用或启动。选择新建后，选定机型和系统后可输入模拟器名称，直接回车采用提示中的默认名。提交有效名称即创建并启动，重名或格式不符只重问名称。没有实例时仍可刷新或新建。先自动体检、补齐启动工具与必要配置，复检后才列已有实例；仅启动阶段不切业务工程 FVM、不生成 `ohos/` 或检查项目插件，只启动本人选中的一项，不创建替代设备。Android 仅更新当前 SDK 的正式 Emulator / ADB 组件，缺镜像只补原 AVD 的确切包；鸿蒙仅补原实例的确切 Release 镜像，SDK 配置需修复时先保留原字节备份。已运行实例直接复用，不自动停止、重置或清数据。之后按原 AVD serial / 原实例 UUID、路径与 HDC 端口等待 Flutter，项目平台或插件门禁不通过时保留实例，不运行 App，也不改选其它设备。
+
+Android 名称以英文字母或数字开头，可含下划线、点和连字符，最长 80 位，末尾不能是点。鸿蒙名称以英文字母开头，可含英文字母、数字、下划线、加号和空格，最长 64 位，末尾不能是空格。两者均排除 Windows 保留名。命名时按 Ctrl+C 或结束输入均取消新建。原有实例启动和官方许可步骤保持不变。
 
 所有菜单 fzf 明确绑定 ↑ / ↓ 选择，子层 ← 返回，Esc 取消；仅在完整交互终端显式设置 `JOBS_FLUTTER_RUNNER_FZF=0` 时使用可返回和取消的文本菜单；非交互、输入／输出重定向或 Sourcetree 不读菜单、不安装依赖。正常键盘选择必需的 fzf 缺失或损坏时在本次流程准备并复检，空选不启动。官方更新目录或下载授权无法核验时停止启动，可在当前流程打开官方页面并返回本层重试，不读取浏览器 Cookie 或绕过认证。官方许可仍由本人接受，工具 / 镜像获取可取消，只有选定原虚拟设备且真实 HDC 已就绪、准备继续运行 Flutter 时，才按本工程约束核验兼容正式 SDK 并复用既有业务准备和门禁；项目绑定沿用精确备份，不切换全局 Flutter / Java。
 

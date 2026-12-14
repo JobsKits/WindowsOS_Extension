@@ -198,12 +198,15 @@ Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
 function Write-JobsWorkerMessage {
-    param([string]$Message, [switch]$AuditOnly)
+    param([string]$Message, [switch]$AuditOnly, [switch]$Success)
     $safe = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
     $safe = $safe -replace '(?im)(authorization\s*[:=]\s*)[^\r\n]+', '$1[已省略]'
     $safe = $safe -replace '(?im)((?:access[_-]?token|authorization|password|secret)\s*[:=]\s*)\S+', '$1[已省略]'
-    if (-not $AuditOnly) { Write-Host $safe }
+    if (-not $AuditOnly) {
+        if ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+        else { Write-Host $safe }
+    }
     Write-JobsLog $safe
 }
 
@@ -277,7 +280,7 @@ function Invoke-JobsFlutterAction {
     if ((Read-JobsEnterChoiceHost '按回车执行 flutter pub get；输入任意字符取消') -ne '') { throw '已取消。' }
     [void](Assert-JobsOrdinaryDirectory $Directory)
     Invoke-JobsFlutterProcess $flutter @('pub', 'get') $Directory 900
-    Write-JobsWorkerMessage 'Flutter 依赖处理完成。'
+    Write-JobsWorkerMessage 'Flutter 依赖处理完成。' -Success
 }
 
 function Invoke-JobsFeature {

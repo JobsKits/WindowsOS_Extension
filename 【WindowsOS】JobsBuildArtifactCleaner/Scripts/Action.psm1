@@ -153,6 +153,32 @@ function Remove-JobsBuildTree {
     }
 }
 
+function Write-JobsActionLine {
+    param([string]$Text, [ValidateSet('Red', 'Green')][string]$Color, [switch]$NoNewline)
+    $environment = [Environment]::GetEnvironmentVariables('Process')
+    $sourceTree = $env:IS_SOURCETREE_RUNTIME -eq '1' -or @($environment.Keys -match '^(?i:SOURCE_?TREE)').Count -gt 0
+    $plain = $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected -or $environment.Contains('NO_COLOR') -or $env:TERM -ieq 'dumb' -or $env:PLAIN_OUTPUT -eq '1' -or $sourceTree
+    if ($plain) {
+        Write-Host $Text -NoNewline:$NoNewline
+        return
+    }
+    $virtualTerminal = $Host.UI.PSObject.Properties['SupportsVirtualTerminal']
+    if ($null -ne $virtualTerminal -and $virtualTerminal.Value) {
+        $code = if ($Color -eq 'Red') { '1;31' } else { '1;32' }
+        $escape = [string][char]27
+        [Console]::Write($escape + '[' + $code + 'm' + $Text + $escape + '[0m')
+        if (-not $NoNewline) { [Console]::WriteLine() }
+        return
+    }
+    Write-Host $Text -NoNewline:$NoNewline -ForegroundColor $Color
+}
+
+function Read-JobsActionPrompt {
+    param([string]$Prompt)
+    Write-JobsActionLine ($Prompt + '：') Red -NoNewline
+    return (Read-Host)
+}
+
 function Invoke-JobsBuildCleanAction {
     param([string]$Directory)
     $plan = Get-JobsBuildCleanPlan $Directory
@@ -161,7 +187,7 @@ function Invoke-JobsBuildCleanAction {
     if ($plan.Paths.Count -eq 0) { Write-Host '没有可清理的构建产物。'; return }
     Write-Host '将删除以下工程内的构建产物（请先停止正在进行的构建）：'
     foreach ($path in $plan.Paths) { Write-Host ('  ' + $path) }
-    if ((Read-Host '输入 CLEAN 确认清理，其它输入取消') -cne 'CLEAN') { Write-Host '已取消，未删除任何文件。'; return }
+    if ((Read-JobsActionPrompt '输入全大写 CLEAN 并回车确认清理，其它输入或输入结束取消') -cne 'CLEAN') { Write-Host '已取消，未删除任何文件。'; return }
     # 确认后重新识别；工程或清理清单发生变化时要求重新运行。
     $fresh = Get-JobsBuildCleanPlan $plan.Root
     if ($fresh.Kind -cne $plan.Kind -or ($fresh.Paths -join "`n") -cne ($plan.Paths -join "`n")) { throw '工程或清理范围已变化，请重新运行。' }
@@ -169,7 +195,7 @@ function Invoke-JobsBuildCleanAction {
         Assert-JobsCleanPath $plan.Root $path
         Remove-JobsBuildTree $path
     }
-    Write-Host '构建产物清理完成。源码、锁文件、依赖与全局缓存保留。'
+    Write-JobsActionLine '构建产物清理完成。源码、锁文件、依赖与全局缓存保留。' Green
 }
 
 function Invoke-JobsFeature {

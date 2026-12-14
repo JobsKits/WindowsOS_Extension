@@ -28,6 +28,46 @@ function Set-FixtureFile {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
     [IO.File]::WriteAllText($path, $Content)
 }
+# 复用脚本真实的 IDE 查找和参数构造，只在最终启动处替换进程。
+function Assert-DevEcoLaunch {
+    & {
+        $ast = [Management.Automation.Language.Parser]::ParseFile($entry, [ref]$null, [ref]$null)
+        foreach ($function in $ast.EndBlock.Statements) {
+            if ($function -is [Management.Automation.Language.FunctionDefinitionAst] -and $function.Name -cin 'Find-Tool', 'Open-DevEcoProject') {
+                . ([scriptblock]::Create($function.Extent.Text))
+            }
+        }
+        $originalStudioHome = [Environment]::GetEnvironmentVariable('DEVECO_STUDIO_HOME')
+        $originalRoot = $script:Root
+        $launches = [Collections.Generic.List[object]]::new()
+        $messages = [Collections.Generic.List[string]]::new()
+        function Write-Step { param($Message) $messages.Add($Message) }
+        function Start-Process {
+            param($FilePath, $WorkingDirectory, $ArgumentList)
+            $launches.Add(@($FilePath, $WorkingDirectory, $ArgumentList))
+        }
+        try {
+            $env:DEVECO_STUDIO_HOME = Join-Path $fixture 'DevEco Studio'
+            Set-FixtureFile 'DevEco Studio/bin/devecostudio64.exe' 'fixture'
+            $launcher = Join-Path $env:DEVECO_STUDIO_HOME 'bin/devecostudio64.exe'
+            $script:Root = Join-Path $fixture '鸿蒙 & 工程'
+            $Plan = $true
+            Open-DevEcoProject
+            if ($launches.Count -ne 0 -or $messages.Count -ne 1) { throw 'DevEco 只读计划不应打开 IDE。' }
+            $Plan = $false
+            Open-DevEcoProject
+            if ($launches.Count -ne 1 -or $launches[0][0] -cne $launcher -or
+                $launches[0][1] -cne [IO.Path]::GetDirectoryName($launcher) -or
+                $launches[0][2] -cne ('"' + $script:Root + '"')) {
+                throw 'DevEco 必须使用配置的 IDE，并把完整工程路径作为单个参数传递。'
+            }
+            $script:count += 2
+        } finally {
+            [Environment]::SetEnvironmentVariable('DEVECO_STUDIO_HOME', $originalStudioHome)
+            $script:Root = $originalRoot
+        }
+    }
+}
 # 使用宿主可运行的夹具检查中文选择、已停设备、创建项顺序与精确串号。
 function Assert-DeviceRouting {
     & {
@@ -512,6 +552,9 @@ try {
     Assert-Plan @('-Project', (Join-Path $fixture 'uni-h5'), '-Kind', 'uniapp', '-Action', 'run') 0 'npm run dev:h5 -- --open'
     Assert-Plan @('-Project', (Join-Path $fixture 'android'), '-Kind', 'android', '-Action', 'export') 0 'gradle/libs.versions.toml'
     Assert-Plan @('-Project', (Join-Path $fixture 'harmony'), '-Kind', 'harmony', '-Action', 'export') 0 'entry/oh-package-lock.json5'
+    Assert-Plan @('-Project', (Join-Path $fixture 'harmony'), '-Kind', 'harmony', '-Action', 'open-deveco') 0 '用已安装的 DevEco Studio 打开当前鸿蒙工程根目录'
+    Assert-Plan @('-Project', (Join-Path $fixture 'android'), '-Kind', 'android', '-Action', 'open-deveco') 1 '请选择原生鸿蒙工程根目录'
+    Assert-DevEcoLaunch
     Assert-Plan @('-Project', (Join-Path $fixture 'web'), '-Kind', 'web', '-Action', 'automation') 0 'npm run test'
     Assert-Plan @('-Project', (Join-Path $fixture 'web'), '-Kind', 'web', '-Action', 'clean') 0 '拟清理'
     if (-not [IO.File]::Exists((Join-Path $fixture 'web/dist/index.html'))) { throw 'Clean plan modified the fixture.' }

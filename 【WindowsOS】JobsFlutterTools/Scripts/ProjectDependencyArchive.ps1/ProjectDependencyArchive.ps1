@@ -673,7 +673,7 @@ function Invoke-JobsProjectDependencyArchiveAction {
             $arguments += @('--confirm','YES')
         } elseif ((Read-JobsEnterChoiceHost '预检已通过，回车导出；任意非空输入取消') -ne '') { throw '已取消，未导出缓存。' }
         [void](Invoke-JobsSetupProcess $dart $arguments $project 3600)
-        Write-JobsSetupMessage '所选缓存层归档操作已完成；没有安装依赖或启动应用。'
+        Write-JobsSetupMessage '所选缓存层归档操作已完成；没有安装依赖或启动应用。' -Success
     } finally {
         Restore-JobsSetupEnvironment $saved
         Remove-Variable SetupLog -Scope Script -ErrorAction SilentlyContinue

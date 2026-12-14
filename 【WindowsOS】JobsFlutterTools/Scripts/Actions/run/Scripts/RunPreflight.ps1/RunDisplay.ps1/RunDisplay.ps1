@@ -45,7 +45,7 @@ namespace Jobs.RunnerDisplayV1 {
             }
             return ranges;
         }
-        static string FormatUrls(string text, bool underline, string tone) {
+        static string FormatUrls(string text, bool underline, string tone, bool sdkComparison) {
             var styles = new Dictionary<int, string>();
             var visible = new StringBuilder();
             int offset = 0;
@@ -61,7 +61,7 @@ namespace Jobs.RunnerDisplayV1 {
             visible.Append(text, offset, text.Length - offset);
             string plain = visible.ToString();
             var ranges = UrlRanges(plain);
-            string linkStyle = underline ? "\x1b[32;4m" : "\x1b[32m";
+            string linkStyle = "\x1b[" + (sdkComparison ? "94" : "32") + (underline ? ";4m" : "m");
             var active = new StringBuilder();
             var output = new StringBuilder();
             int nextRange = 0;
@@ -96,8 +96,11 @@ namespace Jobs.RunnerDisplayV1 {
             switch(label) { case "会话": return "💬"; case "依赖": return "📦"; case "警告": return "⚠️"; case "错误": return "❌"; case "构建": return "🔨"; case "运行": return "▶️"; case "下载": return "⬇️"; case "SDK": return "🧰"; default: return "📝"; }
         }
         public static string Format(string text, bool color, bool underline, string foreground) {
+            return Format(text, color, underline, foreground, false);
+        }
+        public static string Format(string text, bool color, bool underline, string foreground, bool sdkComparison) {
             if(text == null) return "";
-            if(text.IndexOf('\n')>=0 || text.IndexOf('\r')>=0) return Regex.Replace(text,@"[^\r\n]+",delegate(Match line){return Format(line.Value,color,underline,foreground);});
+            if(text.IndexOf('\n')>=0 || text.IndexOf('\r')>=0) return Regex.Replace(text,@"[^\r\n]+",delegate(Match line){return Format(line.Value,color,underline,foreground,sdkComparison);});
             string labelled=Label.Replace(text, delegate(Match match) {
                 string emoji=Emoji(match.Groups[1].Value);
                 return text.Substring(0,match.Index).TrimEnd().EndsWith(emoji,StringComparison.Ordinal) ? match.Value : emoji+" "+match.Value;
@@ -106,7 +109,7 @@ namespace Jobs.RunnerDisplayV1 {
             if (!color) return plain;
             bool error=Regex.IsMatch(plain,@"(?im)\[错误\]|\[ERROR\]|^\s*(?:❌|error\b|fail(?:ed)?\b)|Exception:");
             string tone=error ? "31" : foreground;
-            string result=FormatUrls(labelled, underline, tone);
+            string result=FormatUrls(labelled, underline, tone, sdkComparison && !error);
             return error ? "\x1b[31m"+result+"\x1b["+foreground+"m" : result;
         }
     }
@@ -134,19 +137,25 @@ function Write-JobsRunnerDisplayText {
     $color=Test-JobsRunnerDisplayColor
     $property=$Host.UI.PSObject.Properties['SupportsVirtualTerminal']
     $underline=$color-and$null-ne$property-and[bool]$property.Value
+    $comparison = (Get-Variable jobsRunnerSdkComparison -ValueOnly -ErrorAction SilentlyContinue) -eq $true
+    if ($comparison) {
+        $ForegroundColor = [ConsoleColor]::Green
+        $PSBoundParameters['ForegroundColor'] = $ForegroundColor
+    }
     $tone=if($PSBoundParameters.ContainsKey('ForegroundColor')){[int]$ForegroundColor}else{[int][Console]::ForegroundColor}
     $codes=@(30,34,32,36,31,35,33,37,90,94,92,96,91,95,93,97)
     $foreground=if($tone-ge0-and$tone-lt$codes.Count){[string]$codes[$tone]}else{'39'}
-    $display=[Jobs.RunnerDisplayV1.Formatter]::Format($text,($color-and$underline),$underline,$foreground)
+    $display=[Jobs.RunnerDisplayV1.Formatter]::Format($text,($color-and$underline),$underline,$foreground,$comparison)
     if($color-and-not$underline){
         $native=@{}
         if($PSBoundParameters.ContainsKey('BackgroundColor')){$native.BackgroundColor=$BackgroundColor}
         $normal=if($PSBoundParameters.ContainsKey('ForegroundColor')){$ForegroundColor}else{[Console]::ForegroundColor}
         if($display-match'(?im)\[错误\]|\[ERROR\]|^\s*(?:❌|error\b|fail(?:ed)?\b)|Exception:'){$normal=[ConsoleColor]::Red}
+        $linkColor=if($comparison){[ConsoleColor]::Blue}else{[ConsoleColor]::Green}
         $offset=0
         foreach ($range in [Jobs.RunnerDisplayV1.Formatter]::UrlRanges($display)) {
             if ($range[0] -gt $offset) { Microsoft.PowerShell.Utility\Write-Host $display.Substring($offset, $range[0] - $offset) -ForegroundColor $normal -NoNewline @native }
-            Microsoft.PowerShell.Utility\Write-Host $display.Substring($range[0], $range[1] - $range[0]) -ForegroundColor Green -NoNewline @native
+            Microsoft.PowerShell.Utility\Write-Host $display.Substring($range[0], $range[1] - $range[0]) -ForegroundColor $linkColor -NoNewline @native
             $offset = $range[1]
         }
         if($offset-lt$display.Length){Microsoft.PowerShell.Utility\Write-Host $display.Substring($offset) -ForegroundColor $normal -NoNewline @native}

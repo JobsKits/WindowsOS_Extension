@@ -327,9 +327,10 @@ function ConvertTo-JobsExtractorSafeMessage {
 }
 
 function Write-JobsExtractorMessage {
-    param([string]$Message)
+    param([string]$Message, [switch]$Success)
     $safe = ConvertTo-JobsExtractorSafeMessage $Message
-    Write-Host $safe
+    if ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+    else { Write-Host $safe }
     [IO.File]::AppendAllText($script:ExtractorLog, ($safe + [Environment]::NewLine), (New-Object Text.UTF8Encoding($true)))
 }
 
@@ -541,7 +542,7 @@ function Complete-JobsFlutterExtraction {
     }
     $zip = $directory + '.zip'
     Compress-JobsExtractorDirectory $directory $zip
-    Write-JobsExtractorMessage ('✔ ZIP 已完成并校验：' + $zip)
+    Write-JobsExtractorMessage ('✔ ZIP 已完成并校验：' + $zip) -Success
     $answer = Read-JobsEnterChoiceHost '是否删除原始提取目录？直接回车 = 不删除；任意字符再回车 = 删除'
     if ($null -eq $answer) { throw '输入已关闭，提取目录和 ZIP 保留。' }
     if ($answer.Length -eq 0) {
@@ -591,7 +592,7 @@ function Invoke-JobsFlutterDependencyAction {
     }
     if ($result.ExitCode -ne 0) { throw ('提取失败（退出码 ' + $result.ExitCode + '），请按上方说明处理；不会自动运行 flutter pub get。') }
     Complete-JobsFlutterExtraction $destination $result.StdOut
-    Write-JobsExtractorMessage ('✔ 完成。日志：' + $script:ExtractorLog)
+    Write-JobsExtractorMessage ('✔ 完成。日志：' + $script:ExtractorLog) -Success
 }
 
 function Invoke-JobsFeature {

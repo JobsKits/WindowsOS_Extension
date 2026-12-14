@@ -339,9 +339,10 @@ function ConvertTo-JobsImporterSafeMessage {
 }
 
 function Write-JobsImporterMessage {
-    param([string]$Message)
+    param([string]$Message, [switch]$Success)
     $safe = ConvertTo-JobsImporterSafeMessage $Message
-    Write-Host $safe
+    if ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+    else { Write-Host $safe }
     [IO.File]::AppendAllText($script:ImporterLog, ($safe + [Environment]::NewLine), (New-Object Text.UTF8Encoding($true)))
 }
 
@@ -446,7 +447,7 @@ function Invoke-JobsImporterEngine {
 function Read-JobsImporterSourceInput {
     param([string]$Prompt)
     # Console.ReadLine 保留 EOF 的 null；不能把输入结束当作空行反复重问。
-    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
     return [Console]::ReadLine()
 }
 
@@ -487,7 +488,7 @@ function Invoke-JobsFlutterDependencyImport {
             return
         }
         Invoke-JobsImporterEngine -Dart $dart -Engine $engine -Project $Directory -Source $source -PrivateOnly:$PrivateOnly
-        Write-JobsImporterMessage '导入完成；请核对结果后按需手动运行 flutter pub get。'
+        Write-JobsImporterMessage '导入完成；请核对结果后按需手动运行 flutter pub get。' -Success
     } catch {
         Write-JobsImporterMessage ('导入停止：' + $_.Exception.Message)
         throw

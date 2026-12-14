@@ -34,9 +34,9 @@
 
 `ProjectSetupLogTail.psm1` 为独立终端回退视图提供持久 UTF8 Decoder、字节 offset、128 KiB 单轮读取预算和约 20 万字符显示尾部；只读日志，完整原始文件保留。Dashboard 在 reparent 前拒绝不可见、最小化或零客户区 HWND，不能只凭 SetParent 成功就隐藏回退视图。
 
-`SetupVersion.json` 提供工具语义版本和 build；阶段事件的可选 `version` 保存真实工具版本，UI 独立小字与 tooltip 显示。`ProjectSetupDashboard.ps1/ProjectSetupDashboard.ps1` 以水平 `SplitContainer` 拖动调整里程碑 / 原生终端高度，组间使用 ASCII `>>>>>`。版本和尺寸协议见 `Tests/FlutterProjectSetupVersion.Tests.ps1`。
+`SetupVersion.json` 提供工具语义版本和 build；阶段事件的可选 `version` 保存真实工具版本，实测版本可悬停查看。系统标题栏仅显示功能名，目标项目名紧跟面板标题。右侧圆形电源键启动配置，运行中再次点击可取消本次任务。等待 fzf 选择或终端输入时显示「等待中」，总计时、平台和阶段计时同步暂停。交回程序后继续计时，动画点与时长分列。`ProjectSetupDashboard.ps1/ProjectSetupDashboard.ps1` 以水平 `SplitContainer` 拖动调整里程碑 / 原生终端高度，组间使用 ASCII `>>>>>`。版本和尺寸协议见 `Tests/FlutterProjectSetupVersion.Tests.ps1`。
 
-`upgrade-*` 动作经 `OpenCmd.ps1` 进入独立 CMD，由 `Invoke.ps1` 按当前安装选择和 release 校验。`Action.psm1` 再确认 Flutter 根目录，优先复用项目 FVM，项目没有 FVM 声明时复用先前记录的本机系统 Flutter 配置。CMD 将输入输出传给同源 Dart，直接显示每组计划、执行日志和汇总，退出码传回启动器。鸿蒙动作按已有 DevEco 路径发现 OHPM，路径只传给本轮子进程。`PackageInstaller.psm1` 随 release 明确携带 [升级入口](./DependencyUpgrade/FlutterDependencyUpgrade.dart)和 [Android 升级实现](./DependencyUpgrade/AndroidDependencyUpgrade.dart)。
+`upgrade-*` 动作经 `OpenCmd.ps1` 进入独立 CMD，由 `Invoke.ps1` 按当前安装选择和 release 校验。`Action.psm1` 再确认 Flutter 根目录，优先复用项目 FVM，项目没有 FVM 声明时复用先前记录的本机系统 Flutter 配置。CMD 将输入输出传给同源 Dart，直接显示每组计划、执行日志和汇总，退出码传回启动器。CMD 支持 ANSI 文本样式时临时启用并在退出时恢复控制台模式，确认提示整行红色加粗，成功步骤整行绿色加粗。禁色、重定向和能力不足时脚本状态显示纯文本。鸿蒙动作按已有 DevEco 路径发现 OHPM，路径只传给本轮子进程。`PackageInstaller.psm1` 随 release 明确携带 [升级入口](./DependencyUpgrade/FlutterDependencyUpgrade.dart)和 [Android 升级实现](./DependencyUpgrade/AndroidDependencyUpgrade.dart)。
 
 [ProjectDependencies.ps1](./ProjectDependencies.ps1/ProjectDependencies.ps1) 由 `ProjectSetup.psm1` 随包加载，统一实现 `pub-get` 与五个独立依赖动作：`android-dependencies`、`ohos-dependencies`、`native-dependencies`、`flutter-precache`、`web-dependencies`。`Action.psm1` 在旧 FVM 门禁之前分发这些动作；`Invoke.ps1 -Check` 仅输出计划，完全不运行 SDK / 选择器或联网写文件。完整参数、锁文件、确认、副作用与平台边界见[分层依赖准备](../README.md#分层依赖准备)。旧 Pub worker 的公开入口也委托同一内核，保持纯 Pub 语义。
 

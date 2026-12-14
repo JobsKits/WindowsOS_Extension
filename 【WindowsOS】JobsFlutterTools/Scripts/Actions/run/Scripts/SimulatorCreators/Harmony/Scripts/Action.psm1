@@ -52,30 +52,55 @@ function Invoke-JobsFzfProcess {
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = [bool]$Probe
-    $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $utf8 = New-Object Text.UTF8Encoding($false, $true)
     if ($Probe) { $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false) }
     foreach ($key in @('FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE', 'FZF_DEFAULT_COMMAND')) { [void]$start.EnvironmentVariables.Remove($key) }
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $start
+    $reader = $null
     try {
-        [void]$process.Start()
-        $outputTask = $process.StandardOutput.ReadToEndAsync()
+        # Framework 在创建子进程时用当前控制台编码初始化 stdin，恢复后再写真实输入。
+        if ($null -ne $start.PSObject.Properties['StandardInputEncoding']) {
+            $start.StandardInputEncoding = $utf8
+            [void]$process.Start()
+        } else {
+            $previousInputEncoding = [Console]::InputEncoding
+            try {
+                [Console]::InputEncoding = $utf8
+                [void]$process.Start()
+            } finally { [Console]::InputEncoding = $previousInputEncoding }
+        }
+        $reader = New-Object IO.StreamReader($process.StandardOutput.BaseStream, $utf8, $false)
+        $outputTask = $reader.ReadToEndAsync()
         $errorTask = if ($Probe) { $process.StandardError.ReadToEndAsync() } else { $null }
-        $inputWriter = New-Object IO.StreamWriter($process.StandardInput.BaseStream, (New-Object Text.UTF8Encoding($false)))
-        $inputWriter.NewLine = "`n"
-        try { foreach ($line in $InputLines) { $inputWriter.WriteLine($line) } } finally { $inputWriter.Dispose() }
+        $input = $process.StandardInput.BaseStream
+        $inputFailure = $null
+        try {
+            if ($InputLines.Count -gt 0) {
+                $bytes = $utf8.GetBytes(($InputLines -join "`n") + "`n")
+                $input.Write($bytes, 0, $bytes.Length)
+            }
+        } catch [IO.IOException] { $inputFailure = $_ }
+        finally { $input.Close() }
         if ($Probe) {
             if (-not $process.WaitForExit(10000)) {
                 $process.Kill(); $process.WaitForExit()
                 return [pscustomobject]@{ Code = 124; Lines = @(); Error = 'fzf 健康探针超时（10 秒）。' }
             }
         } else { $process.WaitForExit() }
+        $code = $process.ExitCode
+        # 选择或取消可能早于 stdin 写完，已知结束码仍需交由选择器校验返回内容。
+        if ($null -ne $inputFailure -and $code -notin @(0, 1, 130)) { throw $inputFailure }
         $output = $outputTask.GetAwaiter().GetResult()
         $errorText = if ($errorTask) { $errorTask.GetAwaiter().GetResult() } else { '' }
         $lines = @()
-        if ($output.Length -gt 0) { $lines = @($output.Replace("`r`n", "`n").TrimEnd([char]10) -split "`n") }
-        return [pscustomobject]@{ Code = $process.ExitCode; Lines = $lines; Error = $errorText }
+        if ($output.Length -gt 0) {
+            $lines = @([regex]::Split($output, '\r?\n'))
+            if ($output.EndsWith("`n")) { $lines = @($lines | Select-Object -First ($lines.Count - 1)) }
+        }
+        return [pscustomobject]@{ Code = $code; Lines = $lines; Error = $errorText }
     } finally {
+        if ($null -ne $reader) { $reader.Dispose() }
         try { if ($process.Id -gt 0 -and -not $process.HasExited) { $process.Kill(); $process.WaitForExit() } } catch { }
         $process.Dispose()
     }
@@ -88,7 +113,7 @@ function Test-JobsFzfPath {
         $version = Invoke-JobsFzfProcess $Path @('--version') -Probe
         if ($version.Code -ne 0) { return $false }
         $marker = '__JOBS_FZF_HEALTH__'
-        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
+        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
         return ($probe.Code -eq 0 -and $probe.Lines.Count -gt 0 -and $probe.Lines[-1] -ceq "P`t$marker")
     } catch [Management.Automation.PipelineStoppedException] { throw } catch { return $false }
 }
@@ -249,14 +274,17 @@ function Select-JobsFzfItems {
         $confirmKey = if ($ConfirmWithSpace) { '空格确认' } else { '回车确认' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；$confirmKey；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
-        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
+        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
         $result = Invoke-JobsFzfProcess $fzf $arguments @($rows)
         $lines = @($result.Lines)
         $query = if ($lines.Count -gt 0) { [string]$lines[0] } else { '' }
         $key = if ($lines.Count -gt 1) { [string]$lines[1] } else { '' }
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
-        if ($key -ceq 'left') { return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() } }
+        if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
+            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
+        }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($result.Code -ne 0) { throw ('fzf 选择失败，退出码：' + $result.Code) }
         $record = if ($lines.Count -eq 3) { [string]$lines[2] } else { '' }
@@ -650,6 +678,7 @@ function Select-JobsHarmonyChoice {
 function New-JobsHarmonyName {
     param([object[]]$Existing = @(), [string]$Name)
     if ($Name -and ($Name -cnotmatch '\A[A-Za-z][A-Za-z0-9_+ ]{0,63}\z' -or $Name.EndsWith(' '))) { throw '实例名须以英文字母开头，仅含英文字母、数字、空格、下划线或加号，不能以空格结尾，最多 64 字符，不支持连字符 -。' }
+    if ($Name -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') { throw '实例名不能使用 Windows 保留名。' }
     $requested = -not [string]::IsNullOrEmpty($Name)
     for ($attempt = 0; $attempt -lt 20; $attempt++) {
         if (-not $requested) { $Name = 'JobsHarmony_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '_' + [guid]::NewGuid().ToString('N').Substring(0, 6) }
@@ -658,6 +687,17 @@ function New-JobsHarmonyName {
         if ($requested) { throw ('已存在同名实例，拒绝覆盖：' + $Name) }
     }
     throw '无法生成唯一实例名，没有开始创建。'
+}
+function Read-JobsHarmonyName {
+    param([object[]]$Existing)
+    $proposed = New-JobsHarmonyName -Existing $Existing
+    while ($true) {
+        $name = Read-JobsHarmonyInput ("模拟器名称（回车使用 $proposed 并创建，Ctrl+C 取消）")
+        if ($null -eq $name) { throw '输入已结束，未创建模拟器。' }
+        if ($name.Length -eq 0) { return $proposed }
+        try { return New-JobsHarmonyName -Existing $Existing -Name $name }
+        catch { Write-Warning $_.Exception.Message }
+    }
 }
 function Invoke-JobsHarmonyInteractive {
     param([string]$Emulator, [string[]]$Arguments)
@@ -690,7 +730,7 @@ function Get-JobsHarmonyAutoPort {
     if (-not [IO.Path]::IsPathRooted($InstancePath) -or $InstancePath -match '["\x00-\x1f]') { return }
     $log = Join-Path $InstancePath 'Log/qemu.log'
     if (-not [IO.File]::Exists($log)) { return }
-    $match = Get-Content -LiteralPath $log -Tail 1024 -ErrorAction SilentlyContinue | Select-String 'listen bridge socket port ([0-9]{1,5})\s*$' | Select-Object -Last 1
+    $match = Get-Content -LiteralPath $log -Tail 1024 -Encoding UTF8 -ErrorAction SilentlyContinue | Select-String 'listen bridge socket port ([0-9]{1,5})\s*$' | Select-Object -Last 1
     if (-not $match) { return }
     $port = [int]$match.Matches[0].Groups[1].Value
     if ($port -lt 1 -or $port -gt 65535) { return }
@@ -889,7 +929,7 @@ function Write-JobsHarmonyFlutterTarget {
     $detail = if ($Startup) { "诊断：$($Startup.StandardError)" } else { '' }
     throw "新实例已保留，但未确认唯一 HDC 目标。请在 DevEco Device Manager 检查。$detail"
 }
-# 集成运行在用户选定机型与版本后直接创建并启动，桌面入口保留确认。
+# 集成运行在提交名称后直接创建并启动，桌面入口保留确认。
 function Invoke-JobsHarmonySimulatorAction {
     param([string]$Target, [string]$EmulatorBin = $env:HARMONY_EMULATOR_BIN, [string]$Name, [switch]$NoStart, [switch]$RunAfterCreate)
     if ($RunAfterCreate -and ($NoStart -or -not $env:JOBS_FLUTTER_CREATED_DEVICE_FILE)) { throw '缺少 Flutter 模拟器创建上下文或启动选项冲突。' }
@@ -898,7 +938,7 @@ function Invoke-JobsHarmonySimulatorAction {
     $script:HarmonyLicensesConfirmed = $false
     Write-JobsEnterChoiceText ('Jobs 新建 Harmony 模拟器 · 来源：' + $PSScriptRoot) -ForegroundColor Cyan
     Write-JobsEnterChoiceText '仅支持 x64 Windows 10 / 11 物理机；缺少兼容工具时从 SDL 镜像免登录下载 CLT 6.1.1.280（约 2.60 GB）。'
-    $steps = if ($RunAfterCreate) { '选择机型和系统后直接创建并启动。' } else { '创建和启动分别按空格确认，Esc / Ctrl+C 取消。' }
+    $steps = if ($RunAfterCreate) { '选定机型和系统后可输入模拟器名称，直接回车使用默认名。提交名称即创建并启动。' } else { '创建和启动分别按空格确认，Esc / Ctrl+C 取消。' }
     Write-JobsEnterChoiceText ('检查并按需安装工具依赖到独立目录；健康工具直接复用。缺镜像时读取官方清单，按实际清单选择镜像。' + $steps + '键盘选择器缺失时沿当前流程准备 fzf。')
     Write-JobsEnterChoiceText '华为官网下载工具需登录；SDL 是工具包的替代下载源，不含系统镜像。下载或启动前展示随附许可原文，回车表示本人同意；非空输入取消。不覆盖旧实例、不改系统代理或持久 PATH；仅当前流程刷新所需工具搜索路径。'
     Write-JobsEnterChoiceText '手机等模拟器受官方中国大陆使用区域限制；需要账号授权的镜像请在 DevEco Studio 操作，不绕过限制。'
@@ -926,7 +966,8 @@ function Invoke-JobsHarmonySimulatorAction {
         }
         $image = @($check.Images | Where-Object { $_.Label -ceq $selected })
         if ($image.Count -ne 1) { throw '镜像选择不唯一，停止。' }
-        $nameValue = New-JobsHarmonyName -Existing $check.Instances -Name $Name
+        $nameValue = if ($RunAfterCreate -and -not $Name) { Read-JobsHarmonyName $check.Instances }
+                     else { New-JobsHarmonyName -Existing $check.Instances -Name $Name }
         $arguments = @('-create', $nameValue, '-deviceType', $image[0].DeviceType, '-osVersion', $image[0].OsVersion)
         Write-JobsHarmonyMessage ('即将创建：' + $nameValue + '；镜像：' + $selected)
         Write-JobsHarmonyMessage '实例与镜像路径沿用 DevEco 既有配置；机型使用官方最新默认模板。'

@@ -335,6 +335,8 @@ foreach ($package in $packages) {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '永久删除包只覆盖原生安装器及确认入口。' }
         } elseif ($package.Id -ceq 'frontend-tools' -and $package.Name -ceq 'JobsFrontendTools') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,Manage.ps1,SelectionPanel.psm1,ManagementWorker.ps1') { throw '前端工具包的分项管理覆盖必须与固定白名单一致。' }
+        } elseif ($package.Id -ceq 'mermaid-export' -and $package.Name -ceq 'JobsMermaidExporter') {
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1') { throw 'Mermaid 只覆盖菜单安装、桌面与文档入口和面板词库。' }
         } elseif ($package.Id -ceq 'file-volumes' -and $package.Name -ceq 'JobsFileVolumes') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '分卷包只覆盖原生安装器及精确选择清单入口。' }
         } elseif ($package.Id -ceq 'open-git-remote' -and $package.Name -ceq 'JobsGitRemoteOpener') {

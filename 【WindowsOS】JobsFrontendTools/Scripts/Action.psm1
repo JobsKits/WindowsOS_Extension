@@ -6,7 +6,7 @@ function Invoke-JobsFeature {
     param(
         [Parameter(Mandatory = $true)][string]$Target,
         [Parameter(Mandatory = $true)][ValidateSet('rn', 'android', 'harmony', 'web', 'uniapp')][string]$Kind,
-        [Parameter(Mandatory = $true)][ValidateSet('run', 'configure', 'build', 'pull', 'export', 'import', 'upgrade', 'automation', 'doctor', 'clean')][string]$Action,
+        [Parameter(Mandatory = $true)][ValidateSet('run', 'configure', 'build', 'pull', 'export', 'import', 'upgrade', 'automation', 'doctor', 'clean', 'open-deveco')][string]$Action,
         [string]$ContextMenuTitle
     )
     $script = Join-Path (Split-Path -Parent $PSScriptRoot) 'Support/JobsFrontendTools.ps1'

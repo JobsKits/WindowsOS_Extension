@@ -326,13 +326,98 @@ function Get-JobsSetupBrowserVersion {
  }
  return '浏览器未检测'
 }
+# Flutter 先找 latest，再找版本目录；引导工具的 jobs-* 目录仅供安装器使用。
+function Find-JobsSetupAvdManager {
+ param([string]$Sdk)
+ $parent = Join-Path $Sdk 'cmdline-tools'
+ $latest = Join-Path $parent 'latest/bin/avdmanager.bat'
+ if ([IO.File]::Exists($latest)) { return $latest }
+ $versions = @(Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue |
+     Where-Object { $_.Name -match '^\d+(?:\.\d+){0,2}$' } |
+     Sort-Object { if ($_.Name.Contains('.')) { [version]$_.Name } else { [version]($_.Name + '.0') } } -Descending)
+ foreach ($version in $versions) {
+     $file = Join-Path $version.FullName 'bin/avdmanager.bat'
+     if ([IO.File]::Exists($file)) { return $file }
+ }
+ $legacy = Join-Path $Sdk 'tools/bin/avdmanager.bat'
+ if ([IO.File]::Exists($legacy)) { return $legacy }
+}
+
+function Test-JobsSetupAndroidImage {
+ param([string]$Sdk, [string]$Id)
+ $root = Join-Path $Sdk ($Id.Replace(';', [IO.Path]::DirectorySeparatorChar))
+ foreach ($file in @('package.xml', 'system.img')) {
+     $info = [IO.FileInfo](Join-Path $root $file)
+     if (-not $info.Exists -or $info.Length -eq 0) { return $false }
+ }
+ return $true
+}
+
+function Initialize-JobsSetupAndroidEmulator {
+ param([string]$Project, [string]$Sdk, [string]$Java, [string]$Tools, [string]$Listing, $Support)
+ try { $abi = &$Support { Get-JobsAndroidArchitecture } }
+ catch {
+     Write-JobsSetupMessage ('模拟器组件不适用于此宿主，继续准备 Android 真机工具：' + $_.Exception.Message)
+     return
+ }
+ $images = @(&$Support { param($l,$a) Get-JobsAndroidImages $l $a } $Listing $abi |
+     Where-Object { $_ -cmatch '^system-images;android-\d+;google_apis_playstore;' })
+ if (-not $images.Count) { throw ('Android SDK 稳定目录没有 Flutter 可创建的 Google Play 整数 API 镜像：' + $abi) }
+ $image = $images | Where-Object { Test-JobsSetupAndroidImage $Sdk $_ } | Select-Object -First 1
+ $packages = @()
+ if (-not (Find-JobsSetupAvdManager $Sdk)) { $packages += 'cmdline-tools;latest' }
+ if (-not $image) { $image = $images[0]; $packages += $image }
+ if ($packages.Count) {
+     Write-JobsSetupMessage ('补齐 Flutter 模拟器组件：' + ($packages -join ', ') + '。系统镜像可能下载数 GB。')
+     &$Support { param($s,$j,$t,$p) Invoke-JobsAndroidTool $j $t 'sdkmanager' (@(('--sdk_root='+$s),'--install') + $p) -Interactive } $Sdk $Java $Tools $packages
+ }
+ $manager = Find-JobsSetupAvdManager $Sdk
+ if (-not $manager) { throw '安装后 Flutter 仍无法定位 avdmanager.bat。' }
+ if (-not (Test-JobsSetupAndroidImage $Sdk $image)) { throw ('Android 系统镜像复检失败：' + $image) }
+ $previousJava = $env:JAVA_HOME
+ try {
+     $env:JAVA_HOME = Split-Path -Parent (Split-Path -Parent $Java)
+     $devices = Invoke-JobsSetupProcess $manager @('list','device','-c') $Project 30
+     if ($devices.StdOut -notmatch '(?m)^\s*pixel(?:_xl)?\s*$') { throw 'avdmanager 未列出 Flutter 默认使用的 Pixel 设备定义。' }
+ } finally { $env:JAVA_HOME = $previousJava }
+ &$Support { param($s,$j,$t) Repair-JobsAndroidComponents $s $j $t } $Sdk $Java $Tools
+ Write-JobsSetupMessage ('Android Emulator 与 avdmanager 已复检，Flutter 可用镜像：' + $image)
+}
+
+function Get-JobsSetupAndroidSdk {
+ param([string]$Project, $Support)
+ $projectSdk = $null
+ $local = Join-Path $Project 'android/local.properties'
+ if ([IO.File]::Exists($local) -and [IO.File]::ReadAllText($local) -match '(?m)^\s*sdk\.dir\s*=\s*(.+)$') {
+     $projectSdk = [regex]::Replace($Matches[1].Trim(), '\\([\\:=#! ])', '$1')
+ }
+ if ($env:APPDATA) {
+     $settings = Join-Path $env:APPDATA '.flutter_settings'
+     if ([IO.File]::Exists($settings)) {
+         $config = [IO.File]::ReadAllText($settings) | ConvertFrom-Json
+         $entry = $config.PSObject.Properties['android-sdk']
+         if ($entry -and $entry.Value) {
+             $flutterSdk = [string]$entry.Value
+             Assert-JobsSetupDirectory $flutterSdk
+             if ($projectSdk) {
+                 Assert-JobsSetupDirectory $projectSdk
+                 if ([IO.Path]::GetFullPath($projectSdk).TrimEnd('\','/') -ine [IO.Path]::GetFullPath($flutterSdk).TrimEnd('\','/')) {
+                     throw ('Flutter 的 android-sdk 与工程 sdk.dir 不一致，请先统一路径。Flutter：' + $flutterSdk + '；工程：' + $projectSdk)
+                 }
+             }
+             return $flutterSdk
+         }
+     }
+ }
+ if ($projectSdk) { return $projectSdk }
+ return &$Support { Get-JobsAndroidSdk }
+}
+
 # 官方 Android 工具内核补齐平台、build-tools、NDK/CMake；许可交给本人确认。
 function Initialize-JobsSetupAndroid {
  param([string]$Project,$Flutter,$Java,[string]$Fzf)
  $support=Import-Module (Join-Path ${script:JobsLayoutProjectSetupRunRoot} 'Actions/android-support/Scripts/Action.psm1') -PassThru -DisableNameChecking
- $sdk=&$support{Get-JobsAndroidSdk}
- $local=Join-Path $Project 'android/local.properties'
- if([IO.File]::Exists($local)-and[IO.File]::ReadAllText($local)-match'(?m)^\s*sdk\.dir\s*=\s*(.+)$'){$sdk=[regex]::Replace($Matches[1].TrimEnd("`r"),'\\([\\:=#! ])','$1')}
+ $sdk = Get-JobsSetupAndroidSdk $Project $support
  Assert-JobsSetupDirectory $sdk;[void][IO.Directory]::CreateDirectory($sdk)
  $env:ANDROID_HOME=$sdk;$env:ANDROID_SDK_ROOT=$sdk
  $toolJava=$Java.Java
@@ -356,6 +441,7 @@ function Initialize-JobsSetupAndroid {
  &$support{param($s,$j,$t,$p)Invoke-JobsAndroidTool $j $t 'sdkmanager' (@(('--sdk_root='+$s),'--install')+$p) -Interactive}$sdk $toolJava $tools $packages
  foreach($path in @('platform-tools/adb.exe',('platforms/android-'+$api+'/android.jar'),('build-tools/'+$build+'/aapt2.exe'))){if(-not[IO.File]::Exists((Join-Path $sdk $path))){throw('Android 组件复检失败：'+$path)}}
  foreach($package in $packages){if($package.StartsWith('ndk;')){$required=Join-Path $sdk ('ndk/'+$package.Substring(4)+'/ndk-build.cmd')}elseif($package.StartsWith('cmake;')){$required=Join-Path $sdk ('cmake/'+$package.Substring(6)+'/bin/cmake.exe')}else{continue};if(-not[IO.File]::Exists($required)){throw('Android 原生组件复检失败：'+$package)}}
+ Initialize-JobsSetupAndroidEmulator $Project $sdk $toolJava $tools $listing $support
  Set-JobsSetupLocalProperty $Project 'sdk.dir' $sdk
  Write-JobsSetupMessage ('Android SDK 已准备：'+$sdk+'；组件：'+($packages-join', '))
  $versions=@(('Android API '+(Get-JobsSetupPropertyValue (Join-Path $sdk ('platforms/android-'+$api+'/source.properties')) 'AndroidVersion.ApiLevel')),('Build Tools '+(Get-JobsSetupPropertyValue (Join-Path $sdk ('build-tools/'+$build+'/source.properties')) 'Pkg.Revision')),('platform-tools '+(Get-JobsSetupPropertyValue (Join-Path $sdk 'platform-tools/source.properties') 'Pkg.Revision')))
@@ -393,7 +479,7 @@ function Initialize-JobsSetupPlatform {
    Set-JobsSetupProgress platform.tools done '浏览器本地文件版本已读取' -Version (Get-JobsSetupBrowserVersion)
    Set-JobsSetupProgress platform.licenses skipped '浏览器许可沿官方安装器'
   }
-  Ohos{[void](Initialize-JobsSetupOhos $Project $Fzf);Set-JobsSetupProgress platform.licenses skipped '鸿蒙许可沿现有 DevEco 工具链，本人处理'}
+  Ohos{Set-JobsSetupProgress platform.licenses done '已完成所选鸿蒙工具链的许可检查'}
   default{throw '未选择受支持的平台。'}
  }
  Invoke-JobsDependencyPrecache $Project $Flutter $Platform
@@ -420,12 +506,13 @@ function New-JobsSetupAvd {
   if($null-eq$image){return}
   $device=Select-JobsSetupChoice $Fzf '选择 Android 机型' $devices -Back
   if($null-eq$device){continue}
+  $avdHome=&$Support{Get-JobsAndroidAvdHome}
+  $name=Invoke-JobsSetupDecision '输入模拟器名称，回车使用默认名并创建' {
+   &$Support{param($d,$i,$n,$h)Read-JobsAndroidAvdName $d $i $n $h}$device $image $names $avdHome
+  } run.device
   Set-JobsSetupProgress run.device waiting '请本人阅读镜像 SDK 许可；不自动回答 yes'
   &$Support{param($s,$j,$t)Invoke-JobsAndroidTool $j $t 'sdkmanager' @(('--sdk_root='+$s),'--licenses') -Interactive}$sdk $java $tools
   &$Support{param($s,$j,$t,$i)Invoke-JobsAndroidTool $j $t 'sdkmanager' @(('--sdk_root='+$s),'--install',$i) -Interactive}$sdk $java $tools $image
-  $avdHome=&$Support{Get-JobsAndroidAvdHome}
-  $name=&$Support{param($d,$i,$n,$h)New-JobsAndroidAvdName $d $i $n $h}$device $image $names $avdHome
-  if((Read-JobsSetupInput ('回车创建并启动新 AVD '+$name+'；其它输入取消') run.device)-ne''){throw '已取消创建；已下载组件保留。'}
   &$Support{param($j,$t,$n,$i,$d)[void](Invoke-JobsAndroidTool $j $t 'avdmanager' @('create','avd','--name',$n,'--package',$i,'--device',$d) -InputText "no`n")}$java $tools $name $image $device
   &$Support{param($s,$n)Start-JobsAndroidAvd $s $n}$sdk $name
   return
@@ -497,18 +584,47 @@ function Test-JobsSetupAppStarted {
  param([string]$AppId,$Event)
  return (-not[string]::IsNullOrWhiteSpace($AppId)-and$Event-is[pscustomobject]-and$null-ne$Event.PSObject.Properties['event']-and$Event.event-ceq'app.started'-and$null-ne$Event.PSObject.Properties['params']-and$Event.params-is[pscustomobject]-and$null-ne$Event.params.PSObject.Properties['appId']-and$Event.params.appId-is[string]-and$Event.params.appId-ceq$AppId)
 }
+# 仅运行所选 SDK 的对应 validator，设备连接留到用户选择启动时。
+function Invoke-JobsSetupScopedDoctor {
+ param([string]$Project,$Flutter,[string]$Platform)
+ $key = $Platform.ToLowerInvariant()
+ if ($key -cnotin @('android','windows','web','ohos')) { throw ('不支持的体检目标：'+$Platform) }
+ if ($key -ceq 'ohos') {
+  $receipt = Get-Content -LiteralPath (Get-JobsSetupHarmonyRecordPath $Project) -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+  if ($receipt.Project -ine $Project -or $receipt.FlutterSdk -ine $Flutter.Root) { throw '当前 SDK 与本项目鸿蒙环境回执不符，请重新准备。' }
+ }
+ $module = Import-Module (Join-Path ${script:JobsLayoutProjectSetupRunRoot} 'Actions/run/Scripts/Action.psm1') -PassThru -DisableNameChecking
+ $scopeFile = Join-Path $module.ModuleBase 'RunPreflight.ps1/DoctorScope.dart'
+ & $module {
+  param($p,$sdk,$key,$scope)
+  $packages = Join-Path $sdk.Root 'packages/flutter_tools/.dart_tool/package_config.json'
+  $environment = @{FLUTTER_ROOT=$sdk.Root;PATH=((Join-Path $sdk.Root 'bin')+[IO.Path]::PathSeparator+$env:PATH)}
+  $output = Invoke-JobsRunnerReadOnlyTool $sdk.Dart @('--disable-dart-dev',('--packages='+$packages),$scope,$key) $p 60 -AllowedExitCodes @(0,1) -Environment $environment
+  $sections = ConvertFrom-JobsRunnerDoctorScope $output
+  if ($key -cne 'ohos' -and $sdk.Mode -ceq 'fvm') {
+   $context = Get-JobsRunnerSdkContext $sdk.Flutter $p
+   $actual = ($output | ConvertFrom-Json).base.frameworkVersion
+   if ($context.DeclaredFlutter -cmatch '^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.+-]+)?$' -and $actual -cne $context.DeclaredFlutter) { throw ('实际 Flutter 与项目固定版本 '+$context.DeclaredFlutter+' 不一致，请重新配置。') }
+  }
+  if ($key -ceq 'ohos') {
+   Assert-JobsRunnerHarmonyTools $sdk.Flutter $p $sdk.Dart (Join-Path $sdk.Root 'bin/cache/flutter_tools.snapshot') $sections
+  } else {
+   Assert-JobsRunnerProjectPackages $p -Flutter $sdk.Flutter
+   Assert-JobsRunnerDoctorSection $sections $key
+  }
+ } $Project $Flutter $key $scopeFile
+}
 # 一键配置沿用独立运行器体检，不能仅展示 Readiness 后继续启动。
 function Invoke-JobsSetupRunPreflight {
  param([string]$Project,$Flutter,[string]$Platform)
+ if($Platform){Invoke-JobsSetupScopedDoctor $Project $Flutter $Platform;return}
  $module=Import-Module (Join-Path ${script:JobsLayoutProjectSetupRunRoot} 'Actions/run/Scripts/Action.psm1') -PassThru -DisableNameChecking
  &$module {
   param($Project,$Flutter,$Platform)
   if([string]::IsNullOrWhiteSpace($Platform)-and(Get-Command Reset-JobsRunnerPreflightDisplay -CommandType Function -ErrorAction SilentlyContinue)){Reset-JobsRunnerPreflightDisplay}
   $report=Get-JobsRunnerPreflight $Flutter.Flutter $Project
   Write-JobsRunnerPreflight $report $Flutter.Flutter $Project
-  if([string]::IsNullOrWhiteSpace($Platform)){Assert-JobsRunnerPreflight $report;return}
-  $target=if($Platform-ceq'windows'){'windows-x64'}elseif($Platform-ceq'web'){'web-javascript'}elseif($Platform-ceq'ohos'){'ohos-arm64'}else{$Platform}
-  Assert-JobsRunnerPreflight $report $target
+  Assert-JobsRunnerPreflight $report
  } $Project $Flutter $Platform
 }
 # 真实启动验证后保留运行与 r/R/q 控制；未见 app.started 绝不标为成功。
@@ -516,7 +632,7 @@ function Invoke-JobsSetupRunVerification {
  param([string]$Project,$Flutter,[string]$Fzf,[string]$Platform,[string[]]$PreparedBuildArguments)
  $choice=Select-JobsSetupChoice $Fzf '最终运行阶段' @('实际编译安装并启动验证（推荐）','仅完成环境准备，本次不运行应用')
  if($choice.StartsWith('仅完成')){Set-JobsSetupProgress run.launch skipped '用户选择只准备';Set-JobsSetupProgress run.started skipped '未运行应用，不能宣称已可运行';return}
- Invoke-JobsSetupRunPreflight $Project $Flutter
+ Invoke-JobsSetupRunPreflight $Project $Flutter $Platform
  $device=Select-JobsSetupDevice $Project $Flutter $Fzf $Platform
  if($PreparedBuildArguments){$arguments=@('run','--machine','-d',$device)+@($PreparedBuildArguments | Select-Object -Skip 2)}else{$arguments=Get-JobsSetupRunArguments $Project $Fzf $device $Platform}
  Set-JobsSetupProgress run.launch waiting '即将编译并安装到所选目标，需本人确认'

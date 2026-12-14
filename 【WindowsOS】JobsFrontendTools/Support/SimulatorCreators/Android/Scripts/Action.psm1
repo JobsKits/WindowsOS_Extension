@@ -211,7 +211,7 @@ function Read-JobsAndroidChoice {
 function Read-JobsAndroidInput {
     param([string]$Prompt)
     # Console.ReadLine 能区分 EOF 与真正回车，重定向 / 无交互时不执行默认动作。
-    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
     $answer = [Console]::ReadLine()
     if ($null -eq $answer) { throw '输入已结束，停止操作。' }
     return $answer

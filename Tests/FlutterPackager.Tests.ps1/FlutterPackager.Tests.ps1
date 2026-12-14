@@ -305,7 +305,12 @@ $action = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -Di
 $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 $script:assertions = 0
 function Assert-Packager { param([bool]$Condition, [string]$Message); if (-not $Condition) { throw ('FAIL: ' + $Message) }; $script:assertions++ }
-function Assert-PackagerThrows { param([scriptblock]$Body, [string]$Message); $threw = $false; try { & $Body | Out-Null } catch { $threw = $true }; Assert-Packager $threw $Message }
+function Assert-PackagerThrows {
+    param([scriptblock]$Body, [string]$Message, [string]$ExpectedError)
+    $failure = $null
+    try { & $Body | Out-Null } catch { $failure = $_ }
+    Assert-Packager ($null -ne $failure -and (-not $ExpectedError -or $failure.Exception.Message.Contains($ExpectedError))) $Message
+}
 $temporaryBase = [IO.Path]::GetTempPath()
 if ([IO.Directory]::Exists('/private/tmp')) { $temporaryBase = '/private/tmp' }
 $temporary = Join-Path $temporaryBase ('JobsFlutterPackage-' + [guid]::NewGuid().ToString('N'))
@@ -343,9 +348,12 @@ try {
     $release = Join-Path $temporary 'release'
     & $installer { param($Path, $Destination) New-JobsPackageRelease -PackagePath $Path -Destination $Destination } $package $release | Out-Null
     $plan = @(& $installer { param($Manifest, $Release) Get-JobsPackageRegistryPlan -Manifest $Manifest -ReleasePath $Release -PowerShellPath 'powershell.exe' } $manifest $release)
-    Assert-Packager ($plan.Count -eq 4) '三个动态目录上下文与独立 CLSID'
-    Assert-Packager (@($plan | Where-Object { $_.Key -match '\\shell\\' }).Count -eq 0) '不注册全目录静态 verb'
-    Assert-Packager ($plan[3].InProcServer -eq (Join-Path $release 'bin/JobsFlutterPackagerContextMenu.dll')) '独立 DLL 不覆盖运行包'
+    $expectedHandlers = @('Directory', 'Directory\Background', 'Drive', 'lnkfile') | ForEach-Object {
+        'Software\Classes\' + $_ + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.flutter-package'
+    }
+    $server = @($plan | Where-Object { $_.Key -ceq 'Software\Classes\CLSID\{64A7C5BE-E031-4E89-A2D7-75C3F62B1AC9}' })
+    Assert-Packager ($plan.Count -eq 5 -and $server.Count -eq 1 -and @($expectedHandlers | Where-Object { $_ -cnotin $plan.Key }).Count -eq 0) '四个动态上下文与独立 CLSID'
+    Assert-Packager ($server[0].InProcServer -eq (Join-Path $release 'bin/JobsFlutterPackagerContextMenu.dll')) '独立 DLL 不覆盖运行包'
     foreach ($name in @('ContextMenu.cpp', 'FlutterProject.h', 'ContextMenu.def', 'Build.ps1', 'OpenCmd.ps1')) {
         Assert-Packager (Test-Path -LiteralPath (Join-Path $release ('Scripts/' + $name)) -PathType Leaf) ('独立 release 完整：' + $name)
     }
@@ -411,16 +419,25 @@ try {
     Assert-PackagerThrows { & $action { param($Path) Get-JobsPackagerArtifacts -Project $Path -Type 'apk' -Mode 'profile' -Flavor 'demo' -StartedUtc ([DateTime]::UtcNow) } $project } '空产物不能成功'
     & $action {
         $script:Calls = @()
-        function script:Select-JobsPackagerChoice { param($Title, $Choices) return 'iOS' }
+        $script:PlatformSelection = @{ Action = 'selected'; Items = @('iOS') }
+        function script:Select-JobsFzfItems {
+            param($Title, $Items, $State)
+            if ($Title -cne '选择打包平台' -or $Items -cnotcontains 'iOS') { throw '平台夹具未获得预期的 iOS 入口。' }
+            return $script:PlatformSelection
+        }
     }
-    Assert-PackagerThrows { & $action { param($Path) Invoke-JobsFlutterPackageAction $Path } $project } '实际平台流程的 iOS 选择停止'
+    Assert-PackagerThrows { & $action { param($Path) Invoke-JobsFlutterPackageAction $Path } $project } '实际平台流程的 iOS 选择停止' 'Windows 无法构建 iOS'
     Assert-Packager (@(& $action { $script:Calls }).Count -eq 0) 'iOS 不触发 pub get 或 build'
-    & $action { function script:Select-JobsPackagerChoice { param($Title, $Choices) return $null } }
+    & $action { $script:PlatformSelection = @{ Action = 'selected'; Items = @('injected') } }
+    Assert-PackagerThrows { & $action { param($Path) Invoke-JobsFlutterPackageAction $Path } $project } '未知平台不得进入构建' '无效打包平台'
+    & $action { $script:PlatformSelection = @{ Action = 'cancel'; Items = @() } }
     & $action { param($Path) Invoke-JobsFlutterPackageAction $Path } $project
     Assert-Packager (@(& $action { $script:Calls }).Count -eq 0) '取消平台不触发构建'
-    # 真正调用假 fzf 进程，核对可见选择、取消、健康失败和配置隔离。
+    # CI 非交互终端检查入口防护；独立探针运行真实的 stdin/stdout 字节链路。
     $selector = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
-    Assert-PackagerThrows { & $selector { function script:Find-JobsExecutable { param($Name, $Candidates) return $null }; Select-JobsPackagerChoice '平台' @('Android', 'iOS') } } '缺 fzf 明确停止'
+    if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+        Assert-PackagerThrows { & $selector { Select-JobsFzfItems '平台' @('Android', 'iOS') } } '无交互终端停止且不准备依赖' '键盘菜单需要完整交互终端'
+    }
     $fakeFzf = Join-Path $temporary 'fake-fzf'
     $fzfBody = @'
 #!/bin/sh
@@ -429,7 +446,9 @@ if [ "$1" = '--version' ]; then
     exit "${JOBS_FAKE_FZF_HEALTH:-0}"
 fi
 if [ -n "$FZF_DEFAULT_OPTS" ] || [ -n "$FZF_DEFAULT_OPTS_FILE" ]; then exit 8; fi
-printf '%s\n' "$JOBS_FAKE_FZF_CHOICE"
+IFS= read -r first
+if [ "$1" = '--filter' ]; then printf '%s\n' "$first"; exit 0; fi
+printf '%s\n' "$first"
 exit "${JOBS_FAKE_FZF_EXIT:-0}"
 '@
     if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
@@ -445,8 +464,10 @@ class FzfFixture {
         }
         if (!String.IsNullOrEmpty(Environment.GetEnvironmentVariable("FZF_DEFAULT_OPTS")) ||
             !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("FZF_DEFAULT_OPTS_FILE"))) return 8;
-        Console.In.ReadToEnd();
-        Console.WriteLine(Environment.GetEnvironmentVariable("JOBS_FAKE_FZF_CHOICE"));
+        Console.InputEncoding = new System.Text.UTF8Encoding(false, true);
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false, true);
+        Console.WriteLine(Console.ReadLine());
+        if (args.Length > 0 && args[0] == "--filter") return 0;
         return Int32.Parse(Environment.GetEnvironmentVariable("JOBS_FAKE_FZF_EXIT"));
     }
 }
@@ -460,7 +481,6 @@ class FzfFixture {
         [IO.File]::WriteAllText($fakeFzf, $fzfBody, (New-Object Text.UTF8Encoding($false)))
         & /bin/chmod 700 $fakeFzf
     }
-    & $selector { param($File) $script:FzfFixture = $File; function script:Find-JobsExecutable { param($Name, $Candidates) return $script:FzfFixture } } $fakeFzf
     $savedFzfOptions = $env:FZF_DEFAULT_OPTS
     $savedFzfFile = $env:FZF_DEFAULT_OPTS_FILE
     try {
@@ -468,23 +488,22 @@ class FzfFixture {
         $env:FZF_DEFAULT_OPTS_FILE = 'untrusted-options'
         $env:JOBS_FAKE_FZF_HEALTH = '0'
         $env:JOBS_FAKE_FZF_EXIT = '0'
-        $env:JOBS_FAKE_FZF_CHOICE = 'Android'
-        Assert-Packager ((& $selector { Select-JobsPackagerChoice '平台' @('Android', 'iOS') }) -ceq 'Android') 'fzf 仅返回提供的单项，并隔离用户 execute 配置'
-        Assert-Packager ($env:FZF_DEFAULT_OPTS -ceq '--bind=enter:execute(unsafe)' -and $env:FZF_DEFAULT_OPTS_FILE -ceq 'untrusted-options') '选择后恢复 fzf 配置'
-        $env:JOBS_FAKE_FZF_CHOICE = 'OpenHarmony'
         $consoleEncoding = [Console]::OutputEncoding.CodePage
-        Assert-Packager ((& $selector { Select-JobsPackagerChoice '平台' @('Android', 'iOS', 'OpenHarmony') }) -ceq 'OpenHarmony') 'fzf UTF-8 支持中文 OpenHarmony 平台名'
-        Assert-Packager ([Console]::OutputEncoding.CodePage -eq $consoleEncoding) 'fzf 选择后恢复终端输出编码'
-        $env:JOBS_FAKE_FZF_CHOICE = 'injected'
-        Assert-PackagerThrows { & $selector { Select-JobsPackagerChoice '平台' @('Android', 'iOS') } } '拒绝选择清单外的返回值'
+        $result = & $selector { param($File) Invoke-JobsFzfProcess $File @() @('OpenHarmony 鸿蒙') -Probe } $fakeFzf
+        Assert-Packager ($result.Code -eq 0 -and $result.Lines.Count -eq 1 -and $result.Lines[0] -ceq 'OpenHarmony 鸿蒙') '真实 fzf 传输保留 UTF-8 候选并隔离用户配置'
+        Assert-Packager ($env:FZF_DEFAULT_OPTS -ceq '--bind=enter:execute(unsafe)' -and $env:FZF_DEFAULT_OPTS_FILE -ceq 'untrusted-options') '探针不修改父进程 fzf 配置'
+        Assert-Packager ([Console]::OutputEncoding.CodePage -eq $consoleEncoding) '探针保留终端输出编码'
         $env:JOBS_FAKE_FZF_EXIT = '130'
-        Assert-Packager ($null -eq (& $selector { Select-JobsPackagerChoice '平台' @('Android', 'iOS') })) 'fzf Esc / Ctrl+C 取消'
+        $result = & $selector { param($File) Invoke-JobsFzfProcess $File @() @('Android') -Probe } $fakeFzf
+        Assert-Packager ($result.Code -eq 130) '真实进程保留 fzf 取消退出码'
+        Assert-Packager ((& $selector { param($File) Test-JobsFzfPath $File } $fakeFzf)) '完整平台选择能力探针通过'
         $env:JOBS_FAKE_FZF_HEALTH = '3'
-        Assert-PackagerThrows { & $selector { Select-JobsPackagerChoice '平台' @('Android', 'iOS') } } '不健康 fzf 不进入选择'
+        Assert-Packager (-not (& $selector { param($File) Test-JobsFzfPath $File } $fakeFzf)) '不健康 fzf 不进入选择'
+        Assert-Packager (-not (& $selector { param($File) Test-JobsFzfPath ($File + '.missing') } $fakeFzf)) '缺失 fzf 未通过健康检查'
     } finally {
         $env:FZF_DEFAULT_OPTS = $savedFzfOptions
         $env:FZF_DEFAULT_OPTS_FILE = $savedFzfFile
-        foreach ($name in @('JOBS_FAKE_FZF_HEALTH', 'JOBS_FAKE_FZF_EXIT', 'JOBS_FAKE_FZF_CHOICE')) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
+        foreach ($name in @('JOBS_FAKE_FZF_HEALTH', 'JOBS_FAKE_FZF_EXIT')) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
     }
 
     # OpenHarmony 使用真实假工具进程，保留 SDK 选择、环境配置、能力检查及产物验证。
@@ -701,11 +720,19 @@ class HarmonyTool {
         & $harmony {
             $script:MenuCalls = @()
             $script:MenuBuild = ''
-            function script:Select-JobsPackagerChoice {
-                param($Title, $Choices)
-                $script:MenuCalls += ($Choices -join '|')
-                if ($Title -ceq '选择打包平台') { return 'OpenHarmony' }
-                return 'HAP + APP'
+            $script:CancelProduct = $false
+            function script:Select-JobsFzfItems {
+                param($Title, $Items, [switch]$Child, [switch]$ConfirmWithSpace, $State)
+                $script:MenuCalls += ($Items -join '|')
+                if ($Title -ceq '选择打包平台') { return @{ Action = 'selected'; Items = @('OpenHarmony') } }
+                if ($Title -ceq '选择构建产物' -and $Child) {
+                    if ($script:CancelProduct) { return @{ Action = 'cancel'; Items = @() } }
+                    return @{ Action = 'selected'; Items = @('HAP + APP') }
+                }
+                if ($Child -and $ConfirmWithSpace -and $Items.Count -eq 1 -and $Title.Contains('HAP + APP')) {
+                    return @{ Action = 'selected'; Items = @($Items[0]) }
+                }
+                throw ('未识别的打包选择步骤：' + $Title)
             }
             function script:Invoke-JobsPackagerHarmonyBuild { param($Project, $Type) $script:MenuBuild = $Type }
         }
@@ -714,7 +741,7 @@ class HarmonyTool {
         Assert-Packager ($menuCalls[0] -ceq 'Android|iOS|OpenHarmony') '单一菜单的 fzf 平台列表追加 OpenHarmony'
         Assert-Packager ($menuCalls[1] -ceq 'HAP|APP|HAP + APP') 'OpenHarmony HAP 默认、APP 与两者'
         Assert-Packager ((& $harmony { $script:MenuBuild }) -ceq 'all') 'OpenHarmony 平台分支映射 all'
-        & $harmony { $script:MenuBuild = ''; function script:Select-JobsPackagerChoice { param($Title, $Choices) if ($Title -ceq '选择打包平台') { return 'OpenHarmony' }; return $null } }
+        & $harmony { $script:MenuBuild = ''; $script:CancelProduct = $true }
         & $harmony { param($Path) Invoke-JobsFlutterPackageAction -Target $Path } $project
         Assert-Packager ((& $harmony { $script:MenuBuild }) -ceq '') '取消 OpenHarmony 产物不开始构建'
     } finally {

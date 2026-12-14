@@ -36,9 +36,10 @@ try {
             & $module {
                 $script:Events=New-Object 'Collections.Generic.List[string]'
                 $script:OfficialFailure=$false
+                $script:MirrorOnly=$false
                 function script:Invoke-JobsRunnerOfficialMetadata {
                     param($Url,$TimeoutSeconds)
-                    if($script:OfficialFailure){throw 'fixture official timeout'}
+                    if($script:OfficialFailure -or ($script:MirrorOnly -and ([Uri]$Url).Host -ne 'storage.flutter-io.cn')){throw 'fixture official timeout'}
                     if($Url -like '*releases_windows.json*'){
                         return '{"current_release":{"stable":"cccccccccccccccccccccccccccccccccccccccc"},"releases":[{"hash":"cccccccccccccccccccccccccccccccccccccccc","channel":"stable","version":"3.50.0","dart_sdk_version":"3.13.0","dart_sdk_arch":"x64","release_date":"2026-11-12T12:00:00Z"},{"hash":"cccccccccccccccccccccccccccccccccccccccc","channel":"stable","version":"3.50.0","dart_sdk_version":"3.13.0","dart_sdk_arch":"arm64","release_date":"2026-11-12T12:00:00Z"}]}'
                     }
@@ -56,6 +57,11 @@ try {
                     [pscustomobject]@{ExitCode=0;StdOut='{"frameworkVersion":"3.38.4"}';StdErr=''}
                 }
             }
+            $fromMirror=& $module {
+                $script:MirrorOnly=$true
+                try { Get-JobsRunnerOfficialSdkContext 'arm64' } finally { $script:MirrorOnly=$false }
+            }
+            Assert-Context ($fromMirror.Version -ceq '3.50.0' -and $fromMirror.Dart -ceq '3.13.0' -and $fromMirror.SourceName -ceq 'CFUG 镜像清单' -and ([Uri]$fromMirror.Source).Host -ceq 'storage.flutter-io.cn') '官方超时后按同一 stable 指针和宿主架构读取镜像，保留真实来源'
             $machine=& $module {param($Flutter,$Project)Invoke-JobsRunnerTool $Flutter @('--version','--machine') $Project} $flutter $project
             $events=@(& $module {$script:Events.ToArray()})
             Assert-Context ($machine -ceq '{"frameworkVersion":"3.38.4"}') '版本日志不污染机器响应'
@@ -103,7 +109,7 @@ try {
                 $script:RunEvents=New-Object 'Collections.Generic.List[string]'
                 $script:FailDiscovery=$false
                 $script:FailPreflight=$false
-                $script:FixturePreflight=@{Fixture='version-context-preflight'}
+                $script:FixturePreflight=@{Fixture='version-context-preflight';base=@{State='ready'}}
                 function script:Assert-JobsFlutterProject {param($Path)}
                 function script:Get-JobsRunnerProjectRoot {param($Path)return $Path}
                 function script:Get-JobsRunnerSession {param($Path)return $null}

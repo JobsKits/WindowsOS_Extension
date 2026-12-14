@@ -495,9 +495,10 @@ try {
     $main = Join-Path $root 'Scripts/Installer.psm1'
     $common = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
     $frontend = Join-Path $root '【WindowsOS】JobsFrontendTools/Scripts/SelectionPanel.psm1'
+    $mermaid = Join-Path $root '【WindowsOS】JobsMermaidExporter/Scripts/SelectionPanel.psm1'
     $copies = @((Join-Path $root 'Scripts/SelectionPanel.psm1'), $common) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】Jobs*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { Test-Path -LiteralPath $_ })
     foreach ($copy in $copies) {
-        $source = if ($copy -eq $frontend) { $main } else { $common }
+        $source = if ($copy -in @($frontend, $mermaid)) { $main } else { $common }
         Assert-Panel ((Get-FileHash -LiteralPath $copy).Hash -ceq (Get-FileHash -LiteralPath $source).Hash) '面板副本与对应的面板源码同字节'
         $bytes = [IO.File]::ReadAllBytes($copy)
         Assert-Panel ($bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) 'PowerShell5.1中文保留UTF8 BOM'

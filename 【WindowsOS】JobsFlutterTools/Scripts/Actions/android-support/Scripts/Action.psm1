@@ -211,7 +211,7 @@ function Read-JobsAndroidChoice {
 function Read-JobsAndroidInput {
     param([string]$Prompt)
     # Console.ReadLine 能区分 EOF 与真正回车，重定向 / 无交互时不执行默认动作。
-    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
     $answer = [Console]::ReadLine()
     if ($null -eq $answer) { throw '输入已结束，停止操作。' }
     return $answer
@@ -223,6 +223,7 @@ function Show-JobsAndroidIntro {
         'SDK 目标：' + $Sdk + [Environment]::NewLine + '缺失 Java 安装到当前用户目录：' + (Get-JobsAndroidJavaRoot) + [Environment]::NewLine +
         '下载来源：Google Android SDK 官方源、Adoptium 官方 API / Temurin 21；归档校验后使用。' + [Environment]::NewLine +
         '缺少镜像时自动查询官方稳定清单，选择后直接安装；SDK 许可证由官方工具交给本人确认，不自动回答 yes。' + [Environment]::NewLine +
+        '新建时选定机型和系统后输入模拟器名称，直接回车使用默认名并创建启动。' + [Environment]::NewLine +
         '保留已有 AVD、镜像及健康工具，不修改全局 PATH / JAVA_HOME、代理或系统功能；损坏工具替换失败时会停止。')
     if ((Read-JobsAndroidInput '直接回车开始，任意非空输入取消').Length -gt 0) { throw '已取消。' }
 }
@@ -587,10 +588,30 @@ function New-JobsAndroidAvdName {
     $api = 'API'
     if ($Image -match ';android-(\d+(?:\.\d+)?(?:-ext\d+)?);') { $api = 'API' + $Matches[1] }
     for ($attempt = 0; $attempt -lt 8; $attempt++) {
-        $name = 'Jobs_' + ($Device -replace '[^a-zA-Z0-9_.-]', '_') + '_' + $api + '_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+        $prefix = 'Jobs_' + ($Device -replace '[^a-zA-Z0-9_.-]', '_') + '_' + $api
+        $name = $prefix.Substring(0, [Math]::Min(71, $prefix.Length)) + '_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
         if ($name -notin $Existing -and -not (Test-Path -LiteralPath (Join-Path $AvdHome ($name + '.ini'))) -and -not (Test-Path -LiteralPath (Join-Path $AvdHome ($name + '.avd')))) { return $name }
     }
     throw '无法生成未占用的 AVD 名称。'
+}
+function Read-JobsAndroidAvdName {
+    param([string]$Device, [string]$Image, [string[]]$Existing, [string]$AvdHome)
+    $proposed = New-JobsAndroidAvdName $Device $Image $Existing $AvdHome
+    while ($true) {
+        $name = Read-JobsAndroidInput ("模拟器名称（回车使用 $proposed 并创建，Ctrl+C 取消）")
+        if ($null -eq $name) { throw '输入已结束，未创建模拟器。' }
+        if ($name.Length -eq 0) { $name = $proposed }
+        if ($name -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\z' -or $name.EndsWith('.') -or $name -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') {
+            Write-Warning 'AVD 名称须为 1–80 位英文字母、数字、下划线、点或连字符，首位为字母或数字，不能以点结尾或使用 Windows 保留名。'
+            continue
+        }
+        if ($name -in $Existing -or (Test-Path -LiteralPath (Join-Path $AvdHome ($name + '.ini'))) -or (Test-Path -LiteralPath (Join-Path $AvdHome ($name + '.avd')))) {
+            Write-Warning ('已有同名 AVD 或遗留文件，请换个名称。' + $name)
+            if ($name -ieq $proposed) { $proposed = New-JobsAndroidAvdName $Device $Image $Existing $AvdHome }
+            continue
+        }
+        return $name
+    }
 }
 function Test-JobsAndroidBoot {
     param([string]$Adb, [string]$Serial, [string]$ExpectedName)
@@ -695,9 +716,8 @@ function Invoke-JobsAndroidSimulatorAction {
             $devices = @(Get-JobsAndroidDevices (Invoke-JobsAndroidTool $java $tools 'avdmanager' @('list', 'device')))
             $device = Read-JobsAndroidChoice '选择设备型号' $devices
             $avdHome = Get-JobsAndroidAvdHome
-            $name = New-JobsAndroidAvdName $device $image $existing $avdHome
+            $name = Read-JobsAndroidAvdName $device $image $existing $avdHome
             Write-Host ('即将创建：' + $name + [Environment]::NewLine + '机型：' + $device + [Environment]::NewLine + '系统：' + $image + [Environment]::NewLine + 'AVD 目录：' + $avdHome)
-            if ((Read-JobsAndroidInput '直接回车创建并启动，任意非空输入取消').Length -gt 0) { throw '已取消。' }
             # 无 --force，不覆盖已有 AVD；失败保留本次目录便于查日志。
             [void](Invoke-JobsAndroidTool $java $tools 'avdmanager' @('create', 'avd', '--name', $name, '--package', $image, '--device', $device) -InputText "no`n")
             $created = Invoke-JobsProcess -FilePath $emulator -Arguments @('-list-avds') -TimeoutSeconds 20

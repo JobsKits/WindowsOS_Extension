@@ -40,11 +40,11 @@
 
 **最低支持系统：Windows 10 64 位（x64）。** 这是当前最低支持目标；具体最低 build 尚未锁定，完整实机兼容性仍待验证。最低基线不等于所有功能已经实测通过。
 
-**项目定位：** 面向 Windows 开发人员的独立右键功能包集合。**状态：维护中，Windows 桌面验收待完成**；负责人 **Jobs** / [**JobsKits**](https://github.com/JobsKits)，未登记其他维护团队。功能数核验于 **2026-10-30**，本地验证基线见验证章节；统计章其余数据保留各自注明的日期。
+**项目定位：** 面向 Windows 开发人员的独立右键功能包集合。**状态：维护中，Windows 桌面验收待完成**；负责人 **Jobs** / [**JobsKits**](https://github.com/JobsKits)，未登记其他维护团队。功能数核验于 **2026-12-13**，本地验证基线见验证章节；统计章其余数据保留各自注明的日期。
 
-为 [**Windows**](https://www.microsoft.com/windows) 开发人员提供资源管理器右键菜单，与同级 [`MacOS@Extension`](../MacOS@Extension/README.md) 对齐日常开发操作。当前保留 **38 个功能源码目录**，其中八个旧 Flutter 包保留兼容源码与入口；根清单登记 **29 个现行安装包**，提供 **73 项复选框组合安装面板**（其中 Flutter 展开为 45 项子功能，2026-11-28 按源码目录、`Extensions.json` 与 `FeatureActions.psm1` 核对）。现行包各自包含源码、安装、卸载和运行模块，可以只复制其中一个包使用。使用系统自带的 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) `5.1`，不需要管理员权限；Flutter 运行、打包、环境诊断、代码生成、Android / Harmony 模拟器、单文件运行权限 / 内容查看、文件分卷、脚本快捷入口、磁盘空间描述、隐藏文件及 Android Studio / VSCode 菜单安装时需要现有 MSVC / Windows SDK 编译原生桥接，其它包直接部署脚本。
+为 [**Windows**](https://www.microsoft.com/windows) 开发人员提供资源管理器右键菜单，与同级 [`MacOS@Extension`](../MacOS@Extension/README.md) 对齐日常开发操作。当前保留 **39 个功能源码目录**，含八个旧 Flutter 包及已退役的 Sourcetree 源码。根清单登记 **30 个现行安装包**，总面板提供 **130 个可选项**，其中 Flutter 与大前端各 51 项（2026-12-13 按源码目录、[`Extensions.json`](./Extensions.json) 和 [Get-JobsSelectableFeatures](./Scripts/Catalog.psm1) 实测）。现行包各自包含源码、安装、卸载和运行模块，可以只复制其中一个包使用。使用系统自带的 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) `5.1`，不需要管理员权限；Flutter 运行、打包、环境诊断、代码生成、Android / Harmony 模拟器、单文件运行权限 / 内容查看、文件分卷、脚本快捷入口、磁盘空间描述、隐藏文件及 Android Studio / VSCode 菜单安装时需要现有 MSVC / Windows SDK 编译原生桥接，其它包直接部署脚本。
 
-RN、Android、鸿蒙、Web 和 uni-app 共用独立的 [前端开发辅助工具包](./【WindowsOS】JobsFrontendTools/README.md)。选中项目根目录时显示该类型的子菜单，提供运行、环境配置、依赖维护、打包、自动化、体检与清理。Windows 侧的 RN 原生目标为 Android。
+RN、Android、鸿蒙、Web 和 uni-app 共用独立的 [前端开发辅助工具包](./【WindowsOS】JobsFrontendTools/README.md)。选中项目根目录时显示该类型的子菜单，提供运行、环境配置、依赖维护、打包、自动化、体检与清理。原生鸿蒙工程另有顶层「🛠️ 用 DevEco-Studio 打开」，可在鸿蒙管理分组独立启用。Windows 侧的 RN 原生目标为 Android。
 
 “创建脚本快捷入口…”由独立 [【WindowsOS】JobsCommandShortcutCreator](./【WindowsOS】JobsCommandShortcutCreator/README.md) 提供，功能标识 `command-shortcut-create`。对内含同名普通脚本的 `.cmd` / `.bat` / `.ps1` 文件夹右键，确认入口名称后，在所选文件夹旁排他创建同扩展名的相对路径转发脚本。它是普通脚本入口，参数与退出码交给原脚本；创建时不运行或改写源脚本，原 README 保留，同名文件、目录及链接均不覆盖。总面板和本包 `Manage.cmd` 均可独立安装 / 卸载。命名窗口沿用当前用户的面板语言与主题偏好。菜单安装需要 MSVC / Windows SDK，原生 Explorer 和 WinForms 交互仍须在 Windows 桌面验收。
 
@@ -79,13 +79,14 @@ RN、Android、鸿蒙、Web 和 uni-app 共用独立的 [前端开发辅助工�
 | 右键 `D:\项目\Demo` → 复制绝对路径 | 剪贴板得到 `D:\项目\Demo`，无额外引号。 |
 | 右键源文件 → 用终端打开 | 在源文件的父目录启动终端。 |
 | 右键单文件 → 📄 用终端查看文件内容 | 新可见 PowerShell 只读流式显示正文；超过 1 MiB 或疑似二进制时精确输入 YES 才继续。 |
+| 桌面空白处或 `.md` 文件 → 🧜 导出 Mermaid 图 | 文档直接用作来源，桌面可输入或拖入文件及目录。两条路径都会询问保存位置，回车默认系统桌面。 |
 | 右键 `备份.cmd/` 等同名脚本包 → 创建脚本快捷入口… | 确认名称后在同级生成相对路径脚本入口；原脚本及 README 保留，创建不执行源脚本。 |
 | 右键单文件 → 🔎 查看文件指纹 Hash（SHA-256） | 新终端显示 SHA-256 并自动复制纯摘要；只读流式计算，失败不更新剪贴板。 |
 | 安装面板只勾选其中几项 | 只安装或更新勾选项；Flutter 合并本次选择与已启用动作，其它未选包继续保留。 |
 | 管理面板选择卸载并勾选某一已安装功能 | 调用该包自己的卸载逻辑；未勾选功能保留，空选不执行。 |
 | 只复制 `JobsPathCopier` 并运行包内 `Manage.cmd` | 只部署复制路径包，不需要总目录或其他功能包。 |
-| 右键 Flutter 根目录 → 从终端运行 Flutter 项目 | CMD 选择设备并显示日志，关闭 CMD 后保持后台运行；再次右键重连，`r` / `R` / `s` 热重载 / 热重启 / 停止。 |
-| 右键 Flutter 根目录 → 一键配置 Flutter 项目 / 下载Gradled分发与构建插件 | fzf 选择 FVM / 系统 Flutter、jEnv / 系统 Java；仪表盘与真实 CMD 准备所选平台工具链，校验固定 Gradle、Pub、平台依赖，再按同一启动配置实际编译原生库与延迟依赖，最后以本次 app.started 验收运行；支持只准备。[流程与边界](./【WindowsOS】JobsFlutterTools/README.md#一键配置与-gradle-插件下载)。 |
+| 右键 Flutter 根目录 → 从终端运行 Flutter 项目 | CMD 选择设备并显示日志。新建 Android / 鸿蒙模拟器可输入名称或回车用默认名，提交后直接创建并启动。关闭 CMD 后保持后台运行；再次右键重连，`r` / `R` / `s` 热重载 / 热重启 / 停止。 |
+| 右键 Flutter 根目录 → 一键配置 Flutter 项目 / 下载Gradled分发与构建插件 | fzf 选择 FVM / 系统 Flutter、jEnv / 系统 Java；系统标题栏仅显示功能名，项目名在面板标题旁。圆形电源键启动或取消配置，等待输入时暂停计时。仪表盘与真实 CMD 准备所选平台工具链，校验固定 Gradle、Pub、平台依赖，再按同一启动配置实际编译原生库与延迟依赖，最后以本次 app.started 验收运行；支持只准备。[流程与边界](./【WindowsOS】JobsFlutterTools/README.md#一键配置与-gradle-插件下载)。 |
 | 右键 Flutter 根目录 → 拉取Flutter项目工程相关依赖 | Pub、Android 原生、OpenHarmony 和 Web JS 依赖分别独立勾选；资源与原生库组合操作位于各自入口；Windows 不提供 CocoaPods / Swift Package 入口。原生库准备会编译但不安装 / 启动 App；下载Flutter平台资源不等于 Android SDK / NDK / CMake 等系统工具。 |
 | 右键 Flutter 根目录 → [升级 Flutter 项目依赖](./【WindowsOS】JobsFlutterTools/README.md#dependency-upgrade) | CMD 支持全部或按组升级，显示计划、分组日志与汇总。 |
 | 右键 Flutter 根目录 → 提取Flutter项目工程依赖 / 导入Flutter项目工程依赖 | Pub 两项和平台依赖十个配对动作分别独立启用；Gradle 分发 / modules-2、OHPM / Hvigor 组件分别选择，导入校验宿主 / 工具 / 锁指纹和完整 hash 后精确 YES，冲突不覆盖。不包含认证、全局配置、SDK 源码或 Dart，也不自动执行归档脚本。 |
@@ -153,7 +154,7 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 | --- | --- |
 | [【WindowsOS】JobsDiskSpaceInfo](./【WindowsOS】JobsDiskSpaceInfo/README.md) | 💽 磁盘空间与终端清理入口。实时汇总去重后的总余量、总容量和两位小数百分比。点击打开独立清理终端，支持 Android 模拟器缓存与鸿蒙模拟器日志，逐组选择并确认范围后才清理。 |
 | [【WindowsOS】JobsFlutterTools](./【WindowsOS】JobsFlutterTools/README.md) | 现行统一 Flutter 开发辅助入口；下列八个旧 Flutter 包保留源码，安装入口转交本包，旧动作由统一子菜单承接。 |
-| [【WindowsOS】JobsFrontendTools](./【WindowsOS】JobsFrontendTools/README.md) | 选中单个前端工程根目录后打开对应开发工具子菜单。 |
+| [【WindowsOS】JobsFrontendTools](./【WindowsOS】JobsFrontendTools/README.md) | 选中单个前端工程根目录后显示对应开发工具子菜单；鸿蒙工程可在同层打开 DevEco Studio。 |
 | [【WindowsOS】JobsGitRemoteOpener](./【WindowsOS】JobsGitRemoteOpener/README.md) | 打开 Git 远程地址；文件、文件夹及背景目录，一个 remote 直接打开，多个 remote 在可见 PowerShell 中用 fzf 选择后打开网页。 |
 | [【WindowsOS】JobsGitRemoteCopier](./【WindowsOS】JobsGitRemoteCopier/README.md) | 复制 Git 远程地址；复制原始 remote，包括 SSH 协议与 `.git` 后缀，不把复制结果改成网页地址。 |
 | [【WindowsOS】JobsPathCopier](./【WindowsOS】JobsPathCopier/README.md) | 复制绝对路径；单个文件、文件夹、磁盘根目录或当前背景目录。 |
@@ -163,6 +164,7 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 | [【WindowsOS】JobsAndroidStudioOpener](./【WindowsOS】JobsAndroidStudioOpener/README.md) | 用 [**Android Studio**](https://developer.android.com/studio?hl=zh-c) 仅打开非空原生 Android 或有效 Flutter（官方 / OpenHarmony）项目根目录。 |
 | [【WindowsOS】JobsTerminalOpener](./【WindowsOS】JobsTerminalOpener/README.md) | 用终端打开；优先 [**Windows Terminal**](https://learn.microsoft.com/windows/terminal/)，未安装时回退系统 PowerShell，工作目录为所选目录或文件父目录。 |
 | [【WindowsOS】JobsFileContentViewer](./【WindowsOS】JobsFileContentViewer/README.md) | 📄 用终端查看文件内容；原生单文件菜单，默认超过 1 MiB 先询问 YES，环境变量 `JOBS_FILE_VIEWER_MAX_BYTES` 可调整阈值，疑似二进制 / 未知编码另行确认，正文不入日志。 |
+| [【WindowsOS】JobsMermaidExporter](./【WindowsOS】JobsMermaidExporter/README.md) | 🧜 导出 Mermaid 图。只在系统桌面和 Markdown 文档菜单出现，按图生成 SVG、PNG 或单页 PDF。 |
 | [【WindowsOS】JobsCommandShortcutCreator](./【WindowsOS】JobsCommandShortcutCreator/README.md) | 创建脚本快捷入口；`.cmd` / `.bat` / `.ps1` 同名脚本包右键，确认后创建同级相对路径转发脚本，不执行源脚本、不覆盖已有对象。 |
 | [【WindowsOS】JobsFileHasher](./【WindowsOS】JobsFileHasher/README.md) | 🔎 查看文件指纹 Hash（SHA-256）；任意单普通文件、新终端显示并复制纯摘要，不修改或执行文件。 |
 | [【WindowsOS】JobsPermanentDeleter](./【WindowsOS】JobsPermanentDeleter/README.md) | 永久删除（不进回收站）；二次框左红确认、右蓝取消，默认取消。 |
@@ -189,7 +191,7 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 | [【WindowsOS】JobsGitPuller](./【WindowsOS】JobsGitPuller/README.md) | 拉取 Git 到最新；非 Git 静默返回，有改动时回车确认；保护 index / 工作文件后整合当前分支 upstream，冲突时恢复、确认放弃改动或输入可为空的信息提交后重试。 |
 | [【WindowsOS】JobsGitProxyConfigurator](./【WindowsOS】JobsGitProxyConfigurator/README.md) | 配置 Git 动态代理；仅系统桌面空白显示，终端进入安装 / C 检查 / R 恢复；系统静态代理可达优先、不可用再直连，原生 Git 业务最多一次。 |
 
-macOS 原版的 [**Xcode**](https://developer.apple.com/xcode/) 项目入口由 Visual Studio 项目入口承接；[**CocoaPods**](https://cocoapods.org/) 的安装 / 升级入口属于 macOS 工具链，Windows 版不提供。Windows 当前提供 29 个现行安装单元，macOS 侧的当前功能见同级说明。
+macOS 原版的 [**Xcode**](https://developer.apple.com/xcode/) 项目入口由 Visual Studio 项目入口承接；[**CocoaPods**](https://cocoapods.org/) 的安装 / 升级入口属于 macOS 工具链，Windows 版不提供。Windows 当前提供 30 个现行安装单元，macOS 侧的当前功能见同级说明。
 
 IDE 打开规则以各包 README 和源码为准：Android Studio 仅原生 Android / 有效 Flutter（官方 / OpenHarmony）根目录；VSCode 对非空且非 iOS 工程的普通目录可见，Flutter 根中含 `ios/` 仍允许，纯 macOS Xcode / Swift Package 不据此排除。两项均排除文件、多选、包及链接，忽略仅含 `.DS_Store` / `Thumbs.db` / `desktop.ini` 的空壳目录，其余隐藏项算内容；只查当前层及 workspace 明确引用（含正规化的 `..`），不递归猜父子工程。iOS 元数据不可读、超过读取边界或引用无法解析时，VSCode 按未知状态隐藏。Windows 不提供 Xcode 菜单，Visual Studio 保持原有工程选择范围。
 
@@ -255,6 +257,7 @@ WindowsOS@Extension/
 ├── 【WindowsOS】JobsAndroidStudioOpener/     用 Android Studio 打开项目
 ├── 【WindowsOS】JobsTerminalOpener/          用终端打开
 ├── 【WindowsOS】JobsFileContentViewer/       单文件终端查看与大文件确认
+├── 【WindowsOS】JobsMermaidExporter/       桌面与 Markdown 文档导出 Mermaid 图
 ├── 【WindowsOS】JobsCommandShortcutCreator/   同名脚本包生成同级相对路径快捷入口
 ├── 【WindowsOS】JobsFileHasher/              单文件SHA-256终端显示与剪贴板
 ├── 【WindowsOS】JobsPermanentDeleter/        永久删除（二次确认，独立安装）
@@ -549,12 +552,12 @@ node .jobs-markdown-toc/MarkdownToc.mjs uninstall
 | Windows / 页面组件（WinForms Form） | `3` | `0` | `0` | 2026-10-28：总面板 / 独立 Flutter 共用同款功能选择组件；其它独立包使用 `Show-PackageOperation` 操作组件，分卷包增加 `Show-JobsVolumeLimit` 上限组件，按源码组件去重；不同操作模式和随包副本不重复计数。 |
 | iOS / Android / Web | 不适用 | 不适用 | 不适用 | 本仓未交付这些平台应用；无 H5 / 跨端容器。消息框、文件选择、fzf、交互终端与外部 IDE 不计页面。 |
 
-`Extensions.json` 于 **2026-10-30** 复核的功能 `Id` 去重数为 `23`，对应 23 个现行安装包；磁盘另保留八个旧 Flutter 兼容源码目录及一个已退役的 Sourcetree 源码目录，共 32 个源码目录，**不是页面或接口数量**；这些包当前没有各自独立 Git 元数据或 `.gitmodules`，按本仓普通目录聚合。注册表 `shell` 菜单与 PowerShell 方法是本地入口，不作为 Web 路由或后端 RPC。
+`Extensions.json` 于 **2026-12-13** 复核的功能 `Id` 去重数为 `30`，对应 30 个现行安装包。磁盘另保留八个旧 Flutter 兼容源码目录及一个已退役的 Sourcetree 源码目录，共 39 个源码目录。这些包当前没有各自独立 Git 元数据或 `.gitmodules`，按本仓普通目录聚合。注册表 `shell` 菜单与 PowerShell 方法是本地入口，不作为 Web 路由或后端 RPC。
 
 | 后端统计项 | 结果与依据（2026-10-19） |
 | --- | --- |
 | 对外接口 HTTP / RPC / MQ | 均为 `0`；`Action.psm1` 为本地命令，没有对外服务监听；下载、Git 和包源请求仅为出站调用。 |
-| 服务模块 / 部署单元 | 后端服务 `0`；客户端部署单元 `23` 个（2026-10-30），按 `Extensions.json` 对应包独立 release / 安装器计数。 |
+| 服务模块 / 部署单元 | 后端服务 `0`；客户端部署单元 `30` 个（2026-12-13），按 `Extensions.json` 对应包独立 release / 安装器计数。 |
 | 核心业务表 | `0`；状态用 `settings.json`，备份用 CLIXML；目标代码地图数据库不归本仓所有。 |
 | 业务状态机 | 后端业务状态机 `0`；本地安装 / 启用 / 停用、Git 冲突恢复属于操作流程，不算服务业务对象。 |
 | 外部系统集成 | 未集成支付、短信、实名、ERP 等业务服务；条件工具集成列于依赖表，Git 目标服务随用户仓库变化，不固定远端数量。 |
@@ -721,4 +724,4 @@ Flutter SDK 获取前的[网络预检模块](./【WindowsOS】JobsFlutterTools/S
 
 运行权限与 Harmony 检测回归：`Tests/RunPermissions.Tests.ps1/RunPermissions.Tests.ps1`、`Tests/HarmonySimulatorRepairer.Tests.ps1/HarmonySimulatorRepairer.Tests.ps1`；前者已在临时 NTFS 文件验证 `ExecuteFile` ACL 授予、解除与恢复，后者仅使用假 CLI。配套原生构建回归覆盖三个功能包；MSVC 编译、Explorer / DevEco 真实入口及实际业务文件的运行效果仍需独立验收。
 
-Flutter 一键配置运行仪表盘：`Tests/FlutterProjectSetup.Tests.ps1/FlutterProjectSetup.Tests.ps1`、`Tests/FlutterProjectSetupDashboard.Tests.ps1/FlutterProjectSetupDashboard.Tests.ps1`、`Tests/FlutterProjectSetupLogTail.Tests.ps1/FlutterProjectSetupLogTail.Tests.ps1` 与 `Tests/FlutterProjectSetupVersion.Tests.ps1/FlutterProjectSetupVersion.Tests.ps1` 覆盖 SDK / Gradle / 状态 / 原始输出 / 版本 / 可拖分隔与启动事件门禁；原生控制台嵌入、Windows 5.1 安装器及真实设备运行须目标环境验证。[完整流程与日志](./【WindowsOS】JobsFlutterTools/README.md#一键配置与-gradle-插件下载)。
+Flutter 一键配置运行仪表盘：`Tests/FlutterProjectSetup.Tests.ps1/FlutterProjectSetup.Tests.ps1`、`Tests/FlutterProjectSetupDashboard.Tests.ps1/FlutterProjectSetupDashboard.Tests.ps1`、`Tests/FlutterProjectSetupLogTail.Tests.ps1/FlutterProjectSetupLogTail.Tests.ps1` 与 `Tests/FlutterProjectSetupVersion.Tests.ps1/FlutterProjectSetupVersion.Tests.ps1` 覆盖 SDK / Gradle / 状态 / 原始输出 / 版本 / 可拖分隔、输入等待、暂停计时与启动事件门禁；原生控制台嵌入、Windows 5.1 安装器及真实设备运行须目标环境验证。[完整流程与日志](./【WindowsOS】JobsFlutterTools/README.md#一键配置与-gradle-插件下载)。

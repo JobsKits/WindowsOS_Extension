@@ -50,6 +50,12 @@ static const Entry Entries[] = {
     {L"upgrade-web", L"🌐 升级 Web / JavaScript 依赖"},
     {L"upgrade-windows", L"🪟 升级 Windows 依赖"},
     {L"upgrade-native", L"🧱 升级原生清单依赖"},
+    {L"android-doctor", L"🤖 Android Flutter 环境体检"},
+    {L"ios-doctor", L"🍏 iOS Flutter 环境体检"},
+    {L"web-doctor", L"🌐 Web Flutter 环境体检"},
+    {L"macos-doctor", L"💻 macOS Flutter 环境体检"},
+    {L"windows-doctor", L"🪟 Windows Flutter 环境体检"},
+    {L"linux-doctor", L"🐧 Linux Flutter 环境体检"},
 };
 static const unsigned Count = sizeof(Entries) / sizeof(Entries[0]);
 using Selection = std::array<bool, Count>;
@@ -89,7 +95,7 @@ inline unsigned ActionGroup(unsigned index) {
     if (action == L"import-dependencies" || action.compare(0, 7, L"import-") == 0) return ImportDependencies;
     if (action == L"sdk-manage" || action == L"ohos-sdk-manage" || action == L"java-manage") return Runtime;
     if (action == L"gradle-download" || action == L"flutter-precache" || action == L"native-dependencies") return Resources;
-    if (action == L"sdk-version" || action == L"native-doctor" || action == L"harmony-doctor") return Doctors;
+    if (action == L"sdk-version" || (action.size() > 7 && action.compare(action.size() - 7, 7, L"-doctor") == 0)) return Doctors;
     return action.compare(0, 7, L"repair-") == 0 ? Repairs : Development;
 }
 // 显示排序独立于原 command offset；已安装动作和旧 URL 的标识保持稳定。

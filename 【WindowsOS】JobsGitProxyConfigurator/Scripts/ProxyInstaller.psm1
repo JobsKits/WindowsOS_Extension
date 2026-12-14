@@ -58,13 +58,26 @@ function Get-JobsProxyRuntimeFiles {
     }
     return $files
 }
+# 开发态 Policy.ps1 有同名包装目录，发布目录使用平铺文件。
+function Get-JobsProxySourceFile {
+    param([ValidateSet('GitShim.cs','Policy.ps1','NetworkPolicy.psm1')][string]$Name)
+    $path = Join-Path $PSScriptRoot $Name
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+    if ($Name -ceq 'Policy.ps1' -and $item.PSIsContainer) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw ('运行源码包装不能是链接：' + $path)
+        }
+        $item = Get-Item -LiteralPath (Join-Path $path $Name) -Force -ErrorAction Stop
+    }
+    if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw ('运行源码必须是普通文件：' + $item.FullName)
+    }
+    return $item.FullName
+}
 # Stable source digests avoid recompiling or creating snapshots on repeat installs.
 function Get-JobsProxySourceHash {
-    $values=@()
-    foreach ($name in @('GitShim.cs','Policy.ps1','NetworkPolicy.psm1')) {
-        $path=Join-Path $PSScriptRoot $name
-        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('独立包缺少运行源码：'+$name) }
-        $values += (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    $values = foreach ($name in @('GitShim.cs','Policy.ps1','NetworkPolicy.psm1')) {
+        (Get-FileHash -LiteralPath (Get-JobsProxySourceFile $name) -Algorithm SHA256).Hash
     }
     return ($values -join ':')
 }
@@ -94,7 +107,9 @@ function New-JobsProxyStage {
     param([string]$Directory,[string]$RealGit,[string]$Hash)
     New-JobsProxyPrivateDirectory $Directory
     Build-JobsProxyShim (Join-Path $Directory 'git.exe')
-    foreach ($name in @('Policy.ps1','NetworkPolicy.psm1')) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $Directory }
+    foreach ($name in @('Policy.ps1','NetworkPolicy.psm1')) {
+        Copy-Item -LiteralPath (Get-JobsProxySourceFile $name) -Destination (Join-Path $Directory $name)
+    }
     [IO.File]::WriteAllText((Join-Path $Directory 'real-git.path'),$RealGit,[Text.Encoding]::UTF8)
     $cmd='@echo off'+[Environment]::NewLine+'set "PATH=%~dp0;%PATH%"'+[Environment]::NewLine+'cmd.exe /d /k'+[Environment]::NewLine
     $ps='@echo off'+[Environment]::NewLine+'set "PATH=%~dp0;%PATH%"'+[Environment]::NewLine+

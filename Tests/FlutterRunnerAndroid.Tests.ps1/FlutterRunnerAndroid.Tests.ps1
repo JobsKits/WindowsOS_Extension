@@ -292,6 +292,35 @@ $savedRoot = $env:ANDROID_SDK_ROOT
 $savedJava = $env:JAVA_HOME
 try {
     [void][IO.Directory]::CreateDirectory($temporary)
+    # 独立、聚合两份创建器均使用真实输入函数。夹具只替换标准输入，不执行 SDK。
+    $standardInput = [Console]::In
+    try {
+        [void][IO.Directory]::CreateDirectory((Join-Path $temporary 'orphan.avd'))
+        [IO.File]::WriteAllText((Join-Path $temporary 'old.ini'), '')
+        foreach ($base in @('【WindowsOS】JobsFlutterRunner/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts')) {
+            $creators = Join-Path $root ($base + '/SimulatorCreators')
+            $android = Import-Module (Join-Path $creators 'Android/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking
+            $harmony = Import-Module (Join-Path $creators 'Harmony/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking
+            try {
+                [Console]::SetIn([IO.StringReader]::new("old`nexisting`norphan`nNUL.txt`nTest-AVD`n`n"))
+                $custom = & $android { param($homePath) Read-JobsAndroidAvdName 'pixel_8' 'system-images;android-35;google_apis;x86_64' @('Existing') $homePath } $temporary
+                Assert-AndroidRunner ($custom -ceq 'Test-AVD') 'Android 检查 .ini、同名设备和 Windows 保留名'
+                $default = & $android { param($homePath) Read-JobsAndroidAvdName 'pixel_8' 'system-images;android-35;google_apis;x86_64' @() $homePath } $temporary
+                Assert-AndroidRunner ($default -cmatch '^Jobs_pixel_8_API35_[a-f0-9]{8}$') 'Android 回车接受建议名称'
+                [Console]::SetIn([IO.StringReader]::new("bad-name`nCON`nexisting`nMy Phone+2`n`n"))
+                $custom = & $harmony { Read-JobsHarmonyName @([pscustomobject]@{ name='Existing' }) }
+                Assert-AndroidRunner ($custom -ceq 'My Phone+2') '鸿蒙重问非法名和重名并保留英文空格与加号'
+                $default = & $harmony { Read-JobsHarmonyName @() }
+                Assert-AndroidRunner ($default -cmatch '^JobsHarmony_[0-9]{8}_[0-9]{6}_[a-f0-9]{6}$') '鸿蒙回车接受建议名称'
+                $cancelled = $false
+                try { & $harmony { Read-JobsHarmonyName @() } } catch { $cancelled = $_.Exception.Message -like '*输入已结束*' }
+                Assert-AndroidRunner $cancelled '鸿蒙 EOF 不采用默认名'
+                $cancelled = $false
+                try { & $android { param($homePath) Read-JobsAndroidAvdName 'pixel_8' 'image' @() $homePath } $temporary } catch { $cancelled = $_.Exception.Message -like '*输入已结束*' }
+                Assert-AndroidRunner $cancelled 'Android EOF 不采用默认名'
+            } finally { Remove-Module $android,$harmony }
+        }
+    } finally { [Console]::SetIn($standardInput) }
     $project = Join-Path $temporary 'Project 中文 & 100%'
     [void][IO.Directory]::CreateDirectory((Join-Path $project 'android'))
     $module = New-RunnerFixture
@@ -356,6 +385,7 @@ try {
     & $module {
         $script:Answers = [Collections.Generic.Queue[string]]::new()
         $script:Answers.Enqueue('')
+        $script:Answers.Enqueue('')
         $script:Selections = [Collections.Generic.Queue[object]]::new()
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Back'; Index = -1 })
@@ -412,12 +442,14 @@ try {
         $script:Calls.Clear()
         $script:CreatedName = ''
         $script:Answers.Enqueue('')
+        foreach ($answer in @('CON','bad/name','existing','Demo_7.1')) { $script:Answers.Enqueue($answer) }
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
     }
-    $name = & $module { param($Sdk, $Project) New-JobsRunnerAndroidAvd $Sdk $Project @() } (Join-Path $temporary 'sdk') $project
+    $name = & $module { param($Sdk, $Project) New-JobsRunnerAndroidAvd $Sdk $Project @('Existing') } (Join-Path $temporary 'sdk') $project
+    Assert-AndroidRunner ($name -ceq 'Demo_7.1' -and (& $module { $script:Answers.Count }) -eq 0) '保留名、非法名和重名只重问名称，有效自定义名直接传给创建命令'
     $calls = @(& $module { $script:Calls.ToArray() })
-    Assert-AndroidRunner (@($calls | Where-Object { $_ -like '*--install system-images;android-35;google_apis;x86_64' }).Count -eq 1) '选完型号与镜像后直接下载所选镜像，仅需初始准备确认'
+    Assert-AndroidRunner (@($calls | Where-Object { $_ -like '*--install system-images;android-35;google_apis;x86_64' }).Count -eq 1) '提交名称后直接下载所选镜像'
     Assert-AndroidRunner ($calls.IndexOf('sdkmanager:--sdk_root=' + (Join-Path $temporary 'sdk') + ' --licenses') -lt $calls.IndexOf('sdkmanager:--sdk_root=' + (Join-Path $temporary 'sdk') + ' --install system-images;android-35;google_apis;x86_64')) '镜像安装前交由官方工具确认许可证'
     Remove-Module $module
 

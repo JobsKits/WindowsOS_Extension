@@ -466,7 +466,9 @@ while (-not [IO.File]::Exists((Join-Path $directory 'release')) -and [DateTime]:
             Assert-Management (-not $state.Form.TopMost) '任务面板是普通窗口，不在其它应用之上置顶'
             Write-Host 'CHECKPOINT: starting form background transaction'
             Start-JobsManagementRun $state ([pscustomobject]@{ Features = @('alpha'); Mode = 'Install' })
-            Assert-Management ($state.Running -and -not $state.CancelButton.Enabled -and -not $state.Checks[0].Enabled) '执行时禁用选择与关闭，保留事务生命周期'
+            Assert-Management ($state.Running -and -not $state.Checks[0].Enabled) '后台事务运行时锁定功能选择'
+            Assert-Management ($state.CancelButton.Enabled -and $state.CancelText -ceq '退到系统托盘') '后台事务运行时仅提供退到系统托盘的关闭入口'
+            Assert-Management ($state.ConfirmButton.Enabled -and $null -eq $state.Form.AcceptButton) '保留停止安装按钮，避免回车误触发停止'
             Write-Host 'CHECKPOINT: pumping form events and output'
             $clock = [Diagnostics.Stopwatch]::StartNew()
             while ($state.Running -and $clock.ElapsedMilliseconds -lt 20000) {

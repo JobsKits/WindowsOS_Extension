@@ -611,8 +611,16 @@ function Invoke-JobsDependencyNative {
 # 一键配置复用相同内核，并把构建参数交给最终运行，避免两次选择不同入口。
 function Invoke-JobsSetupTargetDependencies {
     param([string]$Project, $Flutter, $Java, [string]$Fzf, [string]$Platform, [string]$Gradle)
+    if ($Platform -cne 'Ohos') { Set-JobsSetupProgress deps.harmonyPlugins skipped '所选平台不涉及鸿蒙插件支持' }
     if ($Platform -ceq 'Android') { Invoke-JobsDependencyAndroid $Project $Flutter $Java $Fzf $Gradle }
-    elseif ($Platform -ceq 'Ohos') { Invoke-JobsDependencyOhos $Project }
+    elseif ($Platform -ceq 'Ohos') {
+        Invoke-JobsDependencyOhos $Project
+        $runner = Import-Module (Join-Path ${script:JobsLayoutProjectDependenciesRoot} 'Actions/run/Scripts/Action.psm1') -PassThru -DisableNameChecking
+        Set-JobsSetupProgress deps.harmonyPlugins running '检查业务依赖中的鸿蒙原生插件'
+        try { & $runner { param($p,$binary) Assert-JobsRunnerProjectPackages $p -Harmony -Flutter $binary -RepairToolCache } $Project $Flutter.Flutter }
+        catch { Set-JobsSetupProgress deps.harmonyPlugins failed $_.Exception.Message; throw }
+        Set-JobsSetupProgress deps.harmonyPlugins done '当前业务依赖的鸿蒙原生插件检查通过'
+    }
     if ($Platform -ceq 'Web') { Invoke-JobsDependencyWeb $Project }
     return Invoke-JobsDependencyNative $Project $Flutter $Fzf $Platform
 }

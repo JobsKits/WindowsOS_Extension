@@ -90,6 +90,11 @@ function Invoke-PreflightTests {
                     param($Executable, $Arguments)
                     $script:PreflightCalls.Add(($Arguments -join ' '))
                     if (@($Arguments | Where-Object { $_ -match 'DoctorScope\.dart$' }).Count) { return $script:Doctor }
+                    if ($Arguments -contains 'plugins') {
+                        $projectArg=$Arguments[[Array]::IndexOf($Arguments,'plugins')-1]
+                        if ((Get-Content -LiteralPath (Join-Path $projectArg 'pubspec.yaml') -Raw) -match 'plugin:') { throw '原生插件尚未声明 ohos 支持。' }
+                        return 'ok'
+                    }
                     if ($Arguments -contains '--machine') { return '{"frameworkVersion":"3.47.8","dartSdkVersion":"3.13.7"}' }
                     if ($Arguments -contains 'build') { if ($script:HasHap) { return "Available subcommands:`n  hap  Build Harmony application" }; return 'Only apk and ios build commands' }
                     return 'fixture-version'
@@ -331,6 +336,8 @@ function Invoke-PreflightTests {
             & $module {$script:Rows.Clear();Write-JobsRunnerPreflight $script:DisplayReport;Write-JobsRunnerPreflight $script:DisplayReport}
             Assert-Preflight ((&$module {$script:Rows.Count})-eq4) '未提供工程及SDK身份的独立调用保留每次全量，不误用旧快照'
             & $module { Initialize-JobsRunnerDisplay }
+            $comparison=[Jobs.RunnerDisplayV1.Formatter]::Format('官网来源：https://example.org/a / https://example.org/b。',$true,$true,'92',$true)
+            Assert-Preflight ($comparison.Contains("$([char]27)[94;4mhttps://example.org/a$([char]27)[24;92m / $([char]27)[94;4mhttps://example.org/b$([char]27)[24;92m。")) '版本对照链接蓝色加下划线，两个链接后均恢复绿色正文'
             $coloured=[Jobs.RunnerDisplayV1.Formatter]::Format('[错误] failed https://example.com/a(b)?x=1。',$true,$true,'37')
             Assert-Preflight ($coloured.Contains("$([char]27)[31m")-and$coloured.Contains("$([char]27)[32;4mhttps://example.com/a(b)?x=1$([char]27)[24;31m。")) '错误正文红字，URL绿下划线后恢复红字且句读不染色'
             $escape = [string][char]27

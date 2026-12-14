@@ -344,6 +344,32 @@ try {
     Assert-Throws { & $module { param($z,$d) Expand-JobsSetupZip $z $d } $badZip (Join-Path $temp 'expanded') } 'ZIP 路径穿越拒绝'
     Assert (-not [IO.File]::Exists((Join-Path $temp 'escape.txt'))) '拒绝后无越界产物'
     # 官方 API 的顶层数组含同版本其它系统；只允许匹配的 Windows 归档进入校验和复检。
+    & $module {
+        param($Root)
+        $requests=[Collections.Generic.List[string]]::new()
+        $archive=Join-Path $Root 'manifest-fixture.zip'
+        [IO.File]::WriteAllBytes($archive,[byte[]]@(1,2,3))
+        $expectedHash=(Get-FileHash -LiteralPath $archive).Hash
+        function Get-JobsInstallRoot { $Root }
+        function Select-JobsSetupChoice { param($Fzf,$Title,$Options) $Options[0] }
+        function Receive-JobsSetupFile {
+            param($Urls,$Destination,$TimeoutSeconds,$Sha256)
+            $requests.Add(($Urls -join '|'))
+            if ($Destination.EndsWith('.json')) {
+                $manifest=@{releases=@(@{channel='stable';version='3.50.0';archive='stable/windows/flutter_windows_3.50.0-stable.zip';sha256=$expectedHash})}
+                [IO.File]::WriteAllText($Destination,($manifest|ConvertTo-Json -Depth 5))
+            } else {
+                if ($Sha256 -cne $expectedHash) { throw 'SDK archive is missing the selected release hash' }
+                [IO.File]::Copy($archive,$Destination)
+            }
+        }
+        function Expand-JobsSetupZip {}
+        function Get-JobsSetupFlutter { 'ok' }
+        if ((Install-JobsSetupFlutter $Root 'fixture') -cne 'ok') {throw 'stable installer did not complete'}
+        $requests.ToArray()
+    } $temp | Set-Variable -Name windowsArchiveRequests
+    Assert ($windowsArchiveRequests[0] -ceq 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json|https://storage.flutter-io.cn/flutter_infra_release/releases/releases_windows.json') '系统 SDK 两个来源都请求相同的 Windows 发布清单'
+    Assert ($windowsArchiveRequests[1] -ceq 'https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.0-stable.zip|https://storage.flutter-io.cn/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.0-stable.zip') '系统 SDK 两条源使用当前清单的精确归档与 SHA-256'
     $jdkFixtureRoot = Join-Path $temp 'temurin-selection'
     [void][IO.Directory]::CreateDirectory($jdkFixtureRoot)
     $jdkFixtureZip = Join-Path $jdkFixtureRoot 'fixture.zip'
@@ -500,6 +526,30 @@ try {
     & $module { function script:Read-Host { param($Prompt) 'cancel' }; $script:events.Clear() }
     Assert-Throws { & $module { param($p) Invoke-JobsProjectSetupAction -Target $p -Action project-setup } $project } '初始取消阻断'
     Assert ((& $module { $script:events.Count }) -eq 0) '取消不进入 SDK/下载/写配置'
+    $previousTargets = $env:JOBS_SETUP_TARGETS
+    try {
+        $env:JOBS_SETUP_TARGETS='android,ohos,android'
+        & $module {
+            function script:Read-Host { param($Prompt) return "" }
+            $script:visited = @()
+            $script:cancelFirst = $false
+            function script:Invoke-JobsSetupTargetAction {
+                param($project,$action,$platform)
+                $script:visited += $platform
+                if ($script:cancelFirst) { throw [OperationCanceledException]::new('fixture-cancel') }
+                if ($platform -ceq 'Android') { throw 'fixture-toolchain-failure' }
+            }
+        }
+        Assert-Throws { & $module { param($p) Invoke-JobsProjectSetupAction $p 'project-setup' } $project } '单平台失败以整体失败收尾'
+        Assert ((& $module { $script:visited -join ',' }) -ceq 'Android,Ohos') '继续其余所选目标；无 ohos 目录也可选；选择去重'
+        & $module { $script:visited=@(); $script:cancelFirst=$true }
+        Assert-Throws { & $module { param($p) Invoke-JobsProjectSetupAction $p 'project-setup' } $project } '主动取消传递到调用方'
+        Assert ((& $module { $script:visited -join ',' }) -ceq 'Android') '取消后后续平台不再开始'
+        $env:JOBS_SETUP_TARGETS='android,iOS'
+        & $module { $script:visited=@() }
+        Assert-Throws { & $module { param($p) Invoke-JobsProjectSetupAction $p 'project-setup' } $project } '无效宿主平台在准备开始前拒绝'
+        Assert ((& $module { $script:visited.Count }) -eq 0) '拒绝非法清单不会部分执行'
+    } finally { $env:JOBS_SETUP_TARGETS=$previousTargets }
     Write-Host ('PASS: FlutterProjectSetup.Tests.ps1 (' + $count + ' assertions; no SDK installation, network, registry, or real project writes)')
 } finally {
     Remove-Module $module

@@ -52,30 +52,55 @@ function Invoke-JobsFzfProcess {
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = [bool]$Probe
-    $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $utf8 = New-Object Text.UTF8Encoding($false, $true)
     if ($Probe) { $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false) }
     foreach ($key in @('FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE', 'FZF_DEFAULT_COMMAND')) { [void]$start.EnvironmentVariables.Remove($key) }
     $process = New-Object Diagnostics.Process
     $process.StartInfo = $start
+    $reader = $null
     try {
-        [void]$process.Start()
-        $outputTask = $process.StandardOutput.ReadToEndAsync()
+        # Framework 在创建子进程时用当前控制台编码初始化 stdin，恢复后再写真实输入。
+        if ($null -ne $start.PSObject.Properties['StandardInputEncoding']) {
+            $start.StandardInputEncoding = $utf8
+            [void]$process.Start()
+        } else {
+            $previousInputEncoding = [Console]::InputEncoding
+            try {
+                [Console]::InputEncoding = $utf8
+                [void]$process.Start()
+            } finally { [Console]::InputEncoding = $previousInputEncoding }
+        }
+        $reader = New-Object IO.StreamReader($process.StandardOutput.BaseStream, $utf8, $false)
+        $outputTask = $reader.ReadToEndAsync()
         $errorTask = if ($Probe) { $process.StandardError.ReadToEndAsync() } else { $null }
-        $inputWriter = New-Object IO.StreamWriter($process.StandardInput.BaseStream, (New-Object Text.UTF8Encoding($false)))
-        $inputWriter.NewLine = "`n"
-        try { foreach ($line in $InputLines) { $inputWriter.WriteLine($line) } } finally { $inputWriter.Dispose() }
+        $input = $process.StandardInput.BaseStream
+        $inputFailure = $null
+        try {
+            if ($InputLines.Count -gt 0) {
+                $bytes = $utf8.GetBytes(($InputLines -join "`n") + "`n")
+                $input.Write($bytes, 0, $bytes.Length)
+            }
+        } catch [IO.IOException] { $inputFailure = $_ }
+        finally { $input.Close() }
         if ($Probe) {
             if (-not $process.WaitForExit(10000)) {
                 $process.Kill(); $process.WaitForExit()
                 return [pscustomobject]@{ Code = 124; Lines = @(); Error = 'fzf 健康探针超时（10 秒）。' }
             }
         } else { $process.WaitForExit() }
+        $code = $process.ExitCode
+        # 选择或取消可能早于 stdin 写完，已知结束码仍需交由选择器校验返回内容。
+        if ($null -ne $inputFailure -and $code -notin @(0, 1, 130)) { throw $inputFailure }
         $output = $outputTask.GetAwaiter().GetResult()
         $errorText = if ($errorTask) { $errorTask.GetAwaiter().GetResult() } else { '' }
         $lines = @()
-        if ($output.Length -gt 0) { $lines = @($output.Replace("`r`n", "`n").TrimEnd([char]10) -split "`n") }
-        return [pscustomobject]@{ Code = $process.ExitCode; Lines = $lines; Error = $errorText }
+        if ($output.Length -gt 0) {
+            $lines = @([regex]::Split($output, '\r?\n'))
+            if ($output.EndsWith("`n")) { $lines = @($lines | Select-Object -First ($lines.Count - 1)) }
+        }
+        return [pscustomobject]@{ Code = $code; Lines = $lines; Error = $errorText }
     } finally {
+        if ($null -ne $reader) { $reader.Dispose() }
         try { if ($process.Id -gt 0 -and -not $process.HasExited) { $process.Kill(); $process.WaitForExit() } } catch { }
         $process.Dispose()
     }
@@ -88,7 +113,7 @@ function Test-JobsFzfPath {
         $version = Invoke-JobsFzfProcess $Path @('--version') -Probe
         if ($version.Code -ne 0) { return $false }
         $marker = '__JOBS_FZF_HEALTH__'
-        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
+        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
         return ($probe.Code -eq 0 -and $probe.Lines.Count -gt 0 -and $probe.Lines[-1] -ceq "P`t$marker")
     } catch [Management.Automation.PipelineStoppedException] { throw } catch { return $false }
 }
@@ -255,14 +280,17 @@ function Select-JobsFzfItems {
         $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
-        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
+        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
         $result = Invoke-JobsFzfProcess $fzf $arguments @($rows)
         $lines = @($result.Lines)
         $query = if ($lines.Count -gt 0) { [string]$lines[0] } else { '' }
         $key = if ($lines.Count -gt 1) { [string]$lines[1] } else { '' }
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
-        if ($key -ceq 'left') { return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() } }
+        if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
+            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
+        }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($result.Code -ne 0) { throw ('fzf 选择失败，退出码：' + $result.Code) }
         $record = if ($lines.Count -eq 3) { [string]$lines[2] } else { '' }
@@ -781,33 +809,42 @@ function Invoke-JobsRunnerOfficialMetadata {
 # 按官方stable指针与宿主架构解析发布记录，失败明确未知且不复用历史结果。
 function Get-JobsRunnerOfficialSdkContext {
     param([string]$Architecture)
-    $source='https://www.googleapis.com/storage/v1/b/flutter_infra_release/o/releases%2Freleases_windows.json?alt=media'
-    $result=[ordered]@{Version='';Dart='';Engine='';ReleaseDate='';QueriedAt=[DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss UTC');Source=$source;Status='未知'}
-    try {
-        $manifest = Invoke-JobsRunnerOfficialMetadata $source 4 | ConvertFrom-Json -ErrorAction Stop
-        if (-not $manifest -or $null -eq $manifest.PSObject.Properties['current_release'] -or $null -eq $manifest.current_release.PSObject.Properties['stable'] -or $null -eq $manifest.PSObject.Properties['releases']) { throw '官方清单缺少stable指针' }
-        $current=[string]$manifest.current_release.stable
-        if ($current -cnotmatch '^[a-fA-F0-9]{40}$') { throw '官方stable指针无效' }
-        $arch=if($Architecture -match 'arm64'){'arm64'}else{'x64'}
-        $rows=@($manifest.releases | Where-Object {
-            if ($null -eq $_.PSObject.Properties['hash'] -or $null -eq $_.PSObject.Properties['channel'] -or $null -eq $_.PSObject.Properties['version']) { return $false }
-            $entryArch=if($null -ne $_.PSObject.Properties['dart_sdk_arch']){[string]$_.dart_sdk_arch}else{'x64'}
-            $_.hash -ceq $current -and $_.channel -ceq 'stable' -and $_.version -cmatch '^\d+\.\d+\.\d+$' -and $entryArch -ceq $arch
-        })
-        if ($rows.Count -eq 0) { throw '官方stable没有匹配宿主架构的记录' }
-        $row=$rows[0]
-        if ($null -eq $row.PSObject.Properties['dart_sdk_version'] -or $row.dart_sdk_version -cnotmatch '^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9._+-]+)?$' -or $null -eq $row.PSObject.Properties['release_date']) { throw '官方stable缺少Dart版本或发布日期' }
-        $releaseTime=[DateTimeOffset]::MinValue
-        if($row.release_date -is [DateTime]){$releaseTime=[DateTimeOffset]$row.release_date}
-        elseif(-not [DateTimeOffset]::TryParse([string]$row.release_date,[ref]$releaseTime)){throw '官方发布日期无效'}
-        foreach($entry in $rows){if($entry.version -cne $row.version -or $entry.dart_sdk_version -cne $row.dart_sdk_version){throw '官方stable记录互相冲突'}}
-        $result.Version=[string]$row.version;$result.Dart=[string]$row.dart_sdk_version;$result.ReleaseDate=$releaseTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ');$result.Status='ok'
+    $sources=@(
+        'https://www.googleapis.com/storage/v1/b/flutter_infra_release/o/releases%2Freleases_windows.json?alt=media'
+        'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json'
+        'https://storage.flutter-io.cn/flutter_infra_release/releases/releases_windows.json'
+    )
+    $result=[ordered]@{Version='';Dart='';Engine='';ReleaseDate='';QueriedAt=[DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss UTC');Source=($sources -join ' → ');SourceName='官网';Status='未知'}
+    foreach ($source in $sources) {
         try {
-            $engine=([string](Invoke-JobsRunnerOfficialMetadata ('https://raw.githubusercontent.com/flutter/flutter/'+$current+'/bin/internal/engine.version') 3)).Trim()
-            if($engine -cmatch '^[a-fA-F0-9]{40}$'){$result.Engine=$engine}
-        } catch { }
-    } catch {
-        $result.Status='本次官方查询失败、超时或响应无法解析；不以本地缓存冒充最新'
+            $manifest = Invoke-JobsRunnerOfficialMetadata $source 4 | ConvertFrom-Json -ErrorAction Stop
+            if (-not $manifest -or $null -eq $manifest.PSObject.Properties['current_release'] -or $null -eq $manifest.current_release.PSObject.Properties['stable'] -or $null -eq $manifest.PSObject.Properties['releases']) { throw '官方清单缺少stable指针' }
+            $current=[string]$manifest.current_release.stable
+            if ($current -cnotmatch '^[a-fA-F0-9]{40}$') { throw '官方stable指针无效' }
+            $arch=if($Architecture -match 'arm64'){'arm64'}else{'x64'}
+            $rows=@($manifest.releases | Where-Object {
+                if ($null -eq $_.PSObject.Properties['hash'] -or $null -eq $_.PSObject.Properties['channel'] -or $null -eq $_.PSObject.Properties['version']) { return $false }
+                $entryArch=if($null -ne $_.PSObject.Properties['dart_sdk_arch']){[string]$_.dart_sdk_arch}else{'x64'}
+                $_.hash -ceq $current -and $_.channel -ceq 'stable' -and $_.version -cmatch '^\d+\.\d+\.\d+$' -and $entryArch -ceq $arch
+            })
+            if ($rows.Count -eq 0) { throw '官方stable没有匹配宿主架构的记录' }
+            $row=$rows[0]
+            if ($null -eq $row.PSObject.Properties['dart_sdk_version'] -or $row.dart_sdk_version -cnotmatch '^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9._+-]+)?$' -or $null -eq $row.PSObject.Properties['release_date']) { throw '官方stable缺少Dart版本或发布日期' }
+            $releaseTime=[DateTimeOffset]::MinValue
+            if($row.release_date -is [DateTime]){$releaseTime=[DateTimeOffset]$row.release_date}
+            elseif(-not [DateTimeOffset]::TryParse([string]$row.release_date,[ref]$releaseTime)){throw '官方发布日期无效'}
+            foreach($entry in $rows){if($entry.version -cne $row.version -or $entry.dart_sdk_version -cne $row.dart_sdk_version){throw '官方stable记录互相冲突'}}
+            $result.Version=[string]$row.version;$result.Dart=[string]$row.dart_sdk_version;$result.ReleaseDate=$releaseTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ');$result.Status='ok'
+            try {
+                $engine=([string](Invoke-JobsRunnerOfficialMetadata ('https://raw.githubusercontent.com/flutter/flutter/'+$current+'/bin/internal/engine.version') 3)).Trim()
+                if($engine -cmatch '^[a-fA-F0-9]{40}$'){$result.Engine=$engine}
+            } catch { }
+            $result.Source=$source
+            if (([Uri]$source).Host -eq 'storage.flutter-io.cn') { $result.SourceName='CFUG 镜像清单' }
+            break
+        } catch [Management.Automation.PipelineStoppedException] { throw }
+        catch [OperationCanceledException] { throw }
+        catch { $result.Status='本次官方及镜像查询失败、超时或响应无法解析；不以本地缓存冒充最新' }
     }
     return [pscustomobject]$result
 }
@@ -822,12 +859,14 @@ function Get-JobsRunnerPathSdkContext {
 # 展示官网、本机PATH与项目绑定三方环境，不执行Flutter入口获取版本。
 function Write-JobsRunnerSdkContext {
     param($Context,[string[]]$Arguments)
-    Write-JobsRunnerMilestone ('━━━━━━━━ SDK下载上下文（官网 / 本机 / 工程 FVM 对照）｜' + ($Arguments -join ' ') + ' ━━━━━━━━') -SdkLog
+    # 只在本函数的调用范围为版本对照指定样式，沿用重试日志的脱敏与落盘。
+    $jobsRunnerSdkComparison = $true
+    Write-JobsSdkRetryMessage ('━━━━━━━━ SDK下载上下文（官网 / 本机 / 工程 FVM 对照）｜' + ($Arguments -join ' ') + ' ━━━━━━━━')
     $official=Get-JobsRunnerOfficialSdkContext $Context.Architecture
     $officialText=if($official.Version){'Flutter '+$official.Version+' / Dart '+$official.Dart+' / Engine '+$(if($official.Engine){$official.Engine}else{'未知（本次未取得该release的Engine记录）'})}else{'未知（'+$official.Status+'）'}
-    Write-JobsSdkRetryMessage ('官网当前最新 stable：'+$officialText)
-    Write-JobsSdkRetryMessage ('官网发布日期：'+$(if($official.ReleaseDate){$official.ReleaseDate}else{'未知'})+'；本次查询时间：'+$official.QueriedAt)
-    Write-JobsSdkRetryMessage ('官网来源：https://docs.flutter.dev/install/archive / '+$official.Source)
+    Write-JobsSdkRetryMessage ($official.SourceName+'当前最新 stable：'+$officialText)
+    Write-JobsSdkRetryMessage ($official.SourceName+'发布日期：'+$(if($official.ReleaseDate){$official.ReleaseDate}else{'未知'})+'；本次查询时间：'+$official.QueriedAt)
+    Write-JobsSdkRetryMessage ($official.SourceName+'来源：https://docs.flutter.dev/install/archive / '+$official.Source)
     Write-JobsSdkRetryMessage ('本机系统：'+[Environment]::OSVersion.VersionString+' / '+$Context.Architecture)
     Write-JobsSdkRetryMessage '本机 PATH 工具发现（只读，未运行验收）：'
     foreach($tool in @('git','fvm','java','adb','hdc','node','sdkmanager')){
@@ -950,7 +989,7 @@ function Get-JobsRunnerAndroidEmulator {
 
 function Read-JobsRunnerInput {
     param([string]$Prompt)
-    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
     $answer = [Console]::ReadLine()
     if ($null -eq $answer) { throw '输入已结束，停止操作。' }
     return $answer
@@ -1031,7 +1070,7 @@ function New-JobsRunnerAndroidAvd {
             if ($imageChoice.Kind -eq 'Back') { continue }
             $image = $images[$imageChoice.Index]
             $avdHome = Get-JobsAndroidAvdHome
-            $name = New-JobsAndroidAvdName $device $image $Existing $avdHome
+            $name = Read-JobsAndroidAvdName $device $image $Existing $avdHome
             Write-JobsRunnerDisplayText ('创建：' + $name + [Environment]::NewLine + '型号：' + $device + [Environment]::NewLine + '系统镜像：' + $image + [Environment]::NewLine + 'AVD 目标：' + $avdHome)
             if ($image -notin $installed) { Write-JobsRunnerDisplayText ('将从 Google 官方 SDK 源下载选定镜像到 ' + $Sdk + '，可能数 GB；许可证由本人确认。') -ForegroundColor Yellow }
             if ($image -notin $installed) {
@@ -1466,7 +1505,7 @@ function Invoke-JobsFlutterRunAction {
     if ($entry) { Write-JobsRunnerDisplayText ('Demo：' + $entry) }
     Write-JobsRunnerDisplayText ('来源：' + $PSScriptRoot) -ForegroundColor Cyan
     Write-JobsRunnerDisplayText '先展示 iOS / Android / 鸿蒙环境体检，仅所选平台全部通过才启动 flutter run --machine。'
-    Write-JobsRunnerDisplayText '设备分为“目前已有的真实移动端设备”“移动端虚拟设备”及桌面 / Web；移动端虚拟设备先选 Android / Harmony，再选择已有或新建。确认机型和系统后直接创建，目标就绪后自动运行当前工程。'
+    Write-JobsRunnerDisplayText '设备分为“目前已有的真实移动端设备”“移动端虚拟设备”及桌面 / Web；移动端虚拟设备先选 Android / Harmony，再选择已有或新建。选定机型和系统后输入模拟器名称，直接回车使用默认名。提交名称即创建并启动，就绪后自动运行当前工程。'
     Write-JobsRunnerDisplayText '设备选择使用 fzf，上下键及输入筛选，← 返回上一层，Esc / Ctrl+C 取消。'
     Write-JobsRunnerDisplayText '关闭 CMD 不停止项目；重新右键可重连日志，r / R 热重载 / 热重启，s 停止，e 停止本工程后台环境准备。'
     $projectRoot = Get-JobsRunnerProjectRoot $Target $entry

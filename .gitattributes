@@ -65,6 +65,13 @@
 "/\343\200\220WindowsOS\343\200\221JobsDiskSpaceInfo/Scripts/Invoke.ps1/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsDiskSpaceInfo/Scripts/Manage.ps1/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsDiskSpaceInfo/Scripts/ManagementWorker.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221JobsMermaidExporter/Manage.vbs/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221JobsMermaidExporter/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221JobsMermaidExporter/Scripts/Invoke.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221JobsMermaidExporter/Scripts/Manage.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221JobsMermaidExporter/Scripts/ManagementWorker.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221JobsMermaidExporter/Scripts/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221JobsMermaidExporter/Scripts/\343\200\220WindowsOS\343\200\221\345\257\274\345\207\272Mermaid\345\233\276.ps1/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsFileContentViewer/Manage.vbs/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsFileContentViewer/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221JobsFileContentViewer/Scripts/Build.ps1/README.md" filter=jobs-markdown-toc

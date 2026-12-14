@@ -173,7 +173,7 @@ function Test-VirtualMetadataAndMenuBoundaries {
     try {
         $env:JOBS_FLUTTER_RUNNER_FZF=$null
         $selectorSource=&$module {(Get-Command Select-JobsFzfItems -CommandType Function).ScriptBlock.ToString()}
-        Assert-Virtual ($selectorSource.Contains('--bind=up:up,down:down,tab:down,shift-tab:up')-and$selectorSource.Contains('--expect=left,space,enter')-and$selectorSource.Contains('if ($key -ceq ''left'')')) '真实共享选择器绑定上下导航并识别左键返回'
+        Assert-Virtual ($selectorSource.Contains('--bind=up:up,down:down,tab:down,shift-tab:up')-and$selectorSource.Contains('--expect=left,shift-left,alt-left,ctrl-left')-and$selectorSource.Contains('if ($key -cmatch ''^(?:left|shift-left|alt-left|ctrl-left')) '真实共享选择器绑定上下导航并识别左键返回'
         if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
             $redirectedFailure=''
             try { &$module { Select-JobsFzfItems 'redirected' @('Original') -Child -RequireConfirmation } | Out-Null }
@@ -399,11 +399,23 @@ try {
                 param($Scenario,$FixtureRoot,$Sdk)
                 $script:Scenario=$Scenario;$script:FixtureRoot=$FixtureRoot;$script:Sdk=$Sdk;$script:Starts=0;$script:Created=0;$script:ObjectGeneration=1
                 $script:SelectedIndex=-1;$script:SelectedName='';$script:IdentityTrace=[Collections.Generic.List[string]]::new()
+                $script:EmptyMenus=0
                 function script:Initialize-JobsRunnerVirtualAndroid {$env:JAVA_HOME='temporary-java';return $script:Sdk}
                 function script:Get-JobsAndroidAvdHome {return $script:FixtureRoot}
                 function script:Get-JobsRunnerFileIdentity {param($Path)$script:IdentityTrace.Add(([IO.Path]::GetFileName($Path)+'|generation='+$script:ObjectGeneration));return ($Path+'|file-object-'+$script:ObjectGeneration)}
                 function script:Get-JobsRunnerAvds {if($script:Scenario-ceq'missing'){return @()};return @('Original','Other')}
                 function script:Select-JobsRunnerChoice {
+                    if ($script:Scenario -ceq 'missing') {
+                        $items = @($args[1])
+                        if ($items.Count -ne 1 -or $items[0] -cne '刷新设备') {
+                            throw '空清单的唯一刷新项不符合生产菜单'
+                        }
+                        $script:EmptyMenus++
+                        if ($script:EmptyMenus -eq 1) {
+                            return [pscustomobject]@{Kind='Selected';Index=0}
+                        }
+                        return [pscustomobject]@{Kind='Back';Index=-1}
+                    }
                     if($script:Scenario-ceq'cancel'){return $null}
                     if($script:Scenario-ceq'back'){return [pscustomobject]@{Kind='Back';Index=-1}}
                     $script:SelectedIndex=0;$script:SelectedName=@($args[1])[0]
@@ -480,6 +492,9 @@ try {
                 Assert-Virtual ($failureDetail.Contains('选择期间原AVD实例已被替换')) ('选择失败来自真实实例门禁：scenario='+$scenario+'; '+$failureDetail)
             }
             else{Assert-Virtual (-not$failed-and(&$module {$script:Starts})-eq0-and($scenario-ceq'cancel'-or$result.Kind-ceq'Back')) '空列表返回、左键返回与取消均无启动'}
+            if ($scenario -ceq 'missing') {
+                Assert-Virtual ((&$module {$script:EmptyMenus}) -eq 2) '空清单刷新一次后返回'
+            }
             Remove-Module $module
         }
 
@@ -492,7 +507,26 @@ try {
                 param($Scenario,$FixtureRoot,$Instance)
                 $script:Scenario=$Scenario;$script:FixtureRoot=$FixtureRoot;$script:Instance=$Instance;$script:Starts=0;$script:Queries=0;$script:Prepared=$false;$script:TargetReads=0;$script:Actions=[Collections.Generic.List[string]]::new()
                 function script:Initialize-JobsRunnerVirtualHarmony {$env:TOOL_HOME='temporary-tools';return [pscustomobject]@{Flutter='prepared-flutter';Tools=[pscustomobject]@{Root=$script:FixtureRoot};Module='fixture';Emulator='Emulator.exe'}}
-                function script:Select-JobsRunnerChoice {if($script:Scenario-ceq'cancel'){return $null};if($script:Scenario-ceq'back'){return [pscustomobject]@{Kind='Back';Index=-1}};if($script:Scenario-ceq'selection-config'){[IO.File]::AppendAllText((Join-Path $script:Instance 'config.ini'),"custom=changed`n")};return [pscustomobject]@{Kind='Selected';Index=0}}
+                $script:EmptyMenus=0
+                function script:Select-JobsRunnerChoice {
+                    if ($script:Scenario -ceq 'missing') {
+                        $items = @($args[1])
+                        if ($items.Count -ne 1 -or $items[0] -cne '刷新设备') {
+                            throw '空清单的唯一刷新项不符合生产菜单'
+                        }
+                        $script:EmptyMenus++
+                        if ($script:EmptyMenus -eq 1) {
+                            return [pscustomobject]@{Kind='Selected';Index=0}
+                        }
+                        return [pscustomobject]@{Kind='Back';Index=-1}
+                    }
+                    if ($script:Scenario -ceq 'cancel') { return $null }
+                    if ($script:Scenario -ceq 'back') { return [pscustomobject]@{Kind='Back';Index=-1} }
+                    if ($script:Scenario -ceq 'selection-config') {
+                        [IO.File]::AppendAllText((Join-Path $script:Instance 'config.ini'),"custom=changed`n")
+                    }
+                    return [pscustomobject]@{Kind='Selected';Index=0}
+                }
                 function script:Invoke-JobsRunnerHarmonyCore {
                     param($Module,$Command,$Arguments)
                     $script:Actions.Add($Command)
@@ -532,6 +566,9 @@ try {
                 if($scenario-ceq'app-gate'){Assert-Virtual ($failureDetail.Contains('unsupported vendor plugin')) ('项目门禁必须来自预期插件限制：'+$failureDetail)}
             }
             else{Assert-Virtual (-not$failed-and$starts-eq0-and($scenario-ceq'cancel'-or$result.Kind-ceq'Back')) '鸿蒙空列表/返回/取消无启动或新建'}
+            if ($scenario -ceq 'missing') {
+                Assert-Virtual ((&$module {$script:EmptyMenus}) -eq 2) '空清单刷新一次后返回'
+            }
             Remove-Module $module
         }
 

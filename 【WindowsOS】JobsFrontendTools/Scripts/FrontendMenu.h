@@ -20,10 +20,12 @@ struct Category {
 static const std::array<Category, 5> Categories {{
 #define JOBS_FRONTEND_KIND(kind, id, title) {Kind::kind, #id, JOBS_FRONTEND_WIDEN(#id), JOBS_FRONTEND_WIDEN(title)},
 #define JOBS_FRONTEND_ACTION(id, title)
+#define JOBS_FRONTEND_TOP_LEVEL_ACTION(kind, id, title)
 #define JOBS_FRONTEND_OVERRIDE(kind, action, title)
 #include "FrontendActionCatalog.h"
 #undef JOBS_FRONTEND_KIND
 #undef JOBS_FRONTEND_ACTION
+#undef JOBS_FRONTEND_TOP_LEVEL_ACTION
 #undef JOBS_FRONTEND_OVERRIDE
 }};
 
@@ -31,24 +33,29 @@ struct MenuAction {
     const char* id;
     const wchar_t* wideId;
     const wchar_t* title;
+    const char* topLevelGroup;
 };
-static const std::array<MenuAction, 10> MenuActions {{
+static constexpr std::array<MenuAction, 11> MenuActions {{
 #define JOBS_FRONTEND_KIND(kind, id, title)
-#define JOBS_FRONTEND_ACTION(id, title) {#id, JOBS_FRONTEND_WIDEN(#id), JOBS_FRONTEND_WIDEN(title)},
+#define JOBS_FRONTEND_ACTION(id, title) {#id, JOBS_FRONTEND_WIDEN(#id), JOBS_FRONTEND_WIDEN(title), nullptr},
+#define JOBS_FRONTEND_TOP_LEVEL_ACTION(kind, id, title) {#id, JOBS_FRONTEND_WIDEN(#id), JOBS_FRONTEND_WIDEN(title), #kind},
 #define JOBS_FRONTEND_OVERRIDE(kind, action, title)
 #include "FrontendActionCatalog.h"
 #undef JOBS_FRONTEND_KIND
 #undef JOBS_FRONTEND_ACTION
+#undef JOBS_FRONTEND_TOP_LEVEL_ACTION
 #undef JOBS_FRONTEND_OVERRIDE
 }};
 
 inline const wchar_t* MenuActionTitle(const Category& category, const MenuAction& action) {
 #define JOBS_FRONTEND_KIND(kind, id, title)
 #define JOBS_FRONTEND_ACTION(id, title)
+#define JOBS_FRONTEND_TOP_LEVEL_ACTION(kind, id, title)
 #define JOBS_FRONTEND_OVERRIDE(kind, actionId, title) if (std::string(category.id) == #kind && std::string(action.id) == #actionId) return JOBS_FRONTEND_WIDEN(title);
 #include "FrontendActionCatalog.h"
 #undef JOBS_FRONTEND_KIND
 #undef JOBS_FRONTEND_ACTION
+#undef JOBS_FRONTEND_TOP_LEVEL_ACTION
 #undef JOBS_FRONTEND_OVERRIDE
 #undef JOBS_FRONTEND_WIDEN
 #undef JOBS_FRONTEND_WIDEN_IMPL
@@ -62,10 +69,10 @@ inline size_t CategoryIndex(Kind kind) {
     return Categories.size();
 }
 
-using MenuSelection = std::array<std::array<bool, 10>, 5>;
+using MenuSelection = std::array<std::array<bool, MenuActions.size()>, Categories.size()>;
 
 struct VisibleMenuActions {
-    std::array<size_t, 10> indices{};
+    std::array<size_t, MenuActions.size()> indices{};
     size_t count = 0;
 };
 
@@ -90,7 +97,9 @@ inline bool ParseMenuState(const std::string& text, std::string& release, MenuSe
         bool found = false;
         for (size_t group = 0; group < Categories.size(); ++group) {
             for (size_t action = 0; action < MenuActions.size(); ++action) {
-                if (id != std::string(Categories[group].id) + "-" + MenuActions[action].id) continue;
+                const auto& entry = MenuActions[action];
+                if (entry.topLevelGroup && std::string(entry.topLevelGroup) != Categories[group].id) continue;
+                if (id != std::string(Categories[group].id) + "-" + entry.id) continue;
                 if (parsed[group][action]) return false;
                 parsed[group][action] = true;
                 found = true;
