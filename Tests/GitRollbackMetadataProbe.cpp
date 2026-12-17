@@ -1,6 +1,6 @@
 // GitRollbackMetadataProbe.cpp | portable metadata gate tests
 // Created by Jobs on 2026年10月26日，星期一.
-#include "../【WindowsOS】JobsGitRollback/Scripts/GitRepository.h"
+#include "../【WindowsOS】Git 提交回退/Scripts/GitRepository.h"
 #include <map>
 #include <iostream>
 #include <stdexcept>

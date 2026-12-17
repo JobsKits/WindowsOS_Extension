@@ -1,0 +1,12 @@
+{
+  "Id": "open-readme",
+  "Name": "JobsReadmeOpener",
+  "Label": "📖 打开 README.md",
+  "Description": "用默认应用打开文件夹直属的 README.md，不搜索子文件夹。",
+  "DirectoryOnly": true,
+  "Console": false,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "SelectionPanel.psm1"
+  ]
+}

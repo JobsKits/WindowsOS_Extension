@@ -60,7 +60,7 @@ try {
     # 旧的逐行响应文件必须被识别为错误：/OUT 和 /DEF 不会继承上一行的 /link。
     $old = Read-ClResponse "/LD`n/link`n/OUT:wrong.dll`n/DEF:wrong.def"
     Assert-NativeBuild ($old.Compile -contains '/OUT:wrong.dll' -and $old.Link.Count -eq 0) '按 MSVC 物理行规则识别旧失败场景'
-    $builds = @(Get-ChildItem -LiteralPath $repository -Directory | Where-Object { $_.Name -like '【WindowsOS】Jobs*' } | ForEach-Object {
+    $builds = @(Get-ChildItem -LiteralPath $repository -Directory | Where-Object { $_.Name -like '【WindowsOS】*' } | ForEach-Object {
         $path = Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Build.ps1')
         if ([IO.File]::Exists($path)) { [pscustomobject]@{ Path = $path; Package = $_ } }
     })

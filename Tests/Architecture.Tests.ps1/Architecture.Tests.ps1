@@ -333,7 +333,7 @@ try {
         }
         foreach ($script in Get-ChildItem -LiteralPath (Join-Path $standalone 'Scripts') -File) {
             $source = Get-Content -LiteralPath $script.FullName -Raw
-            Assert-Architecture ($source -notmatch '(?:\.\.[\\/])+(?:Scripts|Infrastructure|Jobs[A-Z])') ('包不引用父工程或其它功能：' + $script.Name)
+            Assert-Architecture ($source -notmatch '(?:\.\.[\\/])+(?:Scripts|Infrastructure|Jobs[A-Z]|【WindowsOS】)') ('包不引用父工程或其它功能：' + $script.Name)
         }
         if ($package.Id -eq 'harmony-simulator-create') {
             foreach ($name in @('Run.cmd', 'Scripts/Build.ps1', 'Scripts/ContextMenu.cpp', 'Scripts/DesktopScope.h', 'Scripts/CreateHarmonySimulator.ps1', 'Scripts/HarmonyTools.ps1')) {
@@ -371,7 +371,7 @@ try {
         if ($package.Id -eq 'hidden-files-toggle') { $expected = 2 }
         if ($package.Id -eq 'disk-space-info') { $expected = 6 }
         if ($package.Id -in @('open-android-studio', 'open-vscode')) { $expected = 9 }
-        if ($package.Id -eq 'git-proxy-configure') { $expected = 1 }
+        if ($package.Id -in @('git-proxy-configure','environment-update')) { $expected = 1 }
         if ($package.Id -eq 'flutter-tools') { $expected = 85 }
         Assert-Architecture ($plan.Count -eq $expected) ('本包只注册自己的上下文：' + $package.Id)
         foreach ($item in $plan) {
@@ -423,6 +423,15 @@ try {
             }
             if ($package.Id -in @('flutter-run', 'flutter-package', 'flutter-doctor', 'flutter-codegen')) {
                 Assert-Architecture ($item.Key.EndsWith('Jobs.WindowsExtension.' + $package.Id) -or $item.Key.EndsWith('CLSID\{239D7884-83C5-4D66-AB0C-14A2667DCD61}') -or $item.Key.EndsWith('CLSID\{64A7C5BE-E031-4E89-A2D7-75C3F62B1AC9}') -or $item.Key.EndsWith('CLSID\{A41E939F-64E7-49DD-85FA-81F9B8CFD5E2}') -or $item.Key.EndsWith('CLSID\{DD71AE09-8A16-4B08-9868-5A40A9F39F63}')) '原生 COM 只注册本包处理器及 CLSID'
+                continue
+            }
+            if ($package.Id -eq 'open-readme') {
+                $clsid = '{1EF7D3DF-13FD-47D5-8D11-DC11416A9244}'
+                if ($item.Key -ceq ('Software\Classes\CLSID\' + $clsid)) {
+                    Assert-Architecture ($item.InProcServer -ceq (Join-Path $release 'bin/JobsReadmeOpenerContextMenu.dll')) 'README 使用本包运行版本'
+                } else {
+                    Assert-Architecture ($item.Values[''] -ceq $clsid -and $item.Key.EndsWith('Jobs.WindowsExtension.open-readme')) 'README 使用自己的原生处理器'
+                }
                 continue
             }
             if ($package.Id -eq 'file-visibility') {
@@ -478,6 +487,35 @@ try {
             try { & $releaseAction { Invoke-JobsFeature -Target 'C:\带空格 项目!%' -Kind rn -Action run } }
             catch { $failureMessage = $_.Exception.Message }
             Assert-Architecture ($failureMessage -match '43$') '前端动作的路径、类别、操作和退出状态可从发布入口透传'
+        }
+        if ($package.Id -ceq 'open-readme') {
+            foreach ($name in @('ReadmeTarget.h','ReadmeRuntime.h','ShortcutTarget.h','ContextMenu.cpp','ContextMenu.def','Build.ps1')) {
+                Assert-Architecture ([IO.File]::Exists((Join-Path $release ('Scripts/' + $name)))) ('README 独立包保留原生构建文件 ' + $name)
+            }
+            foreach ($mode in @('Install','Uninstall')) {
+                $operation = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @('open-readme') -Installed @('open-readme') -Mode $mode)
+                Assert-Architecture ($operation.Count -eq 1 -and $operation[0].Mode -ceq $mode -and $operation[0].Id -ceq 'open-readme') ('README 独立管理 ' + $mode)
+            }
+        }
+        if ($package.Id -ceq 'environment-update') {
+            $sourceUpdate = Resolve-JobsScriptLayoutPath (Join-Path $standalone 'Scripts/Update.ps1')
+            $publishedUpdate = Join-Path $release 'Scripts/Update.ps1'
+            Assert-Architecture ((Get-FileHash -LiteralPath $sourceUpdate).Hash -ceq (Get-FileHash -LiteralPath $publishedUpdate).Hash) '运行副本精确携带更新脚本'
+            Assert-Architecture (-not (Test-Path -LiteralPath (Join-Path $release 'Tests'))) '更新菜单不发布测试'
+            $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+            if ($desktop -and (Test-Path -LiteralPath $desktop -PathType Container)) {
+                # 只执行隔离发布目录中的替身，不触发真实升级。
+                [IO.File]::WriteAllText($publishedUpdate, 'if ($args.Count -ne 0) { exit 91 }; exit 130', (New-Object Text.UTF8Encoding($true)))
+                $releaseAction = Import-Module (Join-Path $release 'Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
+                Invoke-JobsFeature -Target $desktop
+                Assert-Architecture ($LASTEXITCODE -eq 130) '只调用发布脚本并透传取消状态'
+            }
+            Remove-Item -LiteralPath $sourceUpdate
+            $blocked = $false
+            try {
+                & $installer { param($Path, $Dest) New-JobsPackageRelease -PackagePath $Path -Destination $Dest } $standalone ($release + '-missing') | Out-Null
+            } catch { $blocked = $_.Exception.Message.Contains('Update.ps1') }
+            Assert-Architecture $blocked '更新脚本缺失时禁止发布'
         }
         if ($package.Id -ceq 'mermaid-export') {
             $bundle = 'Scripts/【WindowsOS】导出Mermaid图.ps1'
@@ -583,14 +621,14 @@ try {
     foreach ($name in @('Installer.psm1', 'Sync-PackageInfrastructure.ps1')) {
         Copy-Item -LiteralPath (Join-Path $root ('Scripts/' + $name)) -Destination $syncScripts -Recurse
     }
-    $syncPackage = Join-Path $syncRoot '【WindowsOS】JobsGitRemoteOpener'
+    $syncPackage = Join-Path $syncRoot '【WindowsOS】打开 Git 远程地址'
     [void][IO.Directory]::CreateDirectory((Join-Path $syncPackage 'Scripts'))
     $syncInvoke = Resolve-JobsScriptLayoutPath (Join-Path $syncPackage 'Scripts/Invoke.ps1')
-    Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsGitRemoteOpener/Scripts/Invoke.ps1')) -Destination $syncInvoke
+    Copy-Item -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】打开 Git 远程地址/Scripts/Invoke.ps1')) -Destination $syncInvoke
     $invokeHash = (Get-FileHash -LiteralPath $syncInvoke).Hash
-    $syncManifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsGitRemoteOpener/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $syncManifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】打开 Git 远程地址/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $manifestJson = $syncManifest | ConvertTo-Json -Depth 10
-    $catalogJson = '[{"Id":"open-git-remote","Name":"JobsGitRemoteOpener"}]'
+    $catalogJson = '[{"Id":"open-git-remote","Name":"JobsGitRemoteOpener","Folder":"【WindowsOS】打开 Git 远程地址"}]'
     [IO.File]::WriteAllText((Join-Path $syncPackage 'Extension.json'), $manifestJson)
     [IO.File]::WriteAllText((Join-Path $syncRoot 'Extensions.json'), $catalogJson)
     & (Resolve-JobsScriptLayoutPath (Join-Path $syncScripts 'Sync-PackageInfrastructure.ps1')) -Write 6>$null
@@ -598,13 +636,13 @@ try {
     Assert-Architecture ((Get-FileHash -LiteralPath (Join-Path $syncPackage 'Scripts/Common.psm1')).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root 'Infrastructure/Common.psm1')).Hash) '专用入口覆盖不豁免其它通用模板同步'
     foreach ($invalid in @(@{Overrides=@('Invoke.ps1','Invoke.ps1')}, @{Overrides=@('Invoke.ps1','Common.psm1')}, @{Overrides=@('invoke.ps1')}, @{Overrides=@('PackageInstaller.psm1')}, @{Id='other-remote'}, @{Name='JobsOtherRemote'}, @{CatalogId='other-remote'}, @{CatalogName='JobsOtherRemote'})) {
         $candidate = $manifestJson | ConvertFrom-Json
-        $entry = [pscustomobject]@{Id='open-git-remote';Name='JobsGitRemoteOpener'}
+        $entry = [pscustomobject]@{Id='open-git-remote';Name='JobsGitRemoteOpener';Folder='【WindowsOS】打开 Git 远程地址'}
         if ($invalid.ContainsKey('Overrides')) { $candidate.InfrastructureOverrides = $invalid.Overrides }
         if ($invalid.ContainsKey('Id')) { $candidate.Id = $invalid.Id }
         if ($invalid.ContainsKey('Name')) { $candidate.Name = $invalid.Name }
         if ($invalid.ContainsKey('CatalogId')) { $entry.Id = $invalid.CatalogId }
         if ($invalid.ContainsKey('CatalogName')) { $entry.Name = $invalid.CatalogName }
-        $candidateRoot = Join-Path $syncRoot ('【WindowsOS】' + $entry.Name)
+        $candidateRoot = Join-Path $syncRoot $entry.Folder
         [void][IO.Directory]::CreateDirectory($candidateRoot)
         [IO.File]::WriteAllText((Join-Path $candidateRoot 'Extension.json'), ($candidate | ConvertTo-Json -Depth 10))
         [IO.File]::WriteAllText((Join-Path $syncRoot 'Extensions.json'), (ConvertTo-Json -InputObject @($entry)))

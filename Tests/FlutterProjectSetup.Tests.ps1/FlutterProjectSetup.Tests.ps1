@@ -273,7 +273,7 @@ function Assert-Throws([scriptblock]$Body, [string]$Message) { $failed=$false; t
 $tempBase = if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { [IO.Path]::GetTempPath() } else { '/private/tmp' }
 $temp = Join-Path $tempBase ('jobs-flutter-setup-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temp)
-$module = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
 try {
     $caseName = 'Jobs_Setup_Env_' + [guid]::NewGuid().ToString('N')
     [Environment]::SetEnvironmentVariable($caseName, 'original', 'Process')
@@ -368,8 +368,42 @@ try {
         if ((Install-JobsSetupFlutter $Root 'fixture') -cne 'ok') {throw 'stable installer did not complete'}
         $requests.ToArray()
     } $temp | Set-Variable -Name windowsArchiveRequests
-    Assert ($windowsArchiveRequests[0] -ceq 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json|https://storage.flutter-io.cn/flutter_infra_release/releases/releases_windows.json') '系统 SDK 两个来源都请求相同的 Windows 发布清单'
-    Assert ($windowsArchiveRequests[1] -ceq 'https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.0-stable.zip|https://storage.flutter-io.cn/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.0-stable.zip') '系统 SDK 两条源使用当前清单的精确归档与 SHA-256'
+    Assert ($windowsArchiveRequests[0] -ceq 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json') '系统 SDK 清单只传入统一选路器的官方起点'
+    Assert ($windowsArchiveRequests[1] -ceq 'https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.0-stable.zip') '系统 SDK 归档由同一选路器处理，保留精确版本和 SHA-256'
+    $archiveRoutes = & $module {
+        function Import-JobsSdkDownloadRoute {}
+        function Get-JobsSdkRouteEnvironment { return @{} }
+        function Get-JobsSdkRoutePolicy { return @{ Proxies=@(@{ Mode='direct'; Url='' }) } }
+        function Get-JobsSdkRegion { return $fixtureRegion }
+        function Invoke-JobsSdkRouteProbeBatch {
+            param($Requests)
+            foreach ($request in $Requests) {
+                $mirror = $request.Uri -match 'npmmirror|tencent'
+                if ($mirror -and $fixtureRegion -cne 'CN') { throw "越区探测 $fixtureRegion $($request.Uri)" }
+                if ($fixtureRate -eq 0) { continue }
+                $speed = if ($mirror) { 500000 } else { $fixtureRate }
+                [pscustomobject]@{ Request=$request; Valid=$true; Metrics=@(0,0,0,0,0,0,$speed); Score=(1000000/$speed) }
+            }
+        }
+        function ConvertFrom-JobsSdkRouteProbe { param($Probe) $Probe }
+        $gradle = @('https://services.gradle.org/distributions/gradle-8.14-all.zip')
+        $node = @('https://nodejs.org/dist/v22.1.0/node-v22.1.0-win-x64.zip')
+        $fixtureRegion='CN'; $fixtureRate=200000
+        @(Get-JobsSetupArchiveSources $gradle ('a'*64) -AutoGradle)[0]
+        @(Get-JobsSetupArchiveSources $gradle ('a'*64))[0]
+        $fixtureRegion='JP'
+        @(Get-JobsSetupArchiveSources $node ('a'*64))[0]
+        $fixtureRate=1000
+        @(Get-JobsSetupArchiveSources $node ('a'*64))[0]
+        @(Get-JobsSetupArchiveSources @('https://private.invalid/custom.zip') ('a'*64) -AutoGradle)[0]
+        $fixtureRegion = 'unknown'; $fixtureRate = 0
+        @(Get-JobsSetupArchiveSources $gradle ('a'*64) -AutoGradle) -join ','
+        @(Get-JobsSetupArchiveSources $node ('a'*64)) -join ','
+    }
+    Assert ($archiveRoutes[0] -like '*tencent*' -and $archiveRoutes[1] -like '*services.gradle.org*') 'Gradle 大陆自动线路及显式官方选择'
+    Assert ($archiveRoutes[2] -like '*nodejs.org*' -and $archiveRoutes[3] -like '*nodejs.org*') 'Node 海外直连与低速回退均限官方源'
+    Assert ($archiveRoutes[5] -ceq 'https://services.gradle.org/distributions/gradle-8.14-all.zip' -and $archiveRoutes[6] -ceq 'https://nodejs.org/dist/v22.1.0/node-v22.1.0-win-x64.zip') '未知地区断网不加入腾讯或 npmmirror'
+    Assert ($archiveRoutes[4] -ceq 'https://private.invalid/custom.zip') '保留自定义 Wrapper 来源'
     $jdkFixtureRoot = Join-Path $temp 'temurin-selection'
     [void][IO.Directory]::CreateDirectory($jdkFixtureRoot)
     $jdkFixtureZip = Join-Path $jdkFixtureRoot 'fixture.zip'
@@ -501,7 +535,7 @@ try {
         function script:Get-JobsInstallRoot { $script:fakeRoot }
         function script:Select-JobsSetupPlatform { param($p,$f) 'Android' }
         function script:Initialize-JobsSetupPlatform { param($p,$f,$j,$z,$t) }
-        function script:Invoke-JobsSetupRunVerification { param($p,$f,$z,$t) }
+        function script:Invoke-JobsSetupRunVerification { throw '一键配置不得选择设备或启动应用' }
         function script:Get-JobsSetupFzf { param($p) 'fake-fzf' }
         function script:Select-JobsSetupFlutter { param($p,$f) $script:events.Add('flutter'); [pscustomobject]@{Mode='fvm';Flutter='fixture';Root='fixture'} }
         function script:Select-JobsSetupJava { param($p,$f) $script:events.Add('java'); [pscustomobject]@{Mode='jenv';Home='fixture';Major=17} }
@@ -509,7 +543,7 @@ try {
         function script:Install-JobsSetupGradle { param($p,$j,$f) $script:events.Add('gradle'); 'fake-gradle' }
         function script:Save-JobsSetupProfile { param($p,$f,$j) $script:events.Add('profile') }
         function script:Invoke-JobsSetupDependencies { param($p,$f,$g) $script:events.Add('pub-and-plugins'); if ($script:failDependencies) { throw 'fixture-pub-failed' } }
-        function script:Invoke-JobsSetupTargetDependencies { param($p,$f,$j,$z,$t,$g) $script:events.Add('target-dependencies'); return ,@('build','apk','--debug','--target','lib/main.dart') }
+        function script:Invoke-JobsSetupTargetDependencies { param($p,$f,$j,$z,$t,$g) $script:events.Add('target-dependencies') }
         function script:Get-JobsSetupReadiness { param($p,$f) $script:events.Add('readiness'); [pscustomobject]@{Ready=$true} }
         $script:failDependencies=$false
     } $temp
@@ -517,7 +551,7 @@ try {
     $savedJava=[Environment]::GetEnvironmentVariable('JAVA_HOME','Process'); $savedOpts=[Environment]::GetEnvironmentVariable('GRADLE_OPTS','Process')
     & $module { param($p) Invoke-JobsProjectSetupAction -Target $p -Action project-setup } $project
     $events = & $module { $script:events -join ',' }
-    Assert ($events -ceq 'flutter,java,bind-java,gradle,profile,pub-and-plugins,target-dependencies,readiness') '完整流程先选择 SDK 与 JVM，再固定分发、pub/插件、只读运行检查'
+    Assert ($events -ceq 'flutter,java,bind-java,gradle,profile,pub-and-plugins,target-dependencies,readiness') '完整流程先选择 SDK 与 JVM，再固定分发、pub/插件、只读配置检查'
     Assert ([Environment]::GetEnvironmentVariable('JAVA_HOME','Process') -ceq $savedJava -and [Environment]::GetEnvironmentVariable('GRADLE_OPTS','Process') -ceq $savedOpts) '成功后进程环境精确恢复'
     & $module { $script:events.Clear(); $script:failDependencies=$true }
     Assert-Throws { & $module { param($p) Invoke-JobsProjectSetupAction -Target $p -Action project-setup } $project } '依赖失败传播'
@@ -528,6 +562,28 @@ try {
     Assert ((& $module { $script:events.Count }) -eq 0) '取消不进入 SDK/下载/写配置'
     $previousTargets = $env:JOBS_SETUP_TARGETS
     try {
+        $env:JOBS_SETUP_TARGETS=''
+        & $module {
+            function script:Read-Host { param($Prompt) '' }
+            function script:Request-JobsSetupStage { param([int]$Index) $script:stages[$Index] }
+            $script:failDependencies=$false
+            $script:stages=@('Common','Done')
+            $script:events.Clear()
+        }
+        & $module { param($p) Invoke-JobsProjectSetupAction $p 'project-setup' -LiveSelection } $project
+        Assert ((& $module { $script:events -join ',' }) -ceq 'flutter,profile') '空选只配置公共 SDK 和环境记录，不执行 Pub'
+        [void][IO.Directory]::CreateDirectory((Join-Path $project 'web'))
+        $env:JOBS_SETUP_TARGETS='Android'
+        & $module { $script:events.Clear(); $script:stages=@('Common','Web','Windows','Done') }
+        & $module { param($p) Invoke-JobsProjectSetupAction $p 'project-setup' -LiveSelection } $project
+        Assert ((& $module { $script:events -join ',' }) -ceq 'flutter,profile,pub-and-plugins,target-dependencies,readiness,pub-and-plugins,target-dependencies,readiness') '运行时取消 Android，Web 与 Windows 复用公共 SDK，无 Java 和 Gradle'
+        $env:JOBS_SETUP_TARGETS='Web'
+        & $module { $script:events.Clear(); $script:stages=@('Common','Android','Done') }
+        $intro=& $module { param($p) Invoke-JobsProjectSetupAction $p 'project-setup' -LiveSelection } $project 6>&1 | Out-String
+        Assert (($intro -split '工程：')[0] -notmatch 'Gradle|jEnv|Java') '单选 Web 时确认前不预告 Android 工具'
+        Assert ((& $module { $script:events -join ',' }) -ceq 'flutter,profile,java,bind-java,gradle,profile,pub-and-plugins,target-dependencies,readiness') '运行时追加 Android 后只补充 Java 和 Gradle'
+        & $module { $script:events.Clear(); $script:stages=@('Common','Web','Web','Done') }
+        Assert-Throws { & $module { param($p) Invoke-JobsProjectSetupAction $p 'project-setup' -LiveSelection } $project } '同一平台不可重复领取'
         $env:JOBS_SETUP_TARGETS='android,ohos,android'
         & $module {
             function script:Read-Host { param($Prompt) return "" }

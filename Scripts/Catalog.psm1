@@ -11,11 +11,13 @@ function Get-JobsFeaturePackages {
     $seen = @{}
     foreach ($entry in $entries) {
         if ($entry.Id -notmatch '^[a-z][a-z0-9-]+$' -or $entry.Name -notmatch '^Jobs[A-Za-z0-9]+$') { throw '组合清单包含不合法的包名或标识。' }
-        if ($seen.ContainsKey($entry.Id) -or $seen.ContainsKey($entry.Name)) { throw '组合清单中的包名和标识必须唯一。' }
+        if ($entry.Folder -isnot [string] -or $entry.Folder -cnotmatch '^【WindowsOS】[\p{L}\p{N} （）／.…-]+(?<![ .])\z') { throw '源码目录必须是带平台前缀的单个目录名。' }
+        if ($seen.ContainsKey($entry.Folder) -or $seen.ContainsKey($entry.Id) -or $seen.ContainsKey($entry.Name)) { throw '组合清单中的源码目录、包名和标识必须唯一。' }
         $seen[$entry.Id] = $true
         $seen[$entry.Name] = $true
-        # Name 继续标识安装包；平台前缀只用于检出目录。
-        $packagePath = Join-Path $Root ('【WindowsOS】' + $entry.Name)
+        $seen[$entry.Folder] = $true
+        # Folder 仅定位检出目录，Name 和 Id 保持安装身份。
+        $packagePath = Join-Path $Root $entry.Folder
         # 枚举只读显示元数据；坏包仍可见，只有选中执行时才校验其源码与安装器。
         try {
             $manifest = Get-Content -LiteralPath (Join-Path $packagePath 'Extension.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
@@ -56,7 +58,7 @@ function Get-JobsSelectableFeatures {
         }
         if ($package.Id -cne 'flutter-tools') { $package; continue }
         try {
-            $actionRoot = Join-Path $PSScriptRoot '../【WindowsOS】JobsFlutterTools'
+            $actionRoot = Join-Path $PSScriptRoot '../【WindowsOS】Flutter开发相关辅助工具'
             if ($null -ne $package.PSObject.Properties['PackagePath']) { $actionRoot = $package.PackagePath }
             $actions = Import-Module (Join-Path $actionRoot 'Scripts/FeatureActions.psm1') -PassThru -DisableNameChecking -ErrorAction Stop
             $catalog = @(& $actions { Get-JobsFlutterActionCatalog })

@@ -16,6 +16,10 @@ function Assert-Log {
 }
 $escape = [string][char]27
 $parser = New-Object JobsManagementLog.AnsiParser
+$r = $parser.Push('更新完成 退出码：0。', 'normal')
+Assert-Log ($r.Plain -ceq '更新完成 退出码：0。' -and $r.Spans[1].Text -ceq '0' -and $r.Spans[1].Style -ceq 'success' -and $r.Spans[2].Style -ceq 'normal') '成功退出码为绿色，保留原文和周围颜色'
+$r = $parser.Push('Cancelled. Exit code: 130.', 'warning')
+Assert-Log ($r.Plain -ceq 'Cancelled. Exit code: 130.' -and $r.Spans[1].Text -ceq '130' -and $r.Spans[1].Style -ceq 'error' -and $r.Spans[2].Style -ceq 'warning') '取消码为红色，警告正文不变'
 $r = $parser.Push(('原文 C:\安装\a.txt ' + $escape + '[31m错误' + $escape + '[0m 正文'), 'normal')
 Assert-Log ($r.Plain -ceq '原文 C:\安装\a.txt 错误 正文') 'SGR只影响颜色，不改路径与正文'
 Assert-Log ($r.Spans[1].Style -ceq 'error' -and $r.Spans[2].Style -ceq 'normal') 'SGR复位返回默认级别'
@@ -189,6 +193,12 @@ try {
     if ($windows) { $view.Dispose() }
     if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
 }
+$glassDisabled = & $module {
+    -not (Test-JobsPanelGlass glass 'high|-16777216|-1|-16777216|-1') -and
+    -not (Test-JobsPanelGlass system normal) -and
+    -not (Set-JobsPanelWindowAppearance ([pscustomobject]@{ IsHandleCreated = $false }) 'light' $true)
+}
+Assert-Log $glassDisabled '高对比度、非玻璃主题或尚无窗口句柄时不启用透明材质'
 # 实际外观更新只运行到控件布局边界，验证timer失效条件，不加载原生窗口。
 $invalidation = & $module {
     $results=@()
@@ -201,9 +211,9 @@ $invalidation = & $module {
     )) {
         $currentKey=$case[1]
         function Get-JobsPanelContrastKey { return $currentKey }
-        $form=[pscustomobject]@{Calls=0}
+        $form=[pscustomobject]@{Calls=0;IsHandleCreated=$false}
         $form | Add-Member ScriptMethod SuspendLayout { $this.Calls++; throw 'appearance-probe-stop' }
-        $s=[pscustomobject]@{Preferences=[pscustomobject]@{Language='zh-Hans';Theme='light'};Language='zh-Hans';Theme='light';ContrastKey=$case[0];PreferenceUpdating=$false;Form=$form}
+        $s=[pscustomobject]@{Preferences=[pscustomobject]@{Language='zh-Hans';Theme='light'};Language='zh-Hans';Theme='light';ContrastKey=$case[0];GlassRequested=$false;GlassActive=$false;PreferenceUpdating=$false;Form=$form}
         $errorText=''
         try { Update-JobsPanelPresentation $s -Force:$case[2] } catch { $errorText=$_.Exception.Message }
         $results += [pscustomobject]@{Calls=$form.Calls;Expected=$case[3];KeyKept=($s.ContrastKey -ceq $currentKey);OnlyBoundary=($errorText -eq '' -or $errorText.Contains('appearance-probe-stop'))}
@@ -283,7 +293,15 @@ Assert-Log ($completion.Stop.Stopped -and $completion.Stop.Logs.Count -eq 1 -and
 Assert-Log ($completion.Stop.Logs[0].Text.Contains('退出码：130。') -and $completion.Stop.FeatureStates.b -ceq 'Skipped') '停止控制流保留原退出码和未执行状态'
 Assert-Log ($completion.Pump.Disposed -and $null -eq $completion.Stop.Pump -and -not $completion.Stop.Running) '停止收尾仍正确释放原后台句柄'
 
-$canonical = [IO.File]::ReadAllBytes($path)
-$copies = @((Join-Path $root 'Scripts/SelectionPanel.psm1'), (Join-Path $root 'Infrastructure/SelectionPanel.psm1')) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】Jobs*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { [IO.File]::Exists($_) })
-foreach ($copy in $copies) { Assert-Log ([Convert]::ToBase64String([IO.File]::ReadAllBytes($copy)) -ceq [Convert]::ToBase64String($canonical)) '独立副本与公共面板一致' }
+$main = Join-Path $root 'Scripts/Installer.psm1'
+$common = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
+$custom = @('【WindowsOS】前端开发相关辅助工具', '【WindowsOS】导出 Mermaid 图', '【WindowsOS】打开 README.md')
+$copies = @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*')
+Assert-Log ($copies.Count -eq 41) '覆盖全部在用与兼容源码目录'
+Assert-Log ((Get-FileHash -LiteralPath (Join-Path $root 'Scripts/SelectionPanel.psm1')).Hash -ceq (Get-FileHash -LiteralPath $common).Hash) '公共面板模板一致'
+foreach ($package in $copies) {
+    $source = if ($package.Name -in $custom) { $main } else { $common }
+    $copy = Join-Path $package.FullName 'Scripts/SelectionPanel.psm1'
+    Assert-Log ((Get-FileHash -LiteralPath $copy).Hash -ceq (Get-FileHash -LiteralPath $source).Hash) ('独立面板与对应模板一致：' + $package.Name)
+}
 Write-Host ('PASS: PanelLog.Tests.ps1 (' + $script:checks + ' assertions; native Windows GUI: ' + $windows + ')')

@@ -434,10 +434,40 @@ try {
                 Assert-True $rejected 'Sourcetree 拒绝非 Git 目录；安装检测与传输由 SourcetreeOpener.Tests.ps1 覆盖'
                 continue
             }
+            if ($manifest.Id -eq 'open-readme') {
+                $folder = Join-Path $testRoot '目录 [带空格] & 100%'
+                $child = Join-Path $folder 'child'
+                [void][IO.Directory]::CreateDirectory($child)
+                [IO.File]::WriteAllText((Join-Path $child 'README.md'), 'nested')
+                $direct = Join-Path $folder 'README.md'
+                $invoke = {
+                    param($Folder)
+                    function Start-Process { param($FilePath, $Verb, $ErrorAction) $Verb + ' ' + $FilePath }
+                    Invoke-JobsFeature -Target $Folder
+                }
+                $rejected = $false
+                try { & $module $invoke $folder } catch { $rejected = $_.Exception.Message.Contains('README.md') }
+                Assert-True ($rejected -and -not [IO.File]::Exists($direct)) '只有子目录含 README.md 时不打开也不创建'
+                [IO.File]::WriteAllText($direct, 'direct')
+                Assert-True ((& $module $invoke $folder) -ceq ('Open ' + $direct)) '只打开本层 README.md，原样传递目标路径'
+                [IO.File]::Delete($direct)
+                [void][IO.Directory]::CreateDirectory($direct)
+                $rejected = $false
+                try { & $module $invoke $folder } catch { $rejected = $_.Exception.Message.Contains('README.md') }
+                Assert-True $rejected '点击前复核，拒绝 README.md 同名目录'
+                continue
+            }
             if ($manifest.Id -eq 'file-visibility') {
                 $rejected = $false
                 try { & $module { Invoke-JobsFeature -Target 'C:\fixture' -State 'Toggle' } } catch { $rejected = $true }
                 Assert-True $rejected '所选项目隐藏属性拒绝模糊Toggle，原生写入另由隔离核心夹具核验'
+                continue
+            }
+            if ($manifest.Id -eq 'environment-update') {
+                $rejected = $false
+                try { & $module { param($Target) Invoke-JobsFeature -Target $Target } $testRoot }
+                catch { $rejected = $_.Exception.Message.Contains('桌面背景') }
+                Assert-True $rejected '环境更新拒绝普通目录，不进入真实更新'
                 continue
             }
             if ($manifest.Id -eq 'mermaid-export') {

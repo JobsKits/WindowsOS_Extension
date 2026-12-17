@@ -307,8 +307,8 @@ $script:count = 0
 function Assert { param([bool]$Value, [string]$Why); if (-not $Value) { throw ('FAIL: ' + $Why) }; $script:count++ }
 function Write-File { param([string]$Path, [string]$Text); [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path)); [IO.File]::WriteAllText($Path, $Text) }
 function New-Case { param([string]$Name, [hashtable]$Files); $path = Join-Path $temporary $Name; [void][IO.Directory]::CreateDirectory($path); foreach ($relative in $Files.Keys) { Write-File (Join-Path $path $relative) $Files[$relative] }; return $path }
-$android = Import-Module (Join-Path $root '【WindowsOS】JobsAndroidStudioOpener/Scripts/Action.psm1') -PassThru -DisableNameChecking
-$vscode = Import-Module (Join-Path $root '【WindowsOS】JobsVSCodeOpener/Scripts/Action.psm1') -PassThru -DisableNameChecking
+$android = Import-Module (Join-Path $root '【WindowsOS】用 Android Studio 打开项目/Scripts/Action.psm1') -PassThru -DisableNameChecking
+$vscode = Import-Module (Join-Path $root '【WindowsOS】用 VSCode 打开项目/Scripts/Action.psm1') -PassThru -DisableNameChecking
 function Check {
     param([string]$Path, [bool]$AndroidExpected, [bool]$VSCodeExpected, [string]$Why)
     $actualAndroid = & $android { param($Path) Test-JobsIDEProject -Directory $Path -IDE android-studio } $Path
@@ -364,7 +364,7 @@ try {
         Assert ($rejected -and (& $module { $script:starts }) -eq 1) 'empty directory rejected before IDE lookup/open'
     }
     foreach ($name in @('JobsAndroidStudioOpener', 'JobsVSCodeOpener')) {
-        $package = Join-Path $root ('【WindowsOS】' + $name)
+        $package = Join-Path $root (@{JobsAndroidStudioOpener='【WindowsOS】用 Android Studio 打开项目'; JobsVSCodeOpener='【WindowsOS】用 VSCode 打开项目'}[$name])
         $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
         $manifest = Get-Content -LiteralPath (Join-Path $package 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         $plan = @(& $installer { param($Manifest) Get-JobsPackageRegistryPlan $Manifest '/temporary/release' 'powershell.exe' } $manifest)
@@ -387,8 +387,8 @@ try {
         }
     }
     foreach ($file in @('IDEProject.h', 'IDEProject.cs', 'ProjectEligibility.ps1', 'FlutterProject.h')) {
-        $androidSource = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】JobsAndroidStudioOpener/Scripts/' + $file))
-        $vsCodeSource = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】JobsVSCodeOpener/Scripts/' + $file))
+        $androidSource = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】用 Android Studio 打开项目/Scripts/' + $file))
+        $vsCodeSource = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】用 VSCode 打开项目/Scripts/' + $file))
         Assert ((Get-FileHash -LiteralPath $androidSource).Hash -ceq (Get-FileHash -LiteralPath $vsCodeSource).Hash) 'independent packages carry the same project policy'
     }
     Write-Host ('PASS: IDEProject (' + $script:count + ' assertions; no IDE launched)')

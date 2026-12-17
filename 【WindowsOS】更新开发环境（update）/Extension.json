@@ -1,0 +1,13 @@
+{
+  "Id": "environment-update",
+  "Name": "JobsEnvironmentUpdater",
+  "Label": "🔄 更新开发环境（update）",
+  "Description": "仅桌面空白。更新已安装的开发工具和全局 npm 工具。",
+  "DirectoryOnly": true,
+  "DesktopOnly": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "Invoke.ps1"
+  ],
+  "Console": true
+}

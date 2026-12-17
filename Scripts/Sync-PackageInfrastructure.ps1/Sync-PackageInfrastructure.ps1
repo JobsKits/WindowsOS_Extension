@@ -318,10 +318,12 @@ foreach ($relative in @('Scripts/SelectionPanel.psm1')) {
 }
 foreach ($package in $packages) {
     if ($package.Name -notmatch '^Jobs[A-Za-z0-9]+$') { throw '包名不合法。' }
-    $folderName = '【WindowsOS】' + $package.Name
+    $folderName = $package.Folder
+    if ($folderName -isnot [string] -or $folderName -cnotmatch '^【WindowsOS】[\p{L}\p{N} （）／.…-]+(?<![ .])\z' -or $registeredPackageFolders.ContainsKey($folderName)) { throw '源码目录不合法或重复。' }
     $registeredPackageFolders[$folderName] = $true
     $packageRoot = Join-Path $root $folderName
     $manifest = Get-Content -LiteralPath (Join-Path $packageRoot 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($manifest.Id -cne $package.Id -or $manifest.Name -cne $package.Name) { throw ('基础设施覆盖白名单与包身份不符：' + $folderName) }
     $overrides = @()
     if ($null -ne $manifest.PSObject.Properties['InfrastructureOverrides']) {
         $overrides = @($manifest.InfrastructureOverrides)
@@ -335,6 +337,10 @@ foreach ($package in $packages) {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '永久删除包只覆盖原生安装器及确认入口。' }
         } elseif ($package.Id -ceq 'frontend-tools' -and $package.Name -ceq 'JobsFrontendTools') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,Manage.ps1,SelectionPanel.psm1,ManagementWorker.ps1') { throw '前端工具包的分项管理覆盖必须与固定白名单一致。' }
+        } elseif ($package.Id -ceq 'environment-update' -and $package.Name -ceq 'JobsEnvironmentUpdater') {
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '开发环境更新只覆盖桌面安装器和运行入口。' }
+        } elseif ($package.Id -ceq 'open-readme' -and $package.Name -ceq 'JobsReadmeOpener') {
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,SelectionPanel.psm1') { throw '打开 README.md 只覆盖原生菜单安装器和面板词库。' }
         } elseif ($package.Id -ceq 'mermaid-export' -and $package.Name -ceq 'JobsMermaidExporter') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1') { throw 'Mermaid 只覆盖菜单安装、桌面与文档入口和面板词库。' }
         } elseif ($package.Id -ceq 'file-volumes' -and $package.Name -ceq 'JobsFileVolumes') {
@@ -351,13 +357,13 @@ foreach ($package in $packages) {
         if ($Write) { Copy-Item -LiteralPath $source -Destination $destination -Force }
         if (-not (Test-Path -LiteralPath $destination -PathType Leaf) -or
             (Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath $destination).Hash) {
-            $different += ('【WindowsOS】' + $package.Name + '/Scripts/' + $name)
+            $different += ($folderName + '/Scripts/' + $name)
         }
     }
 }
 # 管理脚本通过 WScript 唤起面板；旧 Flutter 目录也携带相同隐藏启动模板。
 $managementFolders = @(Get-ChildItem -LiteralPath $root -Directory | Where-Object {
-    $_.Name -like '【WindowsOS】Jobs*' -and (Test-Path -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Manage.ps1')) -PathType Leaf)
+    $_.Name -like '【WindowsOS】*' -and (Test-Path -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Manage.ps1')) -PathType Leaf)
 })
 foreach ($folder in $managementFolders) {
     $scripts = Join-Path $folder.FullName 'Scripts'

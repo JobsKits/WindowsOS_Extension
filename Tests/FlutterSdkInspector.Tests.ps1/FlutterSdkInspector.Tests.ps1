@@ -359,7 +359,7 @@ try {
     $env:USERPROFILE = Join-Path $temporary 'UserProfile'
     [void][IO.Directory]::CreateDirectory($env:USERPROFILE)
     $standalone = Join-Path $temporary 'JobsFlutterSdkInspector'
-    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterSdkInspector') -Destination $standalone -Recurse
+    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】查看当前 Flutter SDK 版本') -Destination $standalone -Recurse
     $actionPath = Join-Path $standalone 'Scripts/Action.psm1'
     $tokens = $null
     $parseErrors = $null

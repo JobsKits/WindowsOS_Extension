@@ -10,7 +10,7 @@ function Write-Fixture([string]$Path,[string]$Text){[void][IO.Directory]::Create
 $savedEngine=$env:FLUTTER_PREBUILT_ENGINE_VERSION
 try {
     $env:FLUTTER_PREBUILT_ENGINE_VERSION=$null
-    foreach($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')){
+    foreach($relative in @('【WindowsOS】从终端运行 Flutter 项目/Scripts/Action.psm1','【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/run/Scripts/Action.psm1')){
         $scope=Join-Path $temporary ([guid]::NewGuid().ToString('N'))
         $project=Join-Path $scope 'Project 中文';$sdk=Join-Path $scope 'sdk';$flutter=Join-Path $sdk 'bin/flutter.exe'
         Write-Fixture $flutter 'must never execute this file'
@@ -37,6 +37,9 @@ try {
                 $script:Events=New-Object 'Collections.Generic.List[string]'
                 $script:OfficialFailure=$false
                 $script:MirrorOnly=$false
+                function script:Get-JobsSdkManifestSources {
+                    return 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json','https://storage.flutter-io.cn/flutter_infra_release/releases/releases_windows.json'
+                }
                 function script:Invoke-JobsRunnerOfficialMetadata {
                     param($Url,$TimeoutSeconds)
                     if($script:OfficialFailure -or ($script:MirrorOnly -and ([Uri]$Url).Host -ne 'storage.flutter-io.cn')){throw 'fixture official timeout'}

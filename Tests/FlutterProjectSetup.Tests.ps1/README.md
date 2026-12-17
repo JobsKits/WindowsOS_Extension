@@ -21,6 +21,10 @@
 
 FlutterProjectSetup.Tests.ps1 | 隔离准备、校验、取消和下载门禁
 
+模拟 Gradle 与 Node 下载，核对境外低速和地区未知断网时的请求清单。Flutter 归档和发布清单只交给统一选路器，不在外层追加大陆地址。
+
+运行中追加 WindowsOS 时，即使初始工程没有 `windows/`，仍检查能否领取任务并复用公共 SDK。
+
 本包保存真正脚本 [FlutterProjectSetup.Tests.ps1](./FlutterProjectSetup.Tests.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
 ## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

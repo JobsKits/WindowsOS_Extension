@@ -1,6 +1,6 @@
 // HarmonyDesktopProbe.cpp | WindowsOS@Extension
 // Created by Jobs on 2026年10月23日，星期五.
-#include "../【WindowsOS】JobsHarmonySimulatorCreator/Scripts/DesktopScope.h"
+#include "../【WindowsOS】新建 Harmony 模拟器/Scripts/DesktopScope.h"
 #include <cassert>
 #include <iostream>
 

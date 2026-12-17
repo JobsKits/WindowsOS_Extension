@@ -302,9 +302,9 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $script:Assertions = 0
 $scripts = Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) 'Scripts'
-Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) '【WindowsOS】JobsPathCopier/Scripts/Common.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) '【WindowsOS】复制绝对路径/Scripts/Common.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $scripts 'Catalog.psm1') -Force -DisableNameChecking
-$packageInstaller = Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) '【WindowsOS】JobsPathCopier/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+$packageInstaller = Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) '【WindowsOS】复制绝对路径/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 function Get-JobsRegistryPlan {
     param([string[]]$Features, [string]$ReleasePath, [string]$PowerShellPath)
     $known = @(Get-JobsFeaturePackages)
@@ -416,6 +416,12 @@ foreach ($feature in $features) {
         Assert-JobsTest ($document.Command -ceq ($command + ' -Target "%1|JobsPathEnd"') -and $document.MultiSelectModel -ceq 'Document') '文档仅作为独立路径参数传入'
         continue
     }
+    if ($feature.Id -eq 'environment-update') {
+        $desktop = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.environment-update') })
+        Assert-JobsTest ($desktop.Count -eq 1 -and $desktop[0].Key -ceq 'Software\Classes\DesktopBackground\shell\Jobs.WindowsExtension.environment-update') '环境更新只注册系统桌面背景'
+        Assert-JobsTest ($desktop[0].Command.Contains('-WindowStyle Normal') -and $desktop[0].Command.Contains('Invoke.ps1')) '右键在可见窗口运行已启用的包入口'
+        continue
+    }
     if ($feature.Id -eq 'git-proxy-configure') {
         $desktop = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.git-proxy-configure') })
         Assert-JobsTest ($desktop.Count -eq 1) 'Git 配置只注册一个桌面空白入口'
@@ -443,6 +449,16 @@ foreach ($feature in $features) {
         Assert-JobsTest ($native.Count -eq (4 + [int]$hasShortcutHandler)) 'Flutter 动态处理器和独立 CLSID 数量正确'
         Assert-JobsTest (@($native | Where-Object { $_.Key.StartsWith('Software\Classes\lnkfile\shellex\') }).Count -eq [int]$hasShortcutHandler) '目录专用 Flutter 处理器为快捷方式单独登记'
         Assert-JobsTest (@($native | Where-Object { $_.Key -match '\\shell\\' }).Count -eq 0) 'Flutter 运行包不残留始终可见的静态菜单'
+        continue
+    }
+    if ($feature.Id -eq 'open-readme') {
+        $clsid = '{1EF7D3DF-13FD-47D5-8D11-DC11416A9244}'
+        $native = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.open-readme') -or $_.Key.EndsWith('CLSID\' + $clsid) })
+        Assert-JobsTest ($native.Count -eq 4) 'README 仅登记文件夹、目录背景、快捷方式和一个 CLSID'
+        foreach ($class in @('Directory', 'Directory\Background', 'lnkfile')) {
+            $key = 'Software\Classes\' + $class + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.open-readme'
+            Assert-JobsTest (@($native | Where-Object { $_.Key -ceq $key -and $_.Values[''] -ceq $clsid }).Count -eq 1) ('README 注册 ' + $class)
+        }
         continue
     }
     if ($feature.Id -eq 'file-visibility') {

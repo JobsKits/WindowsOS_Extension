@@ -299,7 +299,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFlutterSdkDownloadProgressTestsRoot}
-$helper = Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadOutput.ps1')
+$helper = Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/SdkDownloadOutput.ps1')
 . $helper
 $engine = Join-Path $PSHOME $(if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { if ($PSVersionTable.PSVersion.Major -le 5) { 'powershell.exe' } else { 'pwsh.exe' } } else { 'pwsh' })
 function New-ProgressStart([string]$Script, [string]$Mode) {
@@ -454,9 +454,9 @@ public sealed class JobsSdkLocalServer : IDisposable {
         Assert-Progress ([IO.File]::ReadAllText($download, [Text.Encoding]::ASCII) -ceq ('Z' * 65536) -and (Get-Item -LiteralPath $download).Length -eq 65536) '回环下载字节保持完整'
     } finally { $server.Dispose() }
 
-    $copies = @('【WindowsOS】JobsFlutterSdkInspector/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-version/Scripts','【WindowsOS】JobsFlutterVersionMgr/Scripts','【WindowsOS】JobsFlutterRunner/Scripts','【WindowsOS】JobsFlutterPubGet/Scripts','【WindowsOS】JobsFlutterPackager/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/pub-get/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/package/Scripts')
+    $copies = @('【WindowsOS】查看当前 Flutter SDK 版本/Scripts','【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/sdk-version/Scripts','【WindowsOS】Flutter SDK 安装／切换（FVM）/Scripts','【WindowsOS】从终端运行 Flutter 项目/Scripts','【WindowsOS】Flutter 安装依赖（pub get）/Scripts','【WindowsOS】Flutter打包/Scripts','【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/sdk-manage/Scripts','【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/run/Scripts','【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/pub-get/Scripts','【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/package/Scripts')
     $hash = (Get-FileHash -LiteralPath $helper -Algorithm SHA256).Hash
-    foreach ($copy in $copies) { Assert-Progress ((Get-FileHash -LiteralPath (Join-Path $root ($copy + '/SdkDownloadOutput.ps1')) -Algorithm SHA256).Hash -ceq $hash) ('独立副本一致：' + $copy) }
+    foreach ($copy in $copies) { Assert-Progress ((Get-FileHash -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root ($copy + '/SdkDownloadOutput.ps1'))) -Algorithm SHA256).Hash -ceq $hash) ('独立副本一致：' + $copy) }
     Write-Host ('PASS: FlutterSdkDownloadProgress.Tests.ps1 (' + $script:assertions + ' assertions)')
 } finally {
     if ([IO.Directory]::Exists($Temporary)) { Remove-Item -LiteralPath $Temporary -Recurse -Force }

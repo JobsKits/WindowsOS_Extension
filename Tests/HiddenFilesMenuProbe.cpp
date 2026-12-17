@@ -24,8 +24,8 @@ static LSTATUS RegGetValueW(void* hive, const wchar_t* path, const wchar_t* name
 #ifndef _WIN32
 #define _WIN32 1
 #endif
-#include "../【WindowsOS】JobsHiddenFilesToggler/Scripts/HiddenFilesMenu.h"
-#include "../【WindowsOS】JobsHiddenFilesToggler/Scripts/DesktopScope.h"
+#include "../【WindowsOS】显示 ／ 隐藏文件/Scripts/HiddenFilesMenu.h"
+#include "../【WindowsOS】显示 ／ 隐藏文件/Scripts/DesktopScope.h"
 int main() {
     using namespace JobsHiddenFiles;
     unsigned count = 0;

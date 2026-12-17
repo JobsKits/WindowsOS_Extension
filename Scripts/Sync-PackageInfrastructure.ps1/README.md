@@ -19,7 +19,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-[Mermaid 导出](../../【WindowsOS】JobsMermaidExporter/README.md)在清单中明确覆盖 `PackageInstaller.psm1`、`Invoke.ps1` 和 `SelectionPanel.psm1`。同步保留其两处菜单、文档可选参数以及本包的十语言词库。
+[打开 README.md](<../../【WindowsOS】打开 README.md/README.md>) 单独维护原生安装器和十语面板，清单只允许覆盖 `PackageInstaller.psm1` 与 `SelectionPanel.psm1`。
+
+[Mermaid 导出](<../../【WindowsOS】导出 Mermaid 图/README.md>)在清单中明确覆盖 `PackageInstaller.psm1`、`Invoke.ps1` 和 `SelectionPanel.psm1`。同步保留其两处菜单、文档可选参数以及本包的十语言词库。
 
 Sync-PackageInfrastructure.ps1 | WindowsOS@Extension 基础设施副本检查 默认只验证；-Write 更新包内六份通用机制及 GUI 转交入口，不覆盖 Action 或功能清单。
 

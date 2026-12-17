@@ -6,7 +6,20 @@ on:
 permissions:
   contents: read
 env:
-  JOBS_WINDOWS_PACKAGE_PREFIX: '【WindowsOS】'
+  JOBS_UPDATE_FOLDER: '【WindowsOS】更新开发环境（update）'
+  JOBS_SRC_FLUTTER_TOOLS: '【WindowsOS】Flutter开发相关辅助工具'
+  JOBS_SRC_GIT_ROLLBACK: '【WindowsOS】Git 提交回退'
+  JOBS_SRC_ANDROID_SIMULATOR_REPAIRER: '【WindowsOS】Android 模拟器检测与修复'
+  JOBS_SRC_HARMONY_SIMULATOR_REPAIRER: '【WindowsOS】Harmony 模拟器检测与修复'
+  JOBS_SRC_RUN_AUTHORIZER: '【WindowsOS】授予执行权限'
+  JOBS_SRC_RUN_AUTHORIZATION_REVOKER: '【WindowsOS】移除执行权限'
+  JOBS_SRC_HIDDEN_FILES_TOGGLER: '【WindowsOS】显示 ／ 隐藏文件'
+  JOBS_SRC_ANDROID_STUDIO_OPENER: '【WindowsOS】用 Android Studio 打开项目'
+  JOBS_SRC_VSCODE_OPENER: '【WindowsOS】用 VSCode 打开项目'
+  JOBS_SRC_SOURCETREE_OPENER: '【WindowsOS】用 Sourcetree 打开'
+  JOBS_SRC_FILE_CONTENT_VIEWER: '【WindowsOS】用终端查看文件内容'
+  JOBS_SRC_FILE_HASHER: '【WindowsOS】查看文件指纹 Hash（SHA-256）'
+  JOBS_SRC_FILE_VOLUMES: '【WindowsOS】文件分卷合并 ／ 拆分'
 jobs:
   test:
     runs-on: windows-latest
@@ -86,8 +99,8 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
-          & (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsFlutterTools/Scripts/Build.ps1/Build.ps1')) `
-            -SourceRoot (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsFlutterTools')) `
+          & (Join-Path $PWD ($env:JOBS_SRC_FLUTTER_TOOLS + '/Scripts/Build.ps1/Build.ps1')) `
+            -SourceRoot (Join-Path $PWD $env:JOBS_SRC_FLUTTER_TOOLS) `
             -OutputRoot (Join-Path $env:RUNNER_TEMP 'JobsFlutterTools-native')
       - name: Infrastructure copies stay in sync
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
@@ -105,6 +118,11 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: .\Tests\ActionModules.Tests.ps1\ActionModules.Tests.ps1
+      - name: Isolated desktop environment updater
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
+        shell: powershell
+        run: |
+          & (Join-Path $PWD ($env:JOBS_UPDATE_FOLDER + '/Tests/Update.Tests.ps1/Update.Tests.ps1'))
       - name: Windows PowerShell 5.1 catalog compatibility
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
@@ -136,8 +154,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $nativeOutput = Join-Path $env:RUNNER_TEMP 'JobsGitRollback-native'
           # Dot-source retains the same discovered MSVC environment for the two test-only executables.
-          . (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsGitRollback/Scripts/Build.ps1/Build.ps1')) `
-            -SourceRoot (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsGitRollback')) `
+          . (Join-Path $PWD ($env:JOBS_SRC_GIT_ROLLBACK + '/Scripts/Build.ps1/Build.ps1')) `
+            -SourceRoot (Join-Path $PWD $env:JOBS_SRC_GIT_ROLLBACK) `
             -OutputRoot $nativeOutput
           foreach ($probeName in @('GitRollbackMetadataProbe', 'GitRollbackFzfProbe', 'RunPermissionMenuProbe', 'HiddenFilesMenuProbe', 'IDEProjectMenuProbe', 'SourcetreeInstallationProbe', 'FileViewerMenuProbe', 'FileHashMenuProbe', 'FileVolumesMenuProbe')) {
             $probeSource = Join-Path $PWD ('Tests/' + $probeName + '.cpp')
@@ -206,8 +224,8 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
-          & (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsAndroidSimulatorRepairer/Scripts/Build.ps1/Build.ps1')) `
-            -SourceRoot (Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + 'JobsAndroidSimulatorRepairer')) `
+          & (Join-Path $PWD ($env:JOBS_SRC_ANDROID_SIMULATOR_REPAIRER + '/Scripts/Build.ps1/Build.ps1')) `
+            -SourceRoot (Join-Path $PWD $env:JOBS_SRC_ANDROID_SIMULATOR_REPAIRER) `
             -OutputRoot (Join-Path $env:RUNNER_TEMP 'JobsAndroidSimulatorRepairer-native')
       - name: Git dynamic proxy desktop, routing and exact user restore
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
@@ -241,9 +259,9 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         shell: powershell
         run: |
-          foreach ($name in @('JobsHarmonySimulatorRepairer', 'JobsRunAuthorizer', 'JobsRunAuthorizationRevoker', 'JobsHiddenFilesToggler', 'JobsAndroidStudioOpener', 'JobsVSCodeOpener', 'JobsSourcetreeOpener', 'JobsFileContentViewer', 'JobsFileHasher', 'JobsFileVolumes')) {
-            $sourceRoot = Join-Path $PWD ($env:JOBS_WINDOWS_PACKAGE_PREFIX + $name)
-            & (Join-Path $sourceRoot 'Scripts/Build.ps1/Build.ps1') -SourceRoot $sourceRoot -OutputRoot (Join-Path $env:RUNNER_TEMP ($name + '-native'))
+          foreach ($folder in @($env:JOBS_SRC_HARMONY_SIMULATOR_REPAIRER, $env:JOBS_SRC_RUN_AUTHORIZER, $env:JOBS_SRC_RUN_AUTHORIZATION_REVOKER, $env:JOBS_SRC_HIDDEN_FILES_TOGGLER, $env:JOBS_SRC_ANDROID_STUDIO_OPENER, $env:JOBS_SRC_VSCODE_OPENER, $env:JOBS_SRC_SOURCETREE_OPENER, $env:JOBS_SRC_FILE_CONTENT_VIEWER, $env:JOBS_SRC_FILE_HASHER, $env:JOBS_SRC_FILE_VOLUMES)) {
+            $sourceRoot = Join-Path $PWD $folder
+            & (Join-Path $sourceRoot 'Scripts/Build.ps1/Build.ps1') -SourceRoot $sourceRoot -OutputRoot (Join-Path $env:RUNNER_TEMP ($folder + '-native'))
           }
       - name: Sourcetree installation visibility and nearest Git repository
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}

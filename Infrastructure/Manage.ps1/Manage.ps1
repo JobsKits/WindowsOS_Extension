@@ -335,9 +335,9 @@ function Open-ManagementSelection {
             'flutter-sdk-inspector' = 'sdk-version'; 'flutter-dependency-extract' = 'extract'
         }
         if ($Choice.Mode -eq 'Install' -and $legacy.ContainsKey($manifest.Id)) {
-            $target = Join-Path (Split-Path -Parent $package) '【WindowsOS】JobsFlutterTools'
+            $target = Join-Path (Split-Path -Parent $package) '【WindowsOS】Flutter开发相关辅助工具'
             $modulePath = Join-Path $target 'Scripts/PackageInstaller.psm1'
-            if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { throw '旧 Flutter 安装入口需要同级完整 【WindowsOS】JobsFlutterTools。' }
+            if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { throw '旧 Flutter 安装入口需要同级完整 【WindowsOS】Flutter开发相关辅助工具。' }
             $unified = Import-Module $modulePath -PassThru -DisableNameChecking
             $current = & $unified { param($Path, $Route) Get-JobsPackageState -PackagePath $Path -DeploymentMode $Route } $target $Choice.DeploymentMode
             $ids = @($legacy[$manifest.Id])

@@ -269,7 +269,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutHarmonySimulatorCreatorTestsRoot}
-$package = Join-Path $root '【WindowsOS】JobsHarmonySimulatorCreator'
+$package = Join-Path $root '【WindowsOS】新建 Harmony 模拟器'
 $action = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
 $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 $script:assertions = 0

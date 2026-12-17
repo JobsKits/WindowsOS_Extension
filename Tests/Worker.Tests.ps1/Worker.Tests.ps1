@@ -302,13 +302,13 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent ${script:JobsLayoutWorkerTestsRoot}
-Import-Module (Join-Path $project '【WindowsOS】JobsCodeGraphUpdater/Scripts/Common.psm1') -Force -DisableNameChecking
-$worker = Join-Path $project '【WindowsOS】JobsCodeGraphUpdater/Scripts/Action.psm1'
-. (Resolve-JobsScriptLayoutPath (Join-Path $project '【WindowsOS】JobsFlutterPubGet/Scripts/SdkDownloadOutput.ps1'))
-foreach ($name in @('JobsFlutterPubGet', 'JobsCodeGraphUpdater', 'JobsGitEmptyCommitPusher')) {
+Import-Module (Join-Path $project '【WindowsOS】更新代码地图（.codegraph）/Scripts/Common.psm1') -Force -DisableNameChecking
+$worker = Join-Path $project '【WindowsOS】更新代码地图（.codegraph）/Scripts/Action.psm1'
+. (Resolve-JobsScriptLayoutPath (Join-Path $project '【WindowsOS】Flutter 安装依赖（pub get）/Scripts/SdkDownloadOutput.ps1'))
+foreach ($folder in @('【WindowsOS】Flutter 安装依赖（pub get）', '【WindowsOS】更新代码地图（.codegraph）', '【WindowsOS】空白 Commit 并 Push')) {
     $tokens = $null
     $errors = $null
-    $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project ('【WindowsOS】' + $name + '/Scripts/Action.psm1')), [ref]$tokens, [ref]$errors)
+    $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project ($folder + '/Scripts/Action.psm1')), [ref]$tokens, [ref]$errors)
     if ($errors) { throw ($errors | Out-String) }
     foreach ($definition in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
         if ($definition.Name -ne 'Invoke-JobsFeature') { . ([scriptblock]::Create($definition.Extent.Text)) }

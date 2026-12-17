@@ -19,7 +19,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-用 `-PackageId mermaid-export` 可隔离验证[Mermaid 导出](../../【WindowsOS】JobsMermaidExporter/README.md)的独立发布、四项资源摘要、桌面与文档参数、特殊文件名和取消。测试只替换临时目录内的导出器，不注册菜单。
+用 `-PackageId open-readme` 验证[打开 README.md](<../../【WindowsOS】打开 README.md/README.md>)的独立发布、安装与卸载计划、三种菜单位置和原生 DLL 路径。
+
+用 `-PackageId mermaid-export` 可隔离验证[Mermaid 导出](<../../【WindowsOS】导出 Mermaid 图/README.md>)的独立发布、四项资源摘要、桌面与文档参数、特殊文件名和取消。测试只替换临时目录内的导出器，不注册菜单。
 
 Architecture.Tests.ps1 | WindowsOS@Extension 独立包架构回归
 

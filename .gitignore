@@ -5,7 +5,7 @@ Desktop.ini
 /TestResults/
 *.log
 
-/【WindowsOS】JobsFlutterRunner/build/
-/【WindowsOS】JobsFlutterRunner/bin/
+/【WindowsOS】从终端运行 Flutter 项目/build/
+/【WindowsOS】从终端运行 Flutter 项目/bin/
 
 **/work/

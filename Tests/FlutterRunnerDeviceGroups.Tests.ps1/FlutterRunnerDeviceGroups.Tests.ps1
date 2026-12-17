@@ -322,7 +322,7 @@ try {
     $demo = Join-Path $project 'lib/demos/表格 Demo.dart'
     [IO.File]::WriteAllText($demo, 'void main() {}')
     $deviceJson = '[{"id":"phone-1","name":"Pixel","targetPlatform":"android"},{"id":"harmony-1","name":"Harmony","targetPlatform":"ohos-arm64"},{"id":"apple","name":"iPhone","targetPlatform":"ios"}]'
-    foreach ($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1', '【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
+    foreach ($relative in @('【WindowsOS】从终端运行 Flutter 项目/Scripts/Action.psm1', '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/run/Scripts/Action.psm1')) {
         $path = Join-Path $root $relative
         $module = New-GroupFixture $path @('0', '0') $deviceJson
         $selected = & $module { param($Project) Select-JobsRunnerDevice 'flutter' $Project } $project
@@ -649,8 +649,8 @@ try {
         Assert-Group ($failed -and (& $module { $script:Calls.Count }) -eq 1) '普通 SDK 不支持鸿蒙时停止，不获取错误目标缓存'
         Remove-Module $module
 
-        $package = if ($relative.StartsWith('【WindowsOS】JobsFlutterRunner/')) { '【WindowsOS】JobsFlutterRunner' } else { '【WindowsOS】JobsFlutterTools' }
-        $scriptsRelative = if ($package -ceq '【WindowsOS】JobsFlutterRunner') { 'Scripts' } else { 'Scripts/Actions/run/Scripts' }
+        $package = if ($relative.StartsWith('【WindowsOS】从终端运行 Flutter 项目/')) { '【WindowsOS】从终端运行 Flutter 项目' } else { '【WindowsOS】Flutter开发相关辅助工具' }
+        $scriptsRelative = if ($package -ceq '【WindowsOS】从终端运行 Flutter 项目') { 'Scripts' } else { 'Scripts/Actions/run/Scripts' }
         $installer = Import-Module (Join-Path $root ($package + '/Scripts/PackageInstaller.psm1')) -Force -PassThru -DisableNameChecking
         $release = Join-Path $temporary ($package + ' 移植 release')
         & $installer { param($Source, $Destination) New-JobsPackageRelease $Source $Destination } (Join-Path $root $package) $release | Out-Null
@@ -672,7 +672,7 @@ try {
         Assert-Group (@(&$privateSdk {Get-JobsHarmonyTagChoices ((('a'*40)+"`trefs/tags/3.41.9+ohos-1.0.2"))}).Count-eq1) '迁移release可仅用内部依赖加载正式tag管理器'
         Remove-Module $privateSdk
         foreach ($platform in @('Android', 'Harmony')) {
-            $origin = Join-Path $root ('【WindowsOS】Jobs' + $platform + 'SimulatorCreator')
+            $origin = Join-Path $root ('【WindowsOS】新建 ' + $platform + ' 模拟器')
             $payload = Join-Path $release ($scriptsRelative + '/SimulatorCreators/' + $platform)
             $required = @('Extension.json', ('Scripts/Create' + $platform + 'Simulator.ps1'), 'Scripts/Action.psm1', 'Scripts/Common.psm1', 'Scripts/SdkDownloadOutput.ps1', 'Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
             if ($platform -ceq 'Harmony') { $required += 'Scripts/HarmonyTools.ps1' }
@@ -719,7 +719,7 @@ try {
         Remove-Module $module
         Remove-Module $installer
     }
-    $harmony = Import-Module (Join-Path $root '【WindowsOS】JobsHarmonySimulatorCreator/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking
+    $harmony = Import-Module (Join-Path $root '【WindowsOS】新建 Harmony 模拟器/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking
     $sdk = Join-Path $temporary 'Harmony SDK 中文'
     $hdc = Join-Path $sdk 'default/openharmony/toolchains/hdc.exe'
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hdc))

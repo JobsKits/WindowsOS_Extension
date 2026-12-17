@@ -1,0 +1,4 @@
+LIBRARY JobsReadmeOpenerContextMenu
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

@@ -271,7 +271,7 @@ $root = Split-Path -Parent ${script:JobsLayoutAndroidSimulatorCreatorTestsRoot}
 $script:assertions = 0
 function Assert-Android { param([bool]$Condition, [string]$Why) $script:assertions++; if (-not $Condition) { throw ('FAIL: ' + $Why) } }
 function Assert-AndroidThrows { param([scriptblock]$Action, [string]$Why) $threw = $false; try { & $Action | Out-Null } catch { $threw = $true }; Assert-Android $threw $Why }
-$package = Join-Path $root '【WindowsOS】JobsAndroidSimulatorCreator'
+$package = Join-Path $root '【WindowsOS】新建 Android 模拟器'
 $module = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
 $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ("JobsAndroid 中文 & 100% ' " + [guid]::NewGuid().ToString('N'))

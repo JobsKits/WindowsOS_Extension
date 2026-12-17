@@ -18,7 +18,7 @@
 #include <limits>
 #include <sstream>
 #include <iomanip>
-#include "../../【WindowsOS】JobsDiskSpaceInfo/Scripts/DesktopMenuOrder.h"
+#include "../../【WindowsOS】磁盘剩余空间/Scripts/DesktopMenuOrder.h"
 #ifndef _WIN32
 #define _WIN32 1
 #endif
@@ -26,42 +26,42 @@
 #define DllGetClassObject MenuOrderGetClass0
 #define DllCanUnloadNow MenuOrderCanUnload0
 namespace Handler0 {
-#include "../../【WindowsOS】JobsAndroidSimulatorCreator/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】新建 Android 模拟器/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass1
 #define DllCanUnloadNow MenuOrderCanUnload1
 namespace Handler1 {
-#include "../../【WindowsOS】JobsHarmonySimulatorCreator/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】新建 Harmony 模拟器/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass2
 #define DllCanUnloadNow MenuOrderCanUnload2
 namespace Handler2 {
-#include "../../【WindowsOS】JobsAndroidSimulatorRepairer/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】Android 模拟器检测与修复/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass3
 #define DllCanUnloadNow MenuOrderCanUnload3
 namespace Handler3 {
-#include "../../【WindowsOS】JobsHarmonySimulatorRepairer/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】Harmony 模拟器检测与修复/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass4
 #define DllCanUnloadNow MenuOrderCanUnload4
 namespace Handler4 {
-#include "../../【WindowsOS】JobsHiddenFilesToggler/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】显示 ／ 隐藏文件/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow
 #define DllGetClassObject MenuOrderGetClass5
 #define DllCanUnloadNow MenuOrderCanUnload5
 namespace Handler5 {
-#include "../../【WindowsOS】JobsDiskSpaceInfo/Scripts/ContextMenu.cpp"
+#include "../../【WindowsOS】磁盘剩余空间/Scripts/ContextMenu.cpp"
 }
 #undef DllGetClassObject
 #undef DllCanUnloadNow

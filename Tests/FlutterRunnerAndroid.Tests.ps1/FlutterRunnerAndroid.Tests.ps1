@@ -269,7 +269,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFlutterRunnerAndroidTestsRoot}
-$path = Join-Path $root '【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1'
+$path = Join-Path $root '【WindowsOS】从终端运行 Flutter 项目/Scripts/Action.psm1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('JobsRunnerAndroid-' + [guid]::NewGuid().ToString('N'))
 $script:checks = 0
 function Assert-AndroidRunner {
@@ -297,7 +297,7 @@ try {
     try {
         [void][IO.Directory]::CreateDirectory((Join-Path $temporary 'orphan.avd'))
         [IO.File]::WriteAllText((Join-Path $temporary 'old.ini'), '')
-        foreach ($base in @('【WindowsOS】JobsFlutterRunner/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts')) {
+        foreach ($base in @('【WindowsOS】从终端运行 Flutter 项目/Scripts','【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/run/Scripts')) {
             $creators = Join-Path $root ($base + '/SimulatorCreators')
             $android = Import-Module (Join-Path $creators 'Android/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking
             $harmony = Import-Module (Join-Path $creators 'Harmony/Scripts/Action.psm1') -Force -PassThru -DisableNameChecking

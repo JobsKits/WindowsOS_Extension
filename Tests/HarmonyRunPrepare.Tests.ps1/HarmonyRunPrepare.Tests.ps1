@@ -21,7 +21,7 @@ function Invoke-PrepareTests {
     [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'),"name: fixture`nenvironment:`n  sdk: '>=3.10.0 <4.0.0'`n  flutter: '>=3.38.0'`ndependencies:`n  flutter:`n    sdk: flutter`n")
     [IO.File]::WriteAllText((Join-Path $project 'ohos/hvigorw.bat'),'fixture')
     try{
-        foreach($relative in @('【WindowsOS】JobsFlutterRunner/Scripts','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts')){
+        foreach($relative in @('【WindowsOS】从终端运行 Flutter 项目/Scripts','【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/run/Scripts')){
             $scripts=Join-Path $root $relative
             $entry=Join-Path $scripts 'RunPreflight.ps1/PrepareHarmonyRun.ps1/PrepareHarmonyRun.ps1'
             $core=Import-Module (Join-Path (Split-Path -Parent $entry) 'Core/HarmonySdk.psm1') -PassThru -DisableNameChecking
@@ -240,7 +240,7 @@ function Invoke-PrepareTests {
         $moduleDir = Join-Path $doctorTools 'Actions/run/Scripts'
         [void][IO.Directory]::CreateDirectory($moduleDir)
         $doctor = Join-Path $doctorTools 'RepairHarmonyDoctor.ps1'
-        Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/RepairHarmonyDoctor.ps1/RepairHarmonyDoctor.ps1') -Destination $doctor
+        Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/RepairHarmonyDoctor.ps1/RepairHarmonyDoctor.ps1') -Destination $doctor
         $fixture = @'
 function Assert-JobsFlutterProject { param($Project) if (-not (Test-Path (Join-Path $Project 'pubspec.yaml'))) { throw 'missing project' } }
 function Import-JobsPrepareCore { return @{} }
@@ -266,7 +266,7 @@ function Initialize-JobsPrepareSdk { param($Flutter,$Project,[switch]$RepairBind
             Assert-Prepare ($LASTEXITCODE -eq 130 -and -not (Test-Path -LiteralPath $cancelledReceipt)) '取消选择时停止修复'
         } finally { [Environment]::SetEnvironmentVariable('JOBS_DOCTOR_FIXTURE_CANCEL',$cancel,'Process') }
         if($Dart-and$Packages){
-            $checker=Join-Path $root '【WindowsOS】JobsFlutterRunner/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/SdkCompatibility.dart'
+            $checker=Join-Path $root '【WindowsOS】从终端运行 Flutter 项目/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/SdkCompatibility.dart'
             $output=&$Dart '--disable-dart-dev' ('--packages='+$Packages) $checker $project sdk '3.41.9' '3.11.0'
             Assert-Prepare ($LASTEXITCODE-eq0-and($output|ConvertFrom-Json).compatible) '真实pub_semver/YAML接受兼容正式版本'
             $output=&$Dart '--disable-dart-dev' ('--packages='+$Packages) $checker $project sdk '3.35.7' '3.9.0'

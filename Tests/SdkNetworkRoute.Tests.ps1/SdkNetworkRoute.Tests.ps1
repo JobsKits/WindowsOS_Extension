@@ -33,9 +33,12 @@ function Convert-JobsReleaseLayoutRelativePath {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-. (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
+. (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
 $script:checks=0;$script:batches=0;$script:mode='normal';$script:requests=@();$script:configured=@();$script:logs=New-Object 'Collections.Generic.List[string]'
 function Assert-Route([bool]$Condition,[string]$Message){$script:checks++;if(-not$Condition){throw $Message}}
+$script:regionChecks = 0
+$script:region = 'CN'
+function script:Read-JobsSdkRegion { param($Environment,$Proxy) $script:regionChecks++; return $script:region }
 function script:Get-JobsSdkConfiguredProxies {return $script:configured}
 function script:Get-JobsSdkNativeWindowsProxy {param($Uri)return [pscustomobject]@{Mode='native-wininet';Url='http://existing.corp:8080'}}
 function script:Write-JobsSdkRouteMessage {param($Text)$script:logs.Add((Protect-JobsSdkRouteText $Text))}
@@ -48,7 +51,18 @@ function script:Invoke-JobsSdkRouteProbeBatch {
         $size=203538812;$etag='0'*32;$status='206';$exitCode=0;$speed=if(([Uri]$request.Uri).Host-ceq'storage.flutter-io.cn'){1048576}else{32768}
         $headers="Content-Range: bytes 0-16383/$size`r`nETag: `"$etag`"`r`nContent-Type: application/zip`r`n"
         if($script:mode-ceq'a-large-fails'){$speed=if(([Uri]$request.Uri).Host-ceq'storage.googleapis.com'){2097152}else{32768}}
+        if ($script:mode -ceq 'both-fast') { $speed=if(([Uri]$request.Uri).Host-ceq'storage.googleapis.com'){2097152}else{1048576} }
+        if ($script:mode -ceq 'fast-mirror') { $speed=if(([Uri]$request.Uri).Host-ceq'storage.googleapis.com'){524288}else{1048576} }
         if($request.Proxy.Mode-ceq'configured-proxy'){$speed=2097152}
+        if ($request.Kind -ceq 'pub-index') {
+            $mirror = $request.Uri -like '*pub.flutter-io.cn*'
+            $name = $request.Uri.Split('/')[-1]
+            $digest = if ($script:mode -ceq 'wrong-pub' -and $mirror) { 'c'*64 } else { 'a'*64 }
+            $json = @{ name=$name; latest=@{version='1.0.0';archive_sha256=$digest} } | ConvertTo-Json -Depth 3
+            $bytes = [Text.Encoding]::UTF8.GetBytes($json)
+            $status='200'; $headers='Content-Type: application/json'
+            $speed = if ($mirror -and $script:mode -eq 'slow-pub-mirror') { 1000 } elseif ($mirror) { 400000 } elseif ($script:mode -eq 'slow-pub') { 1000 } else { 200000 }
+        }
         if($request.Kind-ceq'object-metadata'){
             $bytes=[Text.Encoding]::UTF8.GetBytes('{"size":"203538812","md5Hash":"AAAAAAAAAAAAAAAAAAAAAA=="}')
             $status='200';$headers='Content-Type: application/json'
@@ -56,9 +70,12 @@ function script:Invoke-JobsSdkRouteProbeBatch {
         if($script:mode-ceq'bad200'-and$request.Kind-ne'object-metadata'){$status='200'}
         if($script:mode-ceq'html'-and$request.Kind-ne'object-metadata'){$bytes[0]=60;$bytes[1]=104}
         if($script:mode-ceq'mismatch'-and([Uri]$request.Uri).Host-ceq'storage.flutter-io.cn'){$bytes[5]=65}
-        if($script:mode-in@('metadata-only','unverified-mirror')-and$request.Kind-ne'object-metadata'-and([Uri]$request.Uri).Host-ceq'storage.googleapis.com'){$bytes=[byte[]]@();$exitCode=28;$speed=0}
+        if($script:mode-in@('metadata-only','unverified-mirror')-and$request.Kind-ne'object-metadata'-and([Uri]$request.Uri).Host-in@('storage.googleapis.com','pub.dev')){$bytes=[byte[]]@();$exitCode=28;$speed=0}
         if($script:mode-ceq'unverified-mirror'-and$request.Kind-ceq'object-metadata'){$bytes=[byte[]]@();$exitCode=28;$speed=0}
-        $metrics=$status+'|127.0.0.1|0.01|0.02|0.04|0.05|0.2|'+$bytes.Length+'|'+$speed+'|'+$request.Uri+'|0'
+        $effective = $request.Uri
+        if ($script:mode -eq 'release') { $effective = 'https://release-assets.githubusercontent.com/github-production-release-asset/1234/object?fixture=redacted' }
+        if ($script:mode -eq 'bad-release') { $effective = 'https://other.invalid/github-production-release-asset/1234/object' }
+        $metrics=$status+'|127.0.0.1|0.01|0.02|0.04|0.05|0.2|'+$bytes.Length+'|'+$speed+'|'+$effective+'|0'
         $responses+=[pscustomobject]@{Request=$request;ExitCode=$exitCode;Metrics=$metrics;Error='';Headers=$headers;Body=$bytes}
     }
     return $responses
@@ -83,6 +100,57 @@ try{
     $route=Get-JobsFlutterSdkRoute $uri 'private-source' @{FLUTTER_STORAGE_BASE_URL='https://user:password@private.invalid/prefix?token=secret';HTTPS_PROXY='http://proxy:password@proxy.invalid:8080'} -PublicObject $true
     Assert-Route ($route.Environment.Count-eq0-and$script:requests.Count-eq1) '显式自定义源及代理只验证原配置组合'
     Assert-Route (-not(($script:logs-join"`n")-match'password|token=secret')) '所有预检来源及代理诊断脱敏'
+    Assert-Route ($script:regionChecks -eq 2) '显式来源不查出口，复用大陆缓存前复核当前地区'
+    $script:mode='both-fast'; $script:region='CN'; $script:JobsSdkRegionCache=@{}
+    $route=Get-JobsFlutterSdkRoute $uri 'region' @{} -PublicObject $true
+    Assert-Route ($route.SpeedGuard -and ([uri]$route.Uri).Host -eq 'storage.flutter-io.cn') '大陆镜像达到速率下限后优先使用'
+    $script:mode='fast-mirror'; $script:region='US'
+    $route=Get-JobsFlutterSdkRoute $uri 'region' @{} -PublicObject $true
+    Assert-Route ($route.Uri -ceq $uri -and $script:requests.Count -eq 1) '换到海外后不能复用之前同对象的大陆线路'
+    $oldManifestUri = $uri.Replace('storage.googleapis.com','storage.flutter-io.cn')
+    $emptyStorage = Get-JobsFlutterSdkRoute $oldManifestUri 'empty-storage' @{FLUTTER_STORAGE_BASE_URL=''} -PublicObject $true
+    Assert-Route ($emptyStorage.Uri -ceq $uri -and $script:requests.Count -eq 1 -and !$emptyStorage.Environment.Count) '显式空值不恢复旧清单的大陆地址'
+    foreach ($location in @('HK','MO','TW','US','unknown','XX','')) {
+        $script:region = $location
+        $script:JobsSdkRegionCache = @{}
+        foreach ($condition in @('both-fast','normal','unverified-mirror')) {
+            $script:mode = $condition
+            $route = Get-JobsFlutterSdkRoute $oldManifestUri "region-$location-$condition" @{} -PublicObject $true
+            Assert-Route ($script:requests.Count -eq 1 -and $script:requests[0].Uri -ceq $uri) "$location $condition 仅向官方源发送请求"
+            if ($condition -eq 'unverified-mirror') {
+                Assert-Route (!$route.Ready) "$location 官方断网后不借用大陆镜像"
+            } else {
+                Assert-Route ($route.Ready -and $route.Uri -ceq $uri -and ($route.ValidatedUrls -join ',') -ceq $uri) "$location $condition 直连并限制回退候选"
+            }
+        }
+    }
+    $script:mode='normal'
+    $route=Get-JobsFlutterSdkRoute $uri 'slow-direct' @{JOBS_DOWNLOAD_REGION='OVERSEAS'} -PublicObject $true
+    Assert-Route ($route.SpeedGuard -and $route.Uri -ceq $uri) '海外官方慢速时启用实际传输限速检查'
+    Reject-JobsSdkRoute $route
+    $retry=Get-JobsFlutterSdkRoute $uri 'slow-direct' @{JOBS_DOWNLOAD_REGION='OVERSEAS'} -PublicObject $true
+    Assert-Route ($retry.RetryHttp11 -and $retry.Uri -ceq $uri -and $script:requests.Count -eq 1) '低速重试只切换官方传输方式'
+    $global:JobsFlutterSdkRouteFailures=@{}
+    $route=Get-JobsFlutterSdkRoute $uri 'explicit-storage' @{FLUTTER_STORAGE_BASE_URL='https://storage.flutter-io.cn';JOBS_DOWNLOAD_REGION='OVERSEAS'} -PublicObject $true
+    Assert-Route ($route.Uri -ceq $oldManifestUri -and $script:requests.Count -eq 1) '用户显式配置原样保留'
+    $script:mode='release'
+    $releaseUrl = 'https://github.com/adoptium/temurin21-binaries/releases/download/v1/package.zip'
+    $route = Get-JobsFlutterSdkRoute $releaseUrl 'official release' @{} -ExpectedSha256 ('a'*64)
+    Assert-Route ($route.Ready -and $route.SpeedGuard -and $route.Uri -ceq $releaseUrl -and $script:requests.Count -eq 1) 'GitHub 已锁定摘要的发布包允许官方签名资源跳转'
+    Reject-JobsSdkRoute $route
+    $route = Get-JobsFlutterSdkRoute $releaseUrl 'official release' @{} -ExpectedSha256 ('a'*64)
+    Assert-Route ($route.RetryHttp11 -and $route.Uri -ceq $releaseUrl) 'GitHub 低速切换 HTTP/1.1，保留原始官方地址'
+    Assert-Route (!(Get-JobsFlutterSdkRoute $releaseUrl 'unsigned' @{}).Ready) '未锁定摘要的归档不放宽重定向路径'
+    $script:mode='bad-release'
+    Assert-Route (!(Get-JobsFlutterSdkRoute $releaseUrl 'foreign host' @{} -ExpectedSha256 ('a'*64)).Ready) '不能用相同路径伪装 GitHub 官方资源域名'
+    $global:JobsFlutterSdkRouteFailures=@{}
+    $script:mode='a-large-fails'; $script:region='CN'; $script:JobsSdkRegionCache=@{}
+    $route=Get-JobsFlutterSdkRoute $uri 'slow-mirror' @{} -PublicObject $true
+    Assert-Route ($route.Uri -ceq $uri) '境内镜像慢速时回退官方'
+    $before=$script:regionChecks
+    $route=Get-JobsFlutterSdkRoute ($uri+'?signature=fixture') 'signed' @{} -PublicObject $true
+    Assert-Route ($script:regionChecks -eq $before -and $script:requests.Count -eq 1) '签名链接仅探测原地址，不跨域'
+    $script:region='unknown'; $script:JobsSdkRegionCache=@{}
     $script:mode='bad200';$global:JobsFlutterSdkRouteCache=@{}
     $route=Get-JobsFlutterSdkRoute $uri 'bad200' @{} -PublicObject $true
     Assert-Route (-not$route.Ready) 'HTTP200忽略Range不能当高速成功'
@@ -92,6 +160,7 @@ try{
     Assert-Route ($script:batches-eq($count+1)) '获取失败可失效坏路线并重测'
     $script:mode='html';$global:JobsFlutterSdkRouteCache=@{}
     Assert-Route (-not(Get-JobsFlutterSdkRoute $uri 'html' @{} -PublicObject $true).Ready) '即使206也拒绝小错误页/非ZIP内容'
+    $script:region='CN'; $script:JobsSdkRegionCache=@{}
     $script:mode='mismatch';$global:JobsFlutterSdkRouteCache=@{}
     $route=Get-JobsFlutterSdkRoute $uri 'mismatch' @{} -PublicObject $true
     Assert-Route ($route.Ready-and([Uri]$route.Uri).Host-ceq'storage.googleapis.com') '镜像样本与官方冲突时不得靠相同ETag绕过'
@@ -103,12 +172,14 @@ try{
     Assert-Route ($offline.Ready-and([Uri]$offline.Uri).Host-ceq'storage.flutter-io.cn'-and($script:logs-join"`n").Contains('不冒称已通过官方hash核验')) 'Google完全断网仍允许已授权镜像精确目标证据，明确官方摘要未取得'
     $route=Get-JobsFlutterSdkRoute $uri 'trusted-release-sha' @{} -ExpectedSha256 ('f'*64) -PublicObject $true
     Assert-Route ($route.Ready-and([Uri]$route.Uri).Host-ceq'storage.flutter-io.cn') '有可信发布SHA的同版本归档可选镜像，下载后仍验完整SHA'
+    $script:region='unknown'; $script:JobsSdkRegionCache=@{}
     $script:mode='normal';$script:configured=@('http://existing.corp:8080');$global:JobsFlutterSdkRouteCache=@{}
     $route=Get-JobsFlutterSdkRoute $uri 'existing-enterprise-proxy' @{} -PublicObject $true
     Assert-Route ($route.Ready-and$route.Proxy-ceq'http://existing.corp:8080'-and$route.Environment['HTTPS_PROXY']-ceq$route.Proxy) '复用当前配置的企业代理，非固定端口'
     $route=Get-JobsFlutterSdkRoute $uri 'native-bits' @{HTTPS_PROXY='http://explicit.invalid:9999'} -Transport windows-native -PublicObject $true
     Assert-Route ($route.Ready-and$route.ProxyMode-ceq'native-wininet'-and-not$route.Environment.Contains('HTTPS_PROXY')) '原生BITS只按实际WinINET路线评分，不冒称新环境代理已生效'
     $script:configured=@()
+    $script:region='CN'; $script:JobsSdkRegionCache=@{}
     $sdk=Join-Path $temporary 'sdk';$project=Join-Path $temporary 'project';[void][IO.Directory]::CreateDirectory($project)
     foreach($relative in @('bin/internal/engine.version','bin/cache/dart-sdk/bin/dart.exe','bin/cache/engine-dart-sdk.stamp','version')){$path=Join-Path $sdk $relative;[void][IO.Directory]::CreateDirectory((Split-Path -Parent $path));[IO.File]::WriteAllText($path,$(if($relative-match'engine'){('a'*40)}elseif($relative-ceq'version'){'3.38.4'}else{'fake'}))}
     $start=New-JobsSdkToolStart (Join-Path $sdk 'bin/flutter.exe') @('--version','--machine') $project @{}
@@ -160,8 +231,59 @@ try{
     $target=Get-JobsSdkProcessRouteTarget $start @{}
     Assert-Route ($target.Uri-ceq'https://private.invalid/custom.git/info/refs?service=git-upload-pack') 'Harmony/用户fork只测原Git网络通道，不重写仓库地址'
     Assert-Route ((ConvertTo-JobsSdkRouteArgument 'C:\SDK path\')-ceq'"C:\SDK path\\"') 'Win32参数引用保留路径反斜杠与空格'
+    $script:mode = 'pub'
+    $pub = @{ PUB_CACHE=$temporary; JOBS_DOWNLOAD_REGION='CN' }
+    Assert-Route (@(Get-JobsPubToolSources fvm $pub)[0] -ceq 'https://pub.flutter-io.cn') '公开工具大陆首选 CFUG'
+    $pub.JOBS_DOWNLOAD_REGION = 'OVERSEAS'
+    Assert-Route (@(Get-JobsPubToolSources fvm $pub)[0] -ceq 'https://pub.dev') '公开工具海外正常直连'
+    foreach ($location in @('OVERSEAS','UNKNOWN')) {
+        $pub.JOBS_DOWNLOAD_REGION = $location
+        foreach ($condition in @('pub','slow-pub','unverified-mirror')) {
+            $script:mode = $condition
+            $sources = @(Get-JobsPubToolSources protoc_plugin $pub)
+            Assert-Route (($sources -join ',') -ceq 'https://pub.dev' -and $script:requests.Count -eq 1 -and
+                $script:requests[0].Uri -ceq 'https://pub.dev/api/packages/protoc_plugin') "$location $condition 只探测和返回 pub.dev"
+        }
+    }
+    $pub.JOBS_DOWNLOAD_REGION='CN'
+    $script:mode='wrong-pub'
+    Assert-Route (@(Get-JobsPubToolSources fvm $pub)[0] -ceq '') '镜像 SHA 不一致不改源'
+    $before = $script:batches
+    $pub.PUB_HOSTED_URL=''
+    Assert-Route (@(Get-JobsPubToolSources fvm $pub)[0] -ceq '' -and $script:batches -eq $before) '显式空配置不探测'
+    $pub.Remove('PUB_HOSTED_URL')
+    [void][IO.Directory]::CreateDirectory((Join-Path $temporary 'global_packages/fvm'))
+    [IO.File]::WriteAllText((Join-Path $temporary 'global_packages/fvm/pubspec.lock'),'existing')
+    Assert-Route (@(Get-JobsPubToolSources fvm $pub)[0] -ceq '' -and $script:batches -eq $before) '已有全局工具锁不改源'
+    $script:mode='pub'
+    $script:activationEndpoints = @()
+    $script:moveNetwork = $false
+    function script:Invoke-JobsSdkLiveProcess {
+        param($Start,$TimeoutSeconds,[switch]$Sanitize,[switch]$Acquisition)
+        $script:activationEndpoints += $Start.EnvironmentVariables['PUB_HOSTED_URL']
+        if ($script:moveNetwork) { $script:region = 'US' }
+        if ($script:activationEndpoints.Count -eq 1) { return [pscustomobject]@{ExitCode=1;StdOut='';StdErr='SocketException'} }
+        return [pscustomobject]@{ExitCode=0;StdOut='';StdErr=''}
+    }
+    $activation = New-JobsSdkToolStart dart @('pub','global','activate','protoc_plugin') $temporary $pub
+    $reply = Invoke-JobsPubTool $activation protoc_plugin 600
+    Assert-Route ($reply.ExitCode -eq 0 -and ($script:activationEndpoints -join ',') -ceq 'https://pub.flutter-io.cn,https://pub.dev') '大陆下载中断切到已验证的官方线路'
+    $script:activationEndpoints = @()
+    $pub.JOBS_DOWNLOAD_REGION = 'OVERSEAS'
+    $activation = New-JobsSdkToolStart dart @('pub','global','activate','protoc_plugin') $temporary $pub
+    $reply = Invoke-JobsPubTool $activation protoc_plugin 600
+    Assert-Route ($reply.ExitCode -eq 1 -and ($script:activationEndpoints -join ',') -ceq 'https://pub.dev') '境外真实获取失败保持失败码，不连接大陆镜像'
+    Assert-Route (!$activation.EnvironmentVariables.ContainsKey('PUB_HOSTED_URL')) '激活结束移除临时 Pub 环境'
+    $script:activationEndpoints = @()
+    $script:mode='slow-pub-mirror'; $script:moveNetwork=$true
+    $pub.Remove('JOBS_DOWNLOAD_REGION')
+    $activation = New-JobsSdkToolStart dart @('pub','global','activate','protoc_plugin') $temporary $pub
+    $reply = Invoke-JobsPubTool $activation protoc_plugin 600
+    Assert-Route ($reply.ExitCode -eq 1 -and ($script:activationEndpoints -join ',') -ceq 'https://pub.dev' -and
+        $script:requests.Count -eq 1 -and $script:requests[0].Uri -like 'https://pub.dev/*') '激活中途切到海外时放弃原大陆备选'
+    $script:region='CN'; $script:JobsSdkRegionCache=@{}; $script:moveNetwork=$false
     # A小样本始终最快，但真正大下载失败；必须转B，不能invalidate后永远选回A。
-    . (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadOutput.ps1'))
+    . (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/SdkDownloadOutput.ps1'))
     $script:JobsSdkRetryLog=Join-Path $temporary 'acquisition.log'
     $script:actual=New-Object 'Collections.Generic.List[string]'
     $script:payload=[Text.Encoding]::UTF8.GetBytes(('Z'*32768))
@@ -184,7 +306,7 @@ try{
     $download=Join-Path $temporary 'download.zip'
     Receive-JobsSdkWebFile 'https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.38.4-stable.zip' $download 30 -ExpectedSha256 $sha
     Assert-Route (($script:actual-join'|')-ceq'A|B'-and(Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash-ceq$sha) '真实下载失败的最快A降权后切B成功，不困在同一坏路线'
-    . (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
+    . (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')
     [IO.File]::WriteAllText((Join-Path $sdk '.git/config'),"[remote `"origin`"]`n    url = https://github.com/flutter/flutter.git`n")
     [IO.File]::WriteAllText((Join-Path $project '.fvmrc'),'{"flutter":"3.38.4"}')
     [IO.File]::WriteAllText((Join-Path $sdk 'bin/cache/engine-dart-sdk.stamp'),('a'*40))

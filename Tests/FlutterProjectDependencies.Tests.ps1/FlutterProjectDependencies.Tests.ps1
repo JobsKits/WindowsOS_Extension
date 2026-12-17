@@ -306,7 +306,7 @@ $temp = Join-Path $base ('jobs-dependency-layers-' + [guid]::NewGuid().ToString(
 $project = Join-Path $temp '项目 空格 & $literal'
 [void][IO.Directory]::CreateDirectory((Join-Path $project 'lib'))
 [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'),"name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n")
-$module = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
 try {
     & $module {
         param($base)
@@ -376,9 +376,30 @@ try {
     & $module { $script:fixtureResult=''; $script:calls.Clear(); $script:failCommand='jobsResolveDependencyArtifacts' }
     Assert-Throws { & $module { param($p) Invoke-JobsProjectDependencyAction $p android-dependencies } $project } '任一 configuration 解析失败停止'
     & $module { $script:failCommand=''; $script:calls.Clear() }
+    foreach ($platform in @('Android','Web','Windows')) {
+        $observed=& $module {
+            param($p,$selected)
+            function Invoke-JobsDependencyNative { throw '一键配置不得构建' }
+            function Get-JobsDependencyBuildArguments { throw '一键配置不得选入口' }
+            function Select-JobsSetupChoice { throw '不得选择启动参数或设备' }
+            function Invoke-JobsDependencyAndroid { 'Android' }
+            function Invoke-JobsDependencyWeb { 'Web' }
+            Invoke-JobsSetupTargetDependencies $p $null $null 'fixture' $selected 'gradle'
+        } $project $platform
+        Assert ($observed -ceq $(if ($platform -ceq 'Windows') {$null} else {$platform})) ($platform+' 只处理本平台依赖，不构建')
+    }
     $init = & $module { param($d) New-JobsDependencyGradleInit $d } $temp
     $groovy = [IO.File]::ReadAllText($init)
-    Assert ($groovy.Contains('it.canBeResolved') -and $groovy.Contains('configuration.resolve()') -and $groovy.Contains('artifact.exists()')) 'init 同时请求真实 artifact 文件并检验存在'
+    Assert ($groovy.Contains('cfg.canBeResolved') -and $groovy.Contains('cfg.incoming.artifactView') -and $groovy.Contains('artifact.exists()')) '主变体请求真实外部 artifact 文件并检验存在'
+    Assert ($groovy.Contains('ModuleComponentIdentifier') -and -not $groovy.Contains('configuration.resolve()')) '不强取本地项目的待构建产物'
+    $patterns=[regex]::Matches($groovy,'cfg\.name\s*={1,2}~\s*/([^/\r\n]+)/')
+    Assert ($patterns.Count -eq 2) '从真实 Gradle init 脚本提取主变体与测试过滤条件'
+    foreach ($name in @('debugCompileClasspath','stagingReleaseRuntimeClasspath','compileClasspath','runtimeClasspath')) {
+        Assert ($name -cmatch $patterns[0].Groups[1].Value -and $name -cnotmatch $patterns[1].Groups[1].Value) ($name+' 保留主变体')
+    }
+    foreach ($name in @('debugAndroidTestCompileClasspath','releaseUnitTestRuntimeClasspath','freeDebugAndroidTestRuntimeClasspath','testFixturesDebugCompileClasspath','testRuntimeClasspath','androidApis')) {
+        Assert ($name -cnotmatch $patterns[0].Groups[1].Value -or $name -cmatch $patterns[1].Groups[1].Value) ($name+' 不参与主变体下载')
+    }
     Assert ($groovy.Contains('project.buildscript.configurations') -and $groovy.Contains('project.configurations')) '构建插件与项目 configurations 同时覆盖'
     Assert (-not $groovy.Contains('lenient') -and -not $groovy.Contains('catch')) '未宽松吞掉配置解析错误'
 
@@ -417,7 +438,7 @@ try {
     Assert ($calls[0] -match '\|build apk --help\|' -and $calls[1] -match '\|build apk --debug --target lib/main_custom.dart --flavor demo') '构建前先验证目标命令能力'
     Assert (-not (($calls -join ';') -match '\|run\b')) 'native 准备不会启动应用'
 
-    $packager = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/package/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $packager = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/package/Scripts/Action.psm1') -PassThru -DisableNameChecking
     $savedHarmonySdk=$env:DEVECO_SDK_HOME
     $env:DEVECO_SDK_HOME=Join-Path $temp 'harmony-sdk'
     [void][IO.Directory]::CreateDirectory($env:DEVECO_SDK_HOME)
@@ -452,17 +473,17 @@ try {
 
     $env:DEVECO_SDK_HOME=$savedHarmonySdk
     [IO.File]::WriteAllText((Join-Path $project 'lib/main_custom.dart'),'void main() {}')
-    $plan = & $module { param($p) Get-JobsSetupRunArguments $p 'fzf' '' 'Windows' -ForBuild } $project
+    $plan = & $module { param($p) Get-JobsDependencyBuildArguments $p 'fzf' 'Windows' } $project
     Assert (($plan -join '|') -ceq 'build|windows|--debug|--target|lib/main_custom.dart') '原生准备不强制不存在的 lib/main.dart'
     $release = Join-Path $temp 'release'
-    $installer = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
-    & $installer { param($p,$d) New-JobsPackageRelease -PackagePath $p -Destination $d } (Join-Path $root '【WindowsOS】JobsFlutterTools') $release | Out-Null
+    $installer = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
+    & $installer { param($p,$d) New-JobsPackageRelease -PackagePath $p -Destination $d } (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具') $release | Out-Null
     Assert ([IO.File]::Exists((Resolve-JobsScriptLayoutPath (Join-Path $release 'Scripts/ProjectSetupToolchains.ps1')))) '发布目录包含完整平台工具链 helper，不依赖外部工作树'
-    Assert ((Get-FileHash (Resolve-JobsScriptLayoutPath (Join-Path $release 'Scripts/ProjectDependencies.ps1'))).Hash -ceq (Get-FileHash (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectDependencies.ps1'))).Hash) '独立发布携带同字节依赖内核'
-    Assert ((Get-FileHash (Join-Path $release 'Scripts/HarmonySdk.psm1')).Hash -ceq (Get-FileHash (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/HarmonySdk.psm1')).Hash) '独立发布携带同字节鸿蒙取消契约'
+    Assert ((Get-FileHash (Resolve-JobsScriptLayoutPath (Join-Path $release 'Scripts/ProjectDependencies.ps1'))).Hash -ceq (Get-FileHash (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectDependencies.ps1'))).Hash) '独立发布携带同字节依赖内核'
+    Assert ((Get-FileHash (Join-Path $release 'Scripts/HarmonySdk.psm1')).Hash -ceq (Get-FileHash (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/HarmonySdk.psm1')).Hash) '独立发布携带同字节鸿蒙取消契约'
 
     # SDK 缺失/损坏复用真实管理模块的完成契约，外部安装过程换成测试函数。
-    $fresh = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -Force -PassThru -DisableNameChecking
+    $fresh = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -Force -PassThru -DisableNameChecking
     $sdk = Join-Path $temp 'version-sdk'
     [void][IO.Directory]::CreateDirectory((Join-Path $sdk 'bin/cache/dart-sdk/bin'))
     foreach ($relative in @('bin/flutter.bat','bin/cache/dart-sdk/bin/dart.exe')) { [IO.File]::WriteAllText((Join-Path $sdk $relative),'fixture file, not executed') }
@@ -475,7 +496,7 @@ try {
     }
     $metadata = & $fresh { param($file,$p) Get-JobsSetupFlutter $file $p 'system' } (Join-Path $sdk 'bin/flutter.bat') $project
     Assert ($metadata.FrameworkVersion -ceq '3.29.3' -and $metadata.Architecture -ceq 'windows_x64') '从真实格式输出解析归档所需SDK版本与架构'
-    $manager = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $manager = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
     & $manager {
         $script:preparations=0
         $script:cancelPreparation=$false

@@ -3,7 +3,7 @@
 
 #include <cassert>
 #include <map>
-#include "【WindowsOS】JobsFrontendTools/Scripts/FrontendMenu.h"
+#include "../【WindowsOS】前端开发相关辅助工具/Scripts/FrontendMenu.h"
 
 using JobsFrontend::Kind;
 
@@ -103,6 +103,14 @@ int main() {
     const auto visible = JobsFrontend::VisibleActions(selected, JobsFrontend::CategoryIndex(Kind::RN));
     assert(visible.count == 2 && visible.indices[0] == 1 && visible.indices[1] == 9);
     assert(JobsFrontend::VisibleActions(selected, JobsFrontend::CategoryIndex(Kind::Android)).count == 0);
+    const auto rn = JobsFrontend::CategoryIndex(Kind::RN);
+    assert(JobsFrontend::ParseMenuState(header + "rn-project-setup", release, selected));
+    const auto setupOnly = JobsFrontend::VisibleActions(selected, rn);
+    assert(setupOnly.count == 1);
+    const auto& rnSetup = JobsFrontend::MenuActions[setupOnly.indices[0]];
+    assert(std::string(rnSetup.topLevelGroup) == "rn");
+    assert(std::wstring(JobsFrontend::MenuActionTitle(JobsFrontend::Categories[rn], rnSetup)) == L"🚀 一键配置 RN 项目");
+    assert(!JobsFrontend::ParseMenuState(header + "web-project-setup", release, selected));
     const auto harmony = JobsFrontend::CategoryIndex(Kind::Harmony);
     assert(JobsFrontend::ParseMenuState(header + "harmony-open-deveco", release, selected));
     const auto launchOnly = JobsFrontend::VisibleActions(selected, harmony);

@@ -325,7 +325,7 @@ $module = $null
 try {
     $env:LOCALAPPDATA = Join-Path $temporary 'UserData'
     $standalone = Join-Path $temporary 'JobsFlutterVersionMgr'
-    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterVersionMgr') -Destination $standalone -Recurse
+    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】Flutter SDK 安装／切换（FVM）') -Destination $standalone -Recurse
     $module = Import-Module (Join-Path $standalone 'Scripts/Action.psm1') -PassThru -DisableNameChecking
     $cases = @(
         @{ Text = "name: app`ndependencies:`n  flutter:`n    sdk: flutter`n"; Good = $true; Name = '常见 block 项目' },
@@ -424,6 +424,9 @@ try {
     }
     Assert-Fvm ([IO.File]::ReadAllText($outsideFile) -ceq 'outside-retained') '门禁没有写出项目边界'
     & $module {
+        function script:Get-JobsSdkManifestSources {
+            return 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json','https://storage.flutter-io.cn/flutter_infra_release/releases/releases_windows.json'
+        }
         function script:Read-JobsFvmWebJson {
             param($Uri)
             return [pscustomobject]@{

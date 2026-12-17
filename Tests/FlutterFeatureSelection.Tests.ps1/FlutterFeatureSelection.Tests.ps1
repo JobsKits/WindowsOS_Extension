@@ -275,7 +275,7 @@ function Assert-Throws([scriptblock]$Body, [string]$Message) {
     Assert $failed $Message
 }
 Import-Module (Join-Path $root 'Scripts/Catalog.psm1') -Force -DisableNameChecking
-Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/FeatureActions.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/FeatureActions.psm1') -Force -DisableNameChecking
 $packages = @(Get-JobsFeaturePackages -Root $root)
 $features = @(Get-JobsSelectableFeatures -Packages $packages)
 $actions = @(Get-JobsFlutterActionCatalog)
@@ -308,7 +308,7 @@ foreach ($id in $exactLabels.Keys) { Assert (@($actions | Where-Object { $_.Id -
 $flutterFeatures = @($features | Where-Object { $_.PSObject.Properties['PackageId'] -and $_.PackageId -ceq 'flutter-tools' })
 Assert (($flutterFeatures.ActionId -join ',') -ceq $stableOrder) '总面板按既定顺序展开全部 Flutter 叶动作'
 Assert (@($features | Where-Object { $_.Id -ceq 'flutter-tools' }).Count -eq 0) '只有可实际执行的子功能可选'
-$header = [IO.File]::ReadAllText((Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/FlutterToolsMenu.h'))
+$header = [IO.File]::ReadAllText((Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/FlutterToolsMenu.h'))
 $entryBlock = [regex]::Match($header, '(?s)static const Entry Entries\[\]\s*=\s*\{(.*?)\n\};').Groups[1].Value
 $matches = [regex]::Matches($entryBlock, '\{L"([a-z-]+)", L"([^"]+)"\}')
 Assert ($matches.Count -eq $actions.Count) '选择目录与原生动作数量相同'

@@ -2,7 +2,7 @@
 # FrontendActions.Tests.ps1 | JobsFrontendTools fixtures
 # Created by Jobs on 2026年11月28日，星期六.
 $ErrorActionPreference = 'Stop'
-$entry = Join-Path (Split-Path -Parent $PSScriptRoot) '【WindowsOS】JobsFrontendTools/Support/JobsFrontendTools.ps1'
+$entry = Join-Path (Split-Path -Parent $PSScriptRoot) '【WindowsOS】前端开发相关辅助工具/Support/JobsFrontendTools.ps1'
 $hostCommand = (Get-Process -Id $PID).Path
 $temporaryRoot = [IO.Path]::GetTempPath()
 if ($temporaryRoot.StartsWith('/var/') -and [IO.Directory]::Exists('/private/var')) {
@@ -577,6 +577,154 @@ try {
     $manifest[2] = ('0' * 64) + $tab + '../package-lock.json'
     Set-FixtureFile 'snapshot/manifest.tsv' ($manifest -join [Environment]::NewLine)
     Assert-Plan $restore 1 '路径越界'
+    # 复用真实配置调度，替换所有需要终端、SDK 或网络的边界。
+    & {
+        $ast = [Management.Automation.Language.Parser]::ParseFile($entry, [ref]$null, [ref]$null)
+        foreach ($fn in $ast.EndBlock.Statements) {
+            if ($fn -is [Management.Automation.Language.FunctionDefinitionAst] -and $fn.Name -cin
+                @('Invoke-WithStatus','Invoke-ProjectAction','Write-JobsRNSetupEvent',
+                    'Invoke-JobsRNSetup','Invoke-JobsRNTarget','Invoke-JobsRNPlatformProject','Read-JsonFile','Get-ProjectKind','Initialize-PackageManager','Invoke-JobsRNHarmony','Invoke-JobsRNWindows','Assert-RegularPath','Get-Field','Invoke-JobsRNWeb','Confirm-JobsRNInstall')) {
+                . ([scriptblock]::Create($fn.Extent.Text))
+            }
+        }
+        $script:SetupEvents = Join-Path $fixture 'events.jsonl'
+        $script:Root = Join-Path $fixture 'rn'
+        $script:Manager = 'npm'
+        $script:LockName = 'package-lock.json'
+        $script:IsExpo = $true
+        $script:Status = 0
+        $Kind='rn'
+        $Action='configure'
+        $Plan=$false
+        $trace = [Collections.Generic.List[string]]::new()
+        function Write-Step {}
+        function Show-Intro { Write-JobsRNSetupEvent waiting; if ($cancel) { throw [OperationCanceledException]::new() } }
+        function Initialize-Project { $trace.Add('project') }
+        function Initialize-AndroidTools { $trace.Add('jdk'); return @{Sdk='fixture'} }
+        function Install-DeclaredAndroidComponents { $trace.Add('sdk'); if ($failSdk) { throw 'sdk' } }
+        function Install-JavaScriptDependencies { $trace.Add('js') }
+        function Invoke-ReactNative { throw '配置入口错误启动了 RN' }
+        $cancel=$true
+        $failSdk=$false
+        Invoke-WithStatus
+        if ($script:Status -ne 130 -or $trace.Count) { throw '取消后不应配置工程' }
+        $script:Package=[pscustomobject]@{ dependencies=[pscustomobject]@{
+            'react-dom'='*'; 'react-native-web'='*'; '@expo/metro-runtime'='*'
+        } }
+        function Get-PackageTool { return @{ File='npm'; Prefix=@() } }
+        function Get-JobsRNRuntime { return @{ File='node'; Prefix=@() } }
+        function Resolve-ProjectExpo { $trace.Add('expo'); return @{ File='expo-cli'; Prefix=@() } }
+        $cancel=$false
+        $failSdk=$true
+        function Receive-JobsRNPlatform { param([int]$Sequence) return $queue[$Sequence-1] }
+        function Assert-JobsRNModules { param([string[]]$Names) $trace.Add(($Names -join '+')) }
+        function Get-JobsRNWindowsMSBuild { $trace.Add('vs'); return 'MSBuild.exe' }
+        function Invoke-Tool {
+            param($File,$Arguments,$Directory,[switch]$Capture,[switch]$ConsoleOnly)
+            if ($File -eq 'MSBuild.exe' -and $Arguments -contains '-t:Restore' -and
+                -not ($Arguments -match '(?i)-t:build') -and $Directory -eq (Join-Path $script:Root 'windows')) {
+                $trace.Add('restore'); return
+            }
+            if ($File -in 'expo-cli','npm') { $trace.Add($File+' '+($Arguments -join ' ')); return }
+            if ($File -eq 'node' -and $Arguments[0] -eq '-p') { return @{ Lines=@('19.1.2') } }
+            if ($File -eq 'node' -and $Arguments[0] -eq $script:RNResolver) {
+                $trace.Add($Arguments[-1])
+                return @{ Lines=@('0.82.6') }
+            }
+            throw '意外的外部调用'
+        }
+        $queue=@('android','web','end')
+        $script:Status=0
+        Invoke-WithStatus
+        if ($script:Status -ne 1 -or ($trace -join ',') -ne 'project,js,expo,jdk,sdk,react-native-web,react-dom+@expo/metro-runtime') {
+            throw "Android 失败不应影响已选 Web 目标，且须保留退出码。$trace"
+        }
+        $trace.Clear()
+        $script:Status=0
+        $failSdk=$false
+        $queue=@('android','end')
+        Invoke-WithStatus
+        if ($script:Status -ne 0 -or ($trace -join ',') -ne 'project,js,expo,jdk,sdk') { throw '必须沿用 Android 配置、锁定安装和 Expo 校验' }
+        $events=@([IO.File]::ReadAllLines($script:SetupEvents) | ForEach-Object { $_ | ConvertFrom-Json })
+        $started=@($events | Where-Object state -EQ 'running')
+        if (($started.stage -join ',') -ne 'project,packages,tools,sdk,web,dom,project,packages,tools,sdk') { throw '节点事件必须匹配执行顺序' }
+        $trace.Clear()
+        $queue=@('end')
+        Invoke-WithStatus
+        if ($script:Status -ne 0 -or ($trace -join ',') -ne 'project,js,expo') { throw '空选不能访问原生工具链。' }
+        $trace.Clear()
+        $queue=@('windows','ohos','end')
+        Invoke-WithStatus
+        if ($script:Status -ne 65 -or ($trace -join ',') -ne 'project,js,expo') { throw '缺少原生工程应待处理，不能直接开始安装。' }
+        $originalPackage = $script:Package
+        $originalRoot = $script:Root
+        $script:Package = [pscustomobject]@{ jobsRNPlatforms = [pscustomobject]@{ windows='Platforms/windows' } }
+        Set-FixtureFile 'rn/Platforms/windows/package.json' '{"dependencies":{"react-native":"0.85.3","react-native-windows":"0.85.4"}}'
+        Set-FixtureFile 'rn/Platforms/windows/package-lock.json' '{}'
+        Set-FixtureFile 'rn/Platforms/windows/windows/Jobs.sln' 'fixture'
+        $trace.Clear()
+        $script:Status=0
+        Invoke-JobsRNTarget windows
+        if ($script:Root -ne $originalRoot -or -not $script:IsExpo -or ($trace -join ',') -ne 'js,react-native-windows,vs,restore') {
+            throw "独立平台应使用子工程安装依赖并恢复根工程。$trace"
+        }
+        $script:Package.jobsRNPlatforms.windows='../outside'
+        try { Invoke-JobsRNTarget windows; throw '不应接受目录逃逸' } catch { if ($script:Status -ne 65) { throw } }
+        $script:Package=$originalPackage
+        $script:Status=0
+        Set-FixtureFile 'rn/windows/Jobs Demo.sln' 'isolated fixture'
+        $trace.Clear()
+        $queue=@('windows','end')
+        Invoke-WithStatus
+        if ($script:Status -ne 0 -or ($trace -join ',') -ne 'project,js,expo,react-native-windows,vs,restore') {
+            throw "Windows 只应恢复 NuGet，不应调用 Android 或 build。$trace"
+        }
+        $trace.Clear()
+        $queue=@('web','web','end')
+        Invoke-WithStatus
+        if ($script:Status -eq 0 -or ($trace -join ',') -ne 'project,js,expo,react-native-web,react-dom+@expo/metro-runtime') { throw '不得重复领取平台。' }
+        $trace.Clear()
+        $queue=@('web','end')
+        $script:Status=0
+        $script:Package=[pscustomobject]@{ dependencies=[pscustomobject]@{ 'react-dom'='*' } }
+        Invoke-WithStatus
+        if ($script:Status -ne 0 -or ($trace -join ',') -ne 'project,js,expo,expo,expo-cli install react-native-web @expo/metro-runtime,react-native-web,react-dom+@expo/metro-runtime') {
+            throw "Expo 仅应补齐缺失 Web 依赖。$trace"
+        }
+        $trace.Clear()
+        $script:IsExpo=$false
+        $script:Package=[pscustomobject]@{ dependencies=[pscustomobject]@{ 'react-native-web'='*' } }
+        Invoke-WithStatus
+        if ($script:Status -ne 0 -or ($trace -join ',') -ne 'project,js,npm install react-dom@19.1.2,react-native-web,react-dom') {
+            throw "RN Web 的 react-dom 应与工程 React 对齐。$trace"
+        }
+        $script:IsExpo=$true
+        $trace.Clear()
+        $queue=@('ohos','end')
+        Set-FixtureFile 'rn/ohos/oh-package.json5' '{}'
+        $script:RNResolver = Join-Path (Split-Path -Parent $entry) 'ResolveRNOH.cjs/ResolveRNOH.cjs'
+        $initialOhpm = $env:JOBS_RNOH_OHPM
+        function Get-HarmonyTools { return @{ Ohpm='ohpm.cmd'; Hvigor='hvigorw.bat' } }
+        function Assert-HarmonyTool { param($File,$Name,$Directory) $trace.Add($Name) }
+        function Read-JobsFrontendPrompt { $trace.Add('prompt'); return $choice }
+        $choice=''
+        Invoke-WithStatus
+        if ($script:Status -ne 0 -or ($trace -join ',') -ne 'project,js,expo,--select,OHPM,Hvigor,prompt,0.82.6' -or $env:JOBS_RNOH_OHPM -cne $initialOhpm) {
+            throw "必须确认最高兼容版本并恢复 OHPM 环境。$trace"
+        }
+        $trace.Clear()
+        $choice='skip'
+        Invoke-WithStatus
+        if ($script:Status -ne 65 -or ($trace -join ',') -ne 'project,js,expo,--select,OHPM,Hvigor,prompt') {
+            throw "未确认不能安装鸿蒙适配包。$trace"
+        }
+        $trace.Clear()
+        $script:SetupEvents=$null
+        $script:Status=0
+        Invoke-WithStatus
+        if ($script:Status -ne 0 -or ($trace -join ',') -ne 'project,jdk,sdk,js,expo') { throw '原独立环境配置入口必须保持原顺序。' }
+        $script:count += 13
+    }
     Assert-DeviceRouting
     Assert-JavaScriptRun
     $script:count += 12

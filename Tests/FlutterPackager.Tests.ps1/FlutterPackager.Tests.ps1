@@ -300,7 +300,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFlutterPackagerTestsRoot}
-$package = Join-Path $root '【WindowsOS】JobsFlutterPackager'
+$package = Join-Path $root '【WindowsOS】Flutter打包'
 $action = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
 $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 $script:assertions = 0

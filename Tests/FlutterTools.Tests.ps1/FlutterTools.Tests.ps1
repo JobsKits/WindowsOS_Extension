@@ -4,7 +4,7 @@ $script:JobsLayoutFlutterToolsTestsRoot = $(if ([IO.Path]::GetFileName($PSScript
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $source = Split-Path -Parent ${script:JobsLayoutFlutterToolsTestsRoot}
-$root = Join-Path $source '【WindowsOS】JobsFlutterTools'
+$root = Join-Path $source '【WindowsOS】Flutter开发相关辅助工具'
 $count = 0
 function Assert($value, $message) { $script:count++; if (-not $value) { throw $message } }
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('JobsFlutterToolsTest-' + [guid]::NewGuid().ToString('N'))

@@ -8,20 +8,43 @@ function Assert-Integration([bool]$Ok,[string]$Text){$script:checks++;if(-not$Ok
 $temporary=Join-Path ([IO.Path]::GetTempPath()) ('JobsSdkRouteIntegration-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temporary)
 try {
-    $canonical=Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts'
-    $directories=@()
-    foreach($area in @($root,(Join-Path $genesis 'JobsCommand@Flutter/Flutter@WindowsOS'),(Join-Path $genesis 'JobsCommand@SourceTree/Flutter'))){
-        if(Test-Path -LiteralPath $area){$directories+=@(Get-ChildItem -LiteralPath $area -Filter SdkDownloadOutput.ps1 -File -Recurse|ForEach-Object{$_.Directory.FullName})}
+    $canonical=Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts'
+    # 三个仓各有自己的输出适配。仓内整文件逐字节一致，仓间额外比较路由核心和说明。
+    function Get-SdkRouteBody([string]$Directory) {
+        $file = Join-Path $Directory 'SdkDownloadRoute.ps1/SdkDownloadRoute.ps1'
+        $text = [IO.File]::ReadAllText($file)
+        $begin = $text.IndexOf('function script:Get-JobsSdkRoutePolicy')
+        $end = $text.IndexOf('function script:Get-JobsSdkNativeWindowsProxy')
+        if ($begin -lt 0 -or $end -le $begin) { throw ('缺少路由主体：' + $file) }
+        return $text.Substring($begin,$end-$begin)
     }
-    foreach($directory in $directories){
-        foreach($relative in @('SdkDownloadOutput.ps1','SdkDownloadRoute.ps1/SdkDownloadRoute.ps1','SdkDownloadRoute.ps1/README.md')){
-            Assert-Integration ((Get-FileHash -LiteralPath (Join-Path $canonical $relative)).Hash-ceq(Get-FileHash -LiteralPath (Join-Path $directory $relative)).Hash) ('随包网络公共行为不一致：'+$directory+'/'+$relative)
+    $body = Get-SdkRouteBody $canonical
+    $readme = (Get-FileHash -LiteralPath (Join-Path $canonical 'SdkDownloadRoute.ps1/README.md')).Hash
+    $count = 0
+    $areas = @(
+        @{ Root=$root; Source=$canonical },
+        @{ Root=(Join-Path $genesis 'JobsCommand@Flutter/Flutter@WindowsOS'); Source=(Join-Path $genesis 'JobsCommand@Flutter/Flutter@WindowsOS/Scripts') },
+        @{ Root=(Join-Path $genesis 'JobsCommand@SourceTree/SourceTree@WindowsOS'); Source=(Join-Path $genesis 'JobsCommand@SourceTree/SourceTree@WindowsOS/Scripts') }
+    )
+    foreach ($area in $areas) {
+        $files = @(Get-ChildItem -LiteralPath $area.Root -Filter SdkDownloadOutput.ps1 -File -Recurse)
+        Assert-Integration ($files.Count -gt 0) ('未发现 SDK 源文件：' + $area.Root)
+        $sourceHash = (Get-FileHash -LiteralPath (Join-Path $area.Source 'SdkDownloadOutput.ps1/SdkDownloadOutput.ps1')).Hash
+        $routeHash = (Get-FileHash -LiteralPath (Join-Path $area.Source 'SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')).Hash
+        foreach ($file in $files) {
+            $count++
+            $directory = if ($file.Directory.Name -ceq $file.Name) { $file.Directory.Parent.FullName } else { $file.Directory.FullName }
+            Assert-Integration ((Get-FileHash -LiteralPath $file.FullName).Hash -ceq $sourceHash) ('输出适配副本不一致：'+$directory)
+            Assert-Integration ((Get-FileHash -LiteralPath (Join-Path $directory 'SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')).Hash -ceq $routeHash) ('路由副本不一致：'+$directory)
+            Assert-Integration ((Get-SdkRouteBody $directory) -ceq $body) ('跨仓路由实现不一致：'+$directory)
+            Assert-Integration ((Get-FileHash -LiteralPath (Join-Path $directory 'SdkDownloadRoute.ps1/README.md')).Hash -ceq $readme) ('网络说明不一致：'+$directory)
         }
     }
-    Assert-Integration ($directories.Count-ge34) '三个仓的独立随包SDK网络资源全部纳入'
+    Assert-Integration ($count -ge 44) '三个仓的独立随包 SDK 网络资源全部纳入'
     foreach($name in @('JobsFlutterRunner','JobsFlutterTools')){
-        $module=Import-Module (Join-Path $root ('【WindowsOS】'+$name+'/Scripts/PackageInstaller.psm1')) -Force -PassThru -DisableNameChecking
-        $release=New-JobsPackageRelease -PackagePath (Join-Path $root ('【WindowsOS】' + $name)) -Destination (Join-Path $temporary $name)
+        $folder = @{JobsFlutterRunner='【WindowsOS】从终端运行 Flutter 项目'; JobsFlutterTools='【WindowsOS】Flutter开发相关辅助工具'}[$name]
+        $module=Import-Module (Join-Path $root ($folder+'/Scripts/PackageInstaller.psm1')) -Force -PassThru -DisableNameChecking
+        $release=New-JobsPackageRelease -PackagePath (Join-Path $root ($folder)) -Destination (Join-Path $temporary $name)
         Assert-Integration ([IO.File]::Exists((Join-Path $release 'Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1'))-and[IO.File]::Exists((Join-Path $release 'Scripts/SdkDownloadRoute.ps1/README.md'))) 'release必须携带网络核心和同名说明'
         if($name-ceq'JobsFlutterTools'){Assert-Integration ([IO.File]::Exists((Join-Path $release 'Scripts/Actions/run/Scripts/SdkDownloadRoute.ps1/SdkDownloadRoute.ps1'))) '聚合子菜单运行资源也可独立解析'}
         Remove-Module $module

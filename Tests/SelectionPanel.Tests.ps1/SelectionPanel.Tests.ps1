@@ -326,30 +326,41 @@ $progressChecks = & $installer {
         FeatureStates = $states; Operation = 'Install'
         Progress = [pscustomobject]@{ Value = 0; Maximum = 81 }
         StatusLabel = [pscustomobject]@{ Text = '' }
+        ElapsedLabel = [pscustomobject]@{ Text = '' }; ElapsedValue = [pscustomobject]@{ Text = '' }
         RunClocks = @{
             Install = [pscustomobject]@{ Elapsed = [TimeSpan]::FromSeconds(83) }
             Uninstall = [pscustomobject]@{ Elapsed = [TimeSpan]::FromSeconds(7) }
+            Cleanup = [pscustomobject]@{ Elapsed = [TimeSpan]::FromSeconds(3605) }
         }
     }
     Update-JobsManagementProgress $state
     $installText = $state.StatusLabel.Text
+    $installTime = $state.ElapsedLabel.Text + ' ' + $state.ElapsedValue.Text
     $processed = $state.Progress.Value
     $state.Operation = 'Uninstall'
+    Update-JobsManagementProgress $state
+    $beforeTick = $state.ElapsedValue.Text
     $state.RunClocks.Uninstall.Elapsed = [TimeSpan]::FromSeconds(8)
     Update-JobsManagementProgress $state
     $uninstallText = $state.StatusLabel.Text
+    $uninstallTime = $state.ElapsedLabel.Text + ' ' + $state.ElapsedValue.Text
+    $state.Operation = 'Cleanup'
+    Update-JobsManagementProgress $state
+    $cleanupTime = $state.ElapsedLabel.Text + ' ' + $state.ElapsedValue.Text
     $state.FeatureStates = @{}
     $empty = Get-JobsManagementProgress $state
     [pscustomobject]@{
         InstallText = $installText; UninstallText = $uninstallText; Processed = $processed; Empty = $empty
-        Times = @(0, 59, 60, 3599, 3600, 90061, 360001 | ForEach-Object { Format-JobsManagementElapsedTime ([TimeSpan]::FromSeconds($_)) })
+        InstallTime = $installTime; BeforeTick = $beforeTick; UninstallTime = $uninstallTime; CleanupTime = $cleanupTime
+        Times = @(-1, 0, 9.9, 59, 60, 65, 1889, 3599, 3600, 3605, 90061, 360001 | ForEach-Object { Format-JobsManagementElapsedTime ([TimeSpan]::FromSeconds($_)) })
     }
 }
 Assert-Selection ($progressChecks.Processed -eq 12 -and $progressChecks.InstallText.Contains('12 / 81 项（14.8%，按完成项计数）')) '失败项计入已处理，运行中与未执行项不计入，百分比显示一位小数'
-Assert-Selection ($progressChecks.InstallText.Contains('安装 / 更新中') -and $progressChecks.InstallText.Contains('安装用时 00:01:23')) '安装进度与独立累计耗时同时显示'
-Assert-Selection ($progressChecks.UninstallText.Contains('卸载中') -and $progressChecks.UninstallText.Contains('卸载用时 00:00:08')) '切到卸载选择独立时钟，没有新完成项时耗时仍可刷新'
+Assert-Selection ($progressChecks.InstallText -ceq '安装 / 更新中；已处理 12 / 81 项（14.8%，按完成项计数）' -and $progressChecks.InstallTime -ceq '安装用时 1:23') '页眉显示安装计时，底栏仅显示进度'
+Assert-Selection ($progressChecks.UninstallText -ceq '卸载中；已处理 12 / 81 项（14.8%，按完成项计数）' -and $progressChecks.BeforeTick -ceq '7' -and $progressChecks.UninstallTime -ceq '卸载用时 8') '切到卸载选择独立时钟，没有新完成项时耗时仍可刷新'
+Assert-Selection ($progressChecks.CleanupTime -ceq '清理用时 1:00:05') '清理计时独立且保留小时后的分钟和秒'
 Assert-Selection ($progressChecks.Empty.Total -eq 0 -and $progressChecks.Empty.Finished -eq 0 -and $progressChecks.Empty.Percent -ceq '0.0') '空计划安全显示零百分比'
-Assert-Selection (($progressChecks.Times -join ',') -ceq '00:00:00,00:00:59,00:01:00,00:59:59,01:00:00,25:01:01,100:00:01') '时分秒向下取整且小时累计不按天回卷'
+Assert-Selection (($progressChecks.Times -join ',') -ceq '0,0,9,59,1:00,1:05,31:29,59:59,1:00:00,1:00:05,25:01:01,100:00:01') '去掉前导零和空时分，低位补齐两位且小时不回卷'
 
 $lifecycleChecks = & $installer {
     # 只替换日志与计时器外设，不加载 WinForms、不启动安装进程。
@@ -362,6 +373,7 @@ $lifecycleChecks = & $installer {
             Timer = $timer; Started = $false; Running = $false
             FeatureStates = @{}; Progress = [pscustomobject]@{ Value = 0; Maximum = 1; Style = 'Continuous' }
             StatusLabel = [pscustomobject]@{ Text = '' }; Pump = $null; RequestPath = $null; Operation = 'Install'
+            ElapsedLabel = [pscustomobject]@{ Text = '' }; ElapsedValue = [pscustomobject]@{ Text = '' }
             CancelButton = [pscustomobject]@{ Enabled = $false; Text = '取消' }; Form = [pscustomobject]@{ CancelButton = $null }
             LogPath = 'unused-fixture.log'; LastLog = ''; BuildPlan = $null; ClockWasRunning = $false
         }
@@ -379,7 +391,8 @@ $lifecycleChecks = & $installer {
     $otherClockRunning = $state.RunClocks.Uninstall.IsRunning
     $state.RunClocks.Uninstall.Stop()
     $completionText = $state.StatusLabel.Text
-    $finalLogged = $state.LastLog.Contains($completionText)
+    $finalTime = Format-JobsManagementElapsedTime $state.RunClocks.Install.Elapsed
+    $finalLogged = $state.LastLog.Contains($completionText) -and $state.LastLog.Contains('安装总用时 ' + $finalTime)
     $failure = New-ClockTestState
     $failure.BuildPlan = {
         param($Choice)
@@ -403,14 +416,15 @@ $lifecycleChecks = & $installer {
     Start-JobsManagementRun $uninstall ([pscustomobject]@{ Mode = 'Uninstall' })
     [pscustomobject]@{
         Finished = $finished; CompletionText = $completionText; FinalLogged = $finalLogged
-        Failed = $failure.ClockWasRunning -and -not $failure.RunClocks.Install.IsRunning -and $failure.StatusLabel.Text.Contains('隔离计划失败') -and $failure.StatusLabel.Text.Contains('安装总用时')
-        Empty = -not $empty.RunClocks.Install.IsRunning -and -not $empty.Started -and $empty.StatusLabel.Text.Contains('没有需要处理')
+        FrozenTime = $state.ElapsedLabel.Text -ceq '安装总用时' -and $state.ElapsedValue.Text -ceq $finalTime
+        Failed = $failure.ClockWasRunning -and -not $failure.RunClocks.Install.IsRunning -and $failure.StatusLabel.Text.Contains('隔离计划失败') -and $failure.ElapsedLabel.Text -ceq '安装总用时'
+        Empty = -not $empty.RunClocks.Install.IsRunning -and -not $empty.Started -and $empty.StatusLabel.Text -ceq '没有需要处理的功能；未更改任何配置。' -and $empty.ElapsedLabel.Text -ceq '安装总用时'
         StopsOnlyActive = $otherClockRunning
-        IndependentUninstall = $uninstall.ClockWasRunning -and -not $uninstall.RunClocks.Uninstall.IsRunning -and $uninstall.RunClocks.Install.ElapsedTicks -eq $installTicks -and $uninstall.StatusLabel.Text.Contains('卸载总用时')
+        IndependentUninstall = $uninstall.ClockWasRunning -and -not $uninstall.RunClocks.Uninstall.IsRunning -and $uninstall.RunClocks.Install.ElapsedTicks -eq $installTicks -and $uninstall.ElapsedLabel.Text -ceq '卸载总用时'
     }
 }
 Assert-Selection $lifecycleChecks.Finished '事务结束停止计时器并冻结耗时'
-Assert-Selection ($lifecycleChecks.CompletionText.Contains('100.0%') -and $lifecycleChecks.CompletionText.Contains('总用时') -and $lifecycleChecks.CompletionText.Contains('隔离失败结果')) '包含失败的完整批次保留结果、百分比与最终耗时'
+Assert-Selection ($lifecycleChecks.CompletionText.Contains('100.0%') -and $lifecycleChecks.FrozenTime -and -not $lifecycleChecks.CompletionText.Contains('用时') -and $lifecycleChecks.CompletionText.Contains('隔离失败结果')) '包含失败的完整批次保留结果、百分比与最终耗时'
 Assert-Selection $lifecycleChecks.FinalLogged '最终耗时与百分比进入可复制会话日志'
 Assert-Selection $lifecycleChecks.Failed '计时覆盖建立计划，计划失败也停止并显示最终耗时'
 Assert-Selection $lifecycleChecks.Empty '没有操作计划时停止计时且不锁定面板'
@@ -492,6 +506,7 @@ foreach ($language in @('zh-Hans','en','fr')) {
 $headerMetricChecks = & $installer {
     function Measure-JobsFeatureText {
         param($Text, $Font, [int]$Width=0)
+        if ($Text -ceq '888:88:88') { return [pscustomobject]@{ Width=193; Height=45 } }
         [pscustomobject]@{ Width=40; Height=12 }
     }
     function New-HeaderFixtureControl {
@@ -499,6 +514,7 @@ $headerMetricChecks = & $installer {
         $control = [pscustomobject]@{
             Text=$Text; Left=0; Top=0; Width=0; Height=0; NaturalWidth=$NaturalWidth; NaturalHeight=$NaturalHeight
             PreferredHeight=24; Items=@($Text); DropDownWidth=0; ItemHeight=0; MaximumSize=$null; Size=$null
+            Font=[pscustomobject]@{Height=$NaturalHeight}; AccessibleName=''; Visible=$false
         }
         $control | Add-Member ScriptMethod SetBounds {
             param($Left, $Top, $Width, $Height)
@@ -525,19 +541,43 @@ $headerMetricChecks = & $installer {
         ThemeLabel=(New-HeaderFixtureControl '主题'); LanguageLabel=(New-HeaderFixtureControl '语言')
         ThemeBox=(New-HeaderFixtureControl 'Light'); LanguageBox=(New-HeaderFixtureControl 'English')
         HeaderLabel=(New-HeaderFixtureControl '标题' 300 32); HeaderDetailsLabel=(New-HeaderFixtureControl '说明' 300 42)
+        ElapsedLabel=(New-HeaderFixtureControl '' 120 20); ElapsedValue=(New-HeaderFixtureControl '' 193 45)
+        ElapsedSource=''; CompletedOperations=@{}; Operation='Install'
+        RunClocks=@{ Install=[pscustomobject]@{ Elapsed=[TimeSpan]::FromSeconds(363599) } }
         PreferencePanel=(New-HeaderFixtureControl); Header=(New-HeaderFixtureControl); LogToolbar=(New-HeaderFixtureControl)
         DeploymentRow=(New-HeaderFixtureControl); PreferredHeaderHeight=0; OperationBox=$null; ToolTip=$toolTip; HeaderTopLayout=$null
     }
     foreach ($case in @(@{Width=1000;TitleHeight=32}, @{Width=580;TitleHeight=32}, @{Width=280;TitleHeight=64})) {
         $state.Form.ClientSize.Width=$case.Width
+        $state.Operation = 'Uninstall'
+        Update-JobsManagementElapsed $state -Restore
         Set-JobsPanelHeaderLayout $state
+        $idleWidth = $state.HeaderDetailsLabel.Width
+        $state.Operation = 'Install'
+        Update-JobsManagementElapsed $state -Completed
+        $value = $state.ElapsedValue
+        $label = $state.ElapsedLabel
+        $visible = $label.Visible -and $value.Visible -and $value.Text -ceq '100:59:59' -and $value.AccessibleName -ceq '安装总用时'
+        $aligned = $value.Left + $value.Width -eq $case.Width - $state.Padding -and $label.Left -eq $value.Left -and $label.Bottom -le $value.Top
+        $fits = $label.Top -gt $state.PreferencePanel.Bottom -and $value.Bottom -lt $state.DeploymentRow.Top -and $value.Width -ge 193
+        $clear = if ($case.Width -gt 500) { $state.HeaderDetailsLabel.Left + $state.HeaderDetailsLabel.Width -lt $value.Left } else { $value.Bottom -lt $state.HeaderDetailsLabel.Top }
+        $state.Operation = 'Uninstall'
+        Update-JobsManagementElapsed $state -Restore
+        $unused = -not $label.Visible -and -not $value.Visible -and $value.Text -ceq '' -and $state.HeaderDetailsLabel.Width -eq $idleWidth
+        $state.Operation = 'Install'
+        Update-JobsManagementElapsed $state -Restore
         [pscustomobject]@{
+            Visible=$visible; Aligned=$aligned; Fits=$fits; Clear=$clear; Unused=$unused
+            Restored=($value.Visible -and $value.Text -ceq '100:59:59' -and $label.Text -ceq '安装总用时')
             Width=$case.Width; ExpectedTitleHeight=$case.TitleHeight; TitleHeight=$state.HeaderLabel.Height
             DetailsTop=$state.HeaderDetailsLabel.Top; TitleBottom=$state.HeaderLabel.Bottom; PreferenceBottom=$state.PreferencePanel.Bottom
         }
     }
 }
 foreach ($metrics in $headerMetricChecks) {
+    Assert-Selection ($metrics.Visible -and $metrics.Aligned -and $metrics.Fits) ('页眉时钟与主题组右侧对齐，不遮挡部署行：宽度 ' + $metrics.Width)
+    Assert-Selection $metrics.Clear ('宽窗时钟和说明并排，窄窗上下分行：宽度 ' + $metrics.Width)
+    Assert-Selection ($metrics.Unused -and $metrics.Restored) ('未执行操作隐藏时钟并还原宽度，切回恢复独立总用时：宽度 ' + $metrics.Width)
     Assert-Selection ($metrics.TitleHeight -eq $metrics.ExpectedTitleHeight) ('标题采用 Label 首选高度，包含回退字体和换行：宽度 ' + $metrics.Width)
     Assert-Selection ($metrics.DetailsTop -gt $metrics.TitleBottom) ('说明位于完整标题下方：宽度 ' + $metrics.Width)
     Assert-Selection ($metrics.DetailsTop -gt $metrics.PreferenceBottom) ('说明位于完整工具组下方：宽度 ' + $metrics.Width)
@@ -753,6 +793,25 @@ if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
             }
             $previousControls += $control
         }
+        $State.ElapsedLabel.Text = '安装总用时'
+        $State.ElapsedValue.Text = '100:59:59'
+        Set-JobsPanelHeaderLayout $State
+        Assert-SelectionTextFits $State.ElapsedLabel ($Context + ' 计时标签') -SingleLine
+        Assert-SelectionTextFits $State.ElapsedValue ($Context + ' 小时计时') -SingleLine
+        Assert-Selection ($State.ElapsedValue.Font.SizeInPoints -gt $State.Font.SizeInPoints) ($Context + ' 页眉时间为大字')
+        $ink = $State.ElapsedValue.ForeColor
+        if ([Windows.Forms.SystemInformation]::HighContrast) {
+            Assert-Selection ($ink.ToArgb() -eq [Drawing.SystemColors]::ControlText.ToArgb()) ($Context + ' 高对比度采用系统文字颜色')
+        } else {
+            Assert-Selection ($ink.G -gt $ink.R -and $ink.G -gt $ink.B) ($Context + ' 页眉时间使用绿色')
+        }
+        Assert-Selection (-not $State.ElapsedLabel.Bounds.IntersectsWith($State.ElapsedValue.Bounds)) ($Context + ' 计时标签和数字不相互遮挡')
+        foreach ($clockControl in @($State.ElapsedLabel, $State.ElapsedValue)) {
+            Assert-Selection ([object]::ReferenceEquals($State.Header, $clockControl.Parent) -and $State.Header.ClientRectangle.Contains($clockControl.Bounds)) ($Context + ' 计时控件完整位于页眉')
+            foreach ($neighbor in @($State.PreferencePanel, $State.HeaderDetailsLabel, $State.OperationBox, $State.DeploymentRow, $State.SearchBox)) {
+                if ($neighbor) { Assert-Selection (-not $clockControl.Bounds.IntersectsWith($neighbor.Bounds)) ($Context + ' 计时与其他页眉控件不重叠') }
+            }
+        }
         $originalOperation = $State.Operation
         $originalStates = $State.FeatureStates
         $originalLabels = @{}
@@ -785,11 +844,11 @@ if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
         }
         foreach ($message in @(
             ('已选 {0} / {0} 项；关闭或取消窗口不执行操作。' -f $State.Checks.Count),
-            ('安装 / 更新中；已处理 {0} / {0} 项（100.0%，按完成项计数）；安装用时 100:59:59' -f $State.Checks.Count),
-            ('全部处理完成；可选择复制日志，或关闭面板。退出码：0。已处理 {0} / {0} 项（100.0%，按完成项计数）；安装总用时 100:59:59' -f $State.Checks.Count),
-            ('卸载中；已处理 {0} / {0} 项（100.0%，按完成项计数）；卸载用时 100:59:59' -f $State.Checks.Count),
-            ('全部处理完成；可选择复制日志，或关闭面板。退出码：0。已处理 {0} / {0} 项（100.0%，按完成项计数）；卸载总用时 100:59:59' -f $State.Checks.Count),
-            ('全部处理完成；可选择复制日志，或关闭面板。 已处理 {0} / {0} 项（100.0%，按完成项计数）；卸载总用时 100:59:59；结果：成功 0；无需卸载 {0}；失败 0；未执行 0' -f $State.Checks.Count),
+            ('安装 / 更新中；已处理 {0} / {0} 项（100.0%，按完成项计数）' -f $State.Checks.Count),
+            ('全部处理完成；可选择复制日志，或关闭面板。 已处理 {0} / {0} 项（100.0%，按完成项计数）；结果：成功 {0}；无需卸载 0；失败 0；未执行 0' -f $State.Checks.Count),
+            ('卸载中；已处理 {0} / {0} 项（100.0%，按完成项计数）' -f $State.Checks.Count),
+            ('全部处理完成；可选择复制日志，或关闭面板。退出码：0。已处理 {0} / {0} 项（100.0%，按完成项计数）' -f $State.Checks.Count),
+            ('全部处理完成；可选择复制日志，或关闭面板。 已处理 {0} / {0} 项（100.0%，按完成项计数）；结果：成功 0；无需卸载 {0}；失败 0；未执行 0' -f $State.Checks.Count),
             '操作正在执行，请等待事务完成后关闭；下方日志可随时复制。',
             '安装 / 更新已完成：所有选中功能成功。日志和结果保留在本面板。',
             '执行失败：成功的功能已保留，未执行的功能未更改；请查看下方日志。'

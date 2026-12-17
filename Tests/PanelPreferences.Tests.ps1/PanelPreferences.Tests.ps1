@@ -280,7 +280,7 @@ try {
     $defaults = Read-JobsPanelPreferences -Path $path
     Assert-Panel ($defaults.Theme -ceq 'system' -and $defaults.Language -ceq 'system') '缺失设置默认双跟随系统'
     Assert-Panel (-not [IO.Directory]::Exists($temp)) '读取默认值不创建偏好目录'
-    foreach ($theme in @('system', 'dark', 'light')) {
+    foreach ($theme in @('system', 'dark', 'light', 'glass')) {
         foreach ($language in @('system', 'zh-Hans', 'zh-Hant', 'bo', 'en', 'ja', 'fr', 'es', 'de', 'ru', 'ko')) {
             Save-JobsPanelPreferences $theme $language -Path $path
             $saved = Read-JobsPanelPreferences -Path $path
@@ -305,7 +305,9 @@ try {
     foreach ($culture in @('it-IT','ar-SA','pt-BR')) { Assert-Panel ((Resolve-JobsPanelLanguage -SystemLanguage $culture) -ceq 'en') '未支持系统语言英文回退' }
     Assert-Panel ((Resolve-JobsPanelLanguage -Preference 'zh-Hant' -SystemLanguage en-US) -ceq 'zh-Hant') '显式语言覆盖系统'
     Assert-Panel ((Resolve-JobsPanelTheme -SystemDark $true) -ceq 'dark' -and (Resolve-JobsPanelTheme -SystemDark $false) -ceq 'light') '系统亮暗两种变化'
-    Assert-Panel ((Resolve-JobsPanelTheme -Preference light -SystemDark $true) -ceq 'light') '显式主题覆盖系统'
+    Assert-Panel ((Resolve-JobsPanelTheme -Preference light -SystemDark $true) -ceq 'light' -and (Resolve-JobsPanelTheme -Preference dark -SystemDark $false) -ceq 'dark') '显式主题覆盖系统'
+    Assert-Panel ((Resolve-JobsPanelTheme -Preference glass -SystemDark $true) -ceq 'dark' -and (Resolve-JobsPanelTheme -Preference glass -SystemDark $false) -ceq 'light') '液态玻璃在系统明暗变化时同步切换配色'
+    Assert-Panel ((Get-JobsPanelText '液态玻璃' en) -ceq 'Liquid Glass' -and (Get-JobsPanelText '液态玻璃' zh-Hant) -ceq '液態玻璃') '液态玻璃支持英文和繁体'
     $packages = @(Get-JobsFeaturePackages -Root $root)
     $features = @(Get-JobsSelectableFeatures -Packages $packages)
     $texts = @($packages | ForEach-Object { $_.Label; $_.Description }) + @($features | ForEach-Object { $_.Label; if ($null -ne $_.PSObject.Properties['Group']) { $_.Group } })
@@ -346,8 +348,10 @@ try {
         }
         foreach($text in $texts){$english=Get-JobsPanelText $text en;Assert-Panel ((Get-JobsPanelText $text $locale)-ceq$table[$english]) ('全部功能名/描述/分组实际进入当前语言路由：'+$locale)}
         Assert-Panel ((Get-JobsPanelText '已选 12 / 81 项；关闭或取消窗口不执行操作。' $locale)-ceq($table['Selected {0} / {1}. Closing or cancelling makes no changes.']-f12,81)) '真实动态规则使用同一完整语言模板'
-        $expectedProgress=$table['{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}']-f$table['Install / update'],12,81,'14.8',$table['Install time'],'100:01:23'
-        Assert-Panel ((Get-JobsPanelText '安装 / 更新中；已处理 12 / 81 项（14.8%，按完成项计数）；安装用时 100:01:23' $locale)-ceq$expectedProgress) '动态操作名计时标签与进度正文同时换语'
+        $expectedProgress = $table['{0} in progress; completed {1} / {2} ({3}% by completed items)'] -f $table['Install / update'],12,81,'14.8'
+        Assert-Panel ((Get-JobsPanelText '安装 / 更新中；已处理 12 / 81 项（14.8%，按完成项计数）' $locale) -ceq $expectedProgress) '进度按当前语言显示操作、计数与百分比'
+        Assert-Panel ((Get-JobsPanelText '安装用时' $locale) -ceq $table['Install time'] -and (Get-JobsPanelText '安装总用时' $locale) -ceq $table['Total install time']) '页眉运行与结束计时标签独立换语'
+        Assert-Panel ((Get-JobsPanelText '液态玻璃' $locale) -ceq $table['Liquid Glass']) '玻璃选项随语言本地化'
         $rawPath='C:\安装\已完成\日志.txt'
         Assert-Panel ((Get-JobsPanelText ('读取日志失败：'+$rawPath) $locale)-ceq($table['Could not read the log: ']+$rawPath)) '本地化诊断前缀且原始路径逐字保留'
     }
@@ -371,8 +375,8 @@ try {
 
     $count = '已选 12 / 81 项；关闭或取消窗口不执行操作。'
     Assert-Panel ((Get-JobsPanelText $count en) -ceq 'Selected 12 / 81. Closing or cancelling makes no changes.') '动态选中数量可翻译'
-    $progress = '安装 / 更新中；已处理 12 / 81 项（14.8%，按完成项计数）；安装用时 100:01:23'
-    Assert-Panel ((Get-JobsPanelText $progress en) -ceq 'Install / update in progress; completed 12 / 81 (14.8% by completed items); Install time 100:01:23') '动态进度保留数量百分比及累计小时'
+    $progress = '安装 / 更新中；已处理 12 / 81 项（14.8%，按完成项计数）'
+    Assert-Panel ((Get-JobsPanelText $progress en) -ceq 'Install / update in progress; completed 12 / 81 (14.8% by completed items)') '底栏进度保留数量与百分比，移除计时'
     $sourcePath = 'C:\安装\已完成\卸载\日志.txt'
     Assert-Panel ((Get-JobsPanelText ('读取日志失败：' + $sourcePath) en) -ceq ('Could not read the log: ' + $sourcePath)) '诊断中的中文路径完整保留'
     Assert-Panel ((Get-JobsPanelText $sourcePath en) -ceq $sourcePath) '未知路径不参与词语替换'
@@ -494,11 +498,12 @@ try {
     }
     $main = Join-Path $root 'Scripts/Installer.psm1'
     $common = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
-    $frontend = Join-Path $root '【WindowsOS】JobsFrontendTools/Scripts/SelectionPanel.psm1'
-    $mermaid = Join-Path $root '【WindowsOS】JobsMermaidExporter/Scripts/SelectionPanel.psm1'
-    $copies = @((Join-Path $root 'Scripts/SelectionPanel.psm1'), $common) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】Jobs*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { Test-Path -LiteralPath $_ })
+    $frontend = Join-Path $root '【WindowsOS】前端开发相关辅助工具/Scripts/SelectionPanel.psm1'
+    $readme = Join-Path $root '【WindowsOS】打开 README.md/Scripts/SelectionPanel.psm1'
+    $mermaid = Join-Path $root '【WindowsOS】导出 Mermaid 图/Scripts/SelectionPanel.psm1'
+    $copies = @((Join-Path $root 'Scripts/SelectionPanel.psm1'), $common) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { Test-Path -LiteralPath $_ })
     foreach ($copy in $copies) {
-        $source = if ($copy -in @($frontend, $mermaid)) { $main } else { $common }
+        $source = if ($copy -in @($frontend, $mermaid, $readme)) { $main } else { $common }
         Assert-Panel ((Get-FileHash -LiteralPath $copy).Hash -ceq (Get-FileHash -LiteralPath $source).Hash) '面板副本与对应的面板源码同字节'
         $bytes = [IO.File]::ReadAllBytes($copy)
         Assert-Panel ($bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) 'PowerShell5.1中文保留UTF8 BOM'
@@ -512,6 +517,8 @@ try {
         $state = & $module { param($Items, $Path) New-JobsFeatureSelectionForm -Packages $Items -Selected @('fixture') -Installed @() -Mode Manage -PreferencesPath $Path } $fixture $path
         try {
             $originalForm = $state.Form
+            Assert-Panel ($state.ThemeBox.Items.Count -eq 4 -and $state.ThemeBox.Items[3] -ceq '液态玻璃') '原生主题下拉含液态玻璃'
+            Assert-Panel ($state.ElapsedLabel.Text -ceq '' -and $state.ElapsedValue.Text -ceq '') '空闲时页眉不显示零计时'
             Assert-Panel ($state.LanguageBox.Items.Count-eq11) '原生下拉含跟随系统与全部十种语言'
             $autonyms=@($state.LanguageBox.Items)[0..9]-join'|'
 
@@ -520,7 +527,7 @@ try {
             $savedLog = $state.LogView.Text
             $state.Running = $true
             $state.FeatureStates['fixture'] = 'Running'
-            foreach ($theme in @('dark', 'light')) {
+            foreach ($theme in @('dark', 'light', 'glass', 'system')) {
                 foreach ($language in @('zh-Hans','zh-Hant','bo','en','ja','fr','es','de','ru','ko')) {
                     $state.Preferences.Theme = $theme; $state.Preferences.Language = $language
                     Update-JobsPanelPresentation $state -Force
@@ -538,6 +545,7 @@ try {
                     Assert-Panel ((@($state.LanguageBox.Items)[0..9]-join'|')-ceq$autonyms) '切换UI语言保留全部语言自称'
                     $row=$state.FeatureRows.fixture;$featureStatus=$state.FeatureLabels.fixture
                     Assert-Panel ($row.Title.Right-lt$featureStatus.Left-and$row.Icon.Right-le$row.Title.Left) '长译文仍保留图标、名称与固定状态列'
+                    Assert-Panel ($state.ThemeBox.Items[3] -ceq (Get-JobsPanelText '液态玻璃' $language)) '原生玻璃选项翻译即时更新'
                     Assert-Panel ($state.ThemeBox.AccessibleName-ceq(Get-JobsPanelText '主题' $language)-and$state.LanguageBox.AccessibleName-ceq(Get-JobsPanelText '语言' $language)) '原生辅助名称即时换语'
                     Assert-Panel ($state.LogView.Text -ceq $savedLog -and $state.LogView.SelectionStart -eq 1 -and $state.LogView.SelectionLength -eq 3) '旧日志文本与选择保持'
                     $state.LogView.SelectAll()
@@ -567,7 +575,7 @@ try {
                 $hint = Get-JobsPanelText '点击在新 PowerShell 窗口读取本次完整会话日志；当前任务继续运行。' $language
                 Assert-Panel ($tip.Contains($hint) -and $state.FeatureLabels.fixture.Links.Count -eq 1) '失败链接提示即时换语并保持可点击'
             }
-            Assert-Panel ($state.ThemeBox.DrawMode -eq 'OwnerDrawFixed' -and $state.LanguageBox.DrawMode -eq 'OwnerDrawFixed' -and $state.ThemeBox.Width -eq [int][Math]::Ceiling(112*$state.Scale)) '主题与语言使用紧凑居中文字控件'
+            Assert-Panel ($state.ThemeBox.DrawMode -eq 'OwnerDrawFixed' -and $state.LanguageBox.DrawMode -eq 'OwnerDrawFixed' -and $state.ThemeBox.Width -ge [int][Math]::Ceiling(112*$state.Scale)) '主题与语言居中显示，长译文按需扩宽'
             $state.Running = $false
             foreach ($operation in @('Install','Uninstall')) {
                 & $module { param($s,$mode) Set-JobsPanelOperation $s $mode } $state $operation

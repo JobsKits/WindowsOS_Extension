@@ -7,6 +7,7 @@ Set-StrictMode -Version 2.0
 $script:PanelTranslations = @{}
 $panelTextData = @'
 {
+  "液态玻璃": ["液態玻璃", "Liquid Glass"],
   "搜索功能": ["搜尋功能", "Search features"],
   "没有匹配的功能": ["沒有符合的功能", "No matching features"],
   "拖动分组": ["拖曳分組", "Drag group"],
@@ -168,6 +169,14 @@ $panelTextData = @'
   "📝 用 VSCode 打开项目" : [
     "📝 用 VSCode 打開項目",
     "📝 Open project in VSCode"
+  ],
+  "🔄 更新开发环境（update）" : [
+    "🔄 更新開發環境（update）",
+    "🔄 Update development environment (update)"
+  ],
+  "仅桌面空白。更新已安装的开发工具和全局 npm 工具。" : [
+    "僅桌面空白。更新已安裝的開發工具和全域 npm 工具。",
+    "Desktop background only. Update installed development tools and global npm tools."
   ],
   "📡 配置 Git 动态代理" : [
     "📡 配置 Git 動態代理",
@@ -864,11 +873,10 @@ $script:PanelTextPatterns = @(
     @{ Pattern = '^(.*)；结果：成功 (\d+)；无需卸载 (\d+)；失败 (\d+)；未执行 (\d+)$'; Text = @('{0}；結果：成功 {1}；無需解除安裝 {2}；失敗 {3}；未執行 {4}', '{0}; Results: succeeded {1}; nothing to uninstall {2}; failed {3}; not run {4}') },
     @{ Pattern = '^(.*) 退出码：(-?\d+)。$'; Text = @('{0} 退出碼：{1}。', '{0} Exit code: {1}.') },
     @{ Pattern = '^(已请求停止安装；等待当前包事务结束，后续项目不再执行。) (.*)$'; Text = @('{0} {1}', '{0} {1}') },
-    @{ Pattern = '^(没有需要处理的功能；)(安装总用时|卸载总用时|清理总用时) (\d+:\d+:\d+)$'; Text = @('{0}{1} {2}', '{0}{1} {2}') },
     @{ Pattern = '^已选 (\d+) / (\d+) 项；关闭或取消窗口不执行操作。$'; Text = @('已選 {0} / {1} 項；關閉或取消視窗不執行操作。', 'Selected {0} / {1}. Closing or cancelling makes no changes.') },
     @{ Pattern = '^已选 (\d+) / (\d+)$'; Text = @('已選 {0} / {1}', 'Selected {0} / {1}') },
-    @{ Pattern = '^(安装 / 更新|卸载|清理)中；已处理 (\d+) / (\d+) 项（([\d.]+)%，按完成项计数）；(安装用时|卸载用时|清理用时) (\d+:\d+:\d+)$'; Text = @('{0}中；已處理 {1} / {2} 項（{3}%，按完成項計數）；{4} {5}', '{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}') },
-    @{ Pattern = '^(.*) 已处理 (\d+) / (\d+) 项（([\d.]+)%，按完成项计数）；(安装总用时|卸载总用时|清理总用时) (\d+:\d+:\d+)$'; Text = @('{0} 已處理 {1} / {2} 項（{3}%，按完成項計數）；{4} {5}', '{0} Completed {1} / {2} ({3}% by completed items); {4} {5}') }
+    @{ Pattern = '^(安装 / 更新|卸载|清理)中；已处理 (\d+) / (\d+) 项（([\d.]+)%，按完成项计数）$'; Text = @('{0}中；已處理 {1} / {2} 項（{3}%，按完成項計數）', '{0} in progress; completed {1} / {2} ({3}% by completed items)') },
+    @{ Pattern = '^(.*) 已处理 (\d+) / (\d+) 项（([\d.]+)%，按完成项计数）$'; Text = @('{0} 已處理 {1} / {2} 項（{3}%，按完成項計數）', '{0} Completed {1} / {2} ({3}% by completed items)') }
 )
 
 # JOBS_MANAGER_TRANSLATIONS_BEGIN
@@ -899,6 +907,7 @@ $panelExtendedJson = @'
     "Follow system": "མ་ལག་དང་བསྟུན་པ།",
     "Dark": "མཚན་མོ།",
     "Light": "ཉིན་མོ།",
+    "Liquid Glass": "གཤེར་གཟུགས་ཤེལ།",
     "Jobs Finder Extension Manager": "Jobs Finder རྒྱ་སྐྱེད་དོ་དམ་ཆས།",
     "Customize Finder Context Menu": "Finder གཡས་མཐེབ་འདེམས་ཐོ་སྒྲིག་འགོད།",
     "Close Manager": "དོ་དམ་ཆས་ཁ་རྒྱག",
@@ -1097,6 +1106,8 @@ $panelExtendedJson = @'
     "📋 Copy absolute path": "📋 ངེས་གཏན་ལམ་བུ་འདྲ་བཤུས།",
     "📚 Download Gradle distributions and build plugins": "📚 Gradle འགྲེམས་སྤེལ་ཐུམ་བུ་དང་བཟོ་སྐྲུན་བསྒར་ལྷུ་ཕབ་ལེན།",
     "📝 Open project in VSCode": "📝 VSCode ནང་ལས་གཞི་ཁ་ཕྱེ།",
+    "🔄 Update development environment (update)": "🔄 གསར་སྤེལ་ཁོར་ཡུག་གསར་བརྗེ། (update)",
+    "Desktop background only. Update installed development tools and global npm tools.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་ཁོ་ན། སྒྲིག་འཇུག་བྱས་པའི་གསར་སྤེལ་ལག་ཆ་དང་ npm ཁྱོན་ཡོངས་ལག་ཆ་གསར་བརྗེ་བྱེད།",
     "📡 Configure Git dynamic proxy": "📡 Git འགུལ་རྣམ་ཚབ་སྦྲེལ་སྒྲིག་འགོད།",
     "📤 Import Flutter Pub dependencies": "📤 Flutter Pub བརྟེན་འབྲེལ་ནང་འདྲེན།",
     "📤 Import Flutter platform assets": "📤 Flutter ལས་སྟེགས་ཐོན་ཁུངས་ནང་འདྲེན།",
@@ -1253,9 +1264,8 @@ $panelExtendedJson = @'
     "{0}; Results: succeeded {1}; nothing to uninstall {2}; failed {3}; not run {4}": "{0}། འབྲས་བུ། ལེགས་གྲུབ {1}། སུབ་རྒྱུ་མེད {2}། ཕམ་པ {3}། ལག་བསྟར་མ་བྱས {4}",
     "{0} Exit code: {1}.": "{0} ཕྱིར་ཐོན་ཨང་། {1}།",
     "{0} {1}": "{0} {1}",
-    "{0}{1} {2}": "{0}{1} {2}",
-    "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} བྱེད་བཞིན། གྲུབ་པ {1} / {2}（གྲུབ་པའི་ཚན་པ་ལྟར {3}%）། {4} {5}",
-    "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} གྲུབ་པ {1} / {2}（གྲུབ་པའི་ཚན་པ་ལྟར {3}%）། {4} {5}",
+    "{0} in progress; completed {1} / {2} ({3}% by completed items)": "{0} བྱེད་བཞིན། གྲུབ་པ {1} / {2}（གྲུབ་པའི་ཚན་པ་ལྟར {3}%）",
+    "{0} Completed {1} / {2} ({3}% by completed items)": "{0} གྲུབ་པ {1} / {2}（གྲུབ་པའི་ཚན་པ་ལྟར {3}%）",
     "🫥 Hide / show selected items": "🫥 བདམས་པའི་རྣམ་གྲངས་སྦེད / སྟོན།",
     "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "བདམས་པའི་ཡིག་ཆ་དང་སྣོད་ཀྱི་སྦས་པའི་ཁྱད་ཆོས་སྒྲིག མང་པོ་འདེམས་ཆོག ནང་གསེས་མི་བསྒྱུར། མིང་དང་སྤྱིའི་མངོན་སྟངས་མི་བསྒྱུར།",
     "Permanently delete (skip Recycle Bin)": "རྒྱུན་གཏན་དུ་སུབ་པ།",
@@ -1286,6 +1296,7 @@ $panelExtendedJson = @'
     "Follow system": "システムに従う",
     "Dark": "ダーク",
     "Light": "ライト",
+    "Liquid Glass": "リキッドグラス",
     "Jobs Finder Extension Manager": "Jobs Finder 拡張機能マネージャー",
     "Customize Finder Context Menu": "Finder コンテキストメニューをカスタマイズ",
     "Close Manager": "マネージャーを閉じる",
@@ -1484,6 +1495,8 @@ $panelExtendedJson = @'
     "📋 Copy absolute path": "📋 絶対パスをコピー",
     "📚 Download Gradle distributions and build plugins": "📚 Gradle 配布物とビルドプラグインをダウンロード",
     "📝 Open project in VSCode": "📝 VSCode でプロジェクトを開く",
+    "🔄 Update development environment (update)": "🔄 開発環境を更新 (update)",
+    "Desktop background only. Update installed development tools and global npm tools.": "デスクトップの背景のみ。インストール済みの開発ツールとグローバル npm ツールを更新します。",
     "📡 Configure Git dynamic proxy": "📡 Git 動的プロキシを設定",
     "📤 Import Flutter Pub dependencies": "📤 Flutter Pub の依存関係をインポート",
     "📤 Import Flutter platform assets": "📤 Flutter プラットフォームアセットをインポート",
@@ -1640,9 +1653,8 @@ $panelExtendedJson = @'
     "{0}; Results: succeeded {1}; nothing to uninstall {2}; failed {3}; not run {4}": "{0}；結果：成功 {1}；削除不要 {2}；失敗 {3}；未実行 {4}",
     "{0} Exit code: {1}.": "{0} 終了コード：{1}。",
     "{0} {1}": "{0} {1}",
-    "{0}{1} {2}": "{0}{1} {2}",
-    "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0}を実行中；完了 {1} / {2}（{3}%、完了項目基準）；{4} {5}",
-    "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} 完了 {1} / {2}（{3}%、完了項目基準）；{4} {5}",
+    "{0} in progress; completed {1} / {2} ({3}% by completed items)": "{0}を実行中；完了 {1} / {2}（{3}%、完了項目基準）",
+    "{0} Completed {1} / {2} ({3}% by completed items)": "{0} 完了 {1} / {2}（{3}%、完了項目基準）",
     "🫥 Hide / show selected items": "🫥 選択した項目を非表示 / 表示",
     "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "選択したファイルやフォルダーの隠し属性を設定します。複数選択に対応し、再帰処理、名前変更、全体の表示設定の変更は行いません。",
     "Permanently delete (skip Recycle Bin)": "完全に削除（ごみ箱を使わない）",
@@ -1673,6 +1685,7 @@ $panelExtendedJson = @'
     "Follow system": "Suivre le système",
     "Dark": "Sombre",
     "Light": "Clair",
+    "Liquid Glass": "Verre liquide",
     "Jobs Finder Extension Manager": "Gestionnaire d’extensions Finder Jobs",
     "Customize Finder Context Menu": "Personnaliser le menu contextuel du Finder",
     "Close Manager": "Fermer le gestionnaire",
@@ -1871,6 +1884,8 @@ $panelExtendedJson = @'
     "📋 Copy absolute path": "📋 Copier le chemin absolu",
     "📚 Download Gradle distributions and build plugins": "📚 Télécharger les distributions et plugins de compilation Gradle",
     "📝 Open project in VSCode": "📝 Ouvrir le projet dans VSCode",
+    "🔄 Update development environment (update)": "🔄 Mettre à jour l’environnement de développement (update)",
+    "Desktop background only. Update installed development tools and global npm tools.": "Arrière-plan du bureau uniquement. Met à jour les outils de développement installés et les outils npm globaux.",
     "📡 Configure Git dynamic proxy": "📡 Configurer le proxy dynamique Git",
     "📤 Import Flutter Pub dependencies": "📤 Importer les dépendances Flutter Pub",
     "📤 Import Flutter platform assets": "📤 Importer les ressources de plateforme Flutter",
@@ -2027,9 +2042,8 @@ $panelExtendedJson = @'
     "{0}; Results: succeeded {1}; nothing to uninstall {2}; failed {3}; not run {4}": "{0} ; résultats : réussis {1} ; rien à désinstaller {2} ; échoués {3} ; non exécutés {4}",
     "{0} Exit code: {1}.": "{0} Code de sortie : {1}.",
     "{0} {1}": "{0} {1}",
-    "{0}{1} {2}": "{0}{1} {2}",
-    "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} en cours ; terminés {1} / {2} ({3}% par éléments terminés) ; {4} {5}",
-    "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} Terminés {1} / {2} ({3}% par éléments terminés) ; {4} {5}",
+    "{0} in progress; completed {1} / {2} ({3}% by completed items)": "{0} en cours ; terminés {1} / {2} ({3}% par éléments terminés)",
+    "{0} Completed {1} / {2} ({3}% by completed items)": "{0} Terminés {1} / {2} ({3}% par éléments terminés)",
     "🫥 Hide / show selected items": "🫥 Masquer / afficher la sélection",
     "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Définir l’attribut caché des fichiers ou dossiers sélectionnés, y compris en sélection multiple ; sans récursion, renommage ni changement des préférences globales.",
     "Permanently delete (skip Recycle Bin)": "Supprimer définitivement (sans Corbeille)",
@@ -2060,6 +2074,7 @@ $panelExtendedJson = @'
     "Follow system": "Seguir el sistema",
     "Dark": "Oscuro",
     "Light": "Claro",
+    "Liquid Glass": "Vidrio líquido",
     "Jobs Finder Extension Manager": "Gestor de extensiones de Finder de Jobs",
     "Customize Finder Context Menu": "Personalizar el menú contextual de Finder",
     "Close Manager": "Cerrar el gestor",
@@ -2258,6 +2273,8 @@ $panelExtendedJson = @'
     "📋 Copy absolute path": "📋 Copiar ruta absoluta",
     "📚 Download Gradle distributions and build plugins": "📚 Descargar distribuciones y complementos de compilación de Gradle",
     "📝 Open project in VSCode": "📝 Abrir proyecto en VSCode",
+    "🔄 Update development environment (update)": "🔄 Actualizar el entorno de desarrollo (update)",
+    "Desktop background only. Update installed development tools and global npm tools.": "Solo en el fondo del escritorio. Actualiza las herramientas de desarrollo instaladas y las herramientas globales de npm.",
     "📡 Configure Git dynamic proxy": "📡 Configurar proxy dinámico de Git",
     "📤 Import Flutter Pub dependencies": "📤 Importar dependencias de Flutter Pub",
     "📤 Import Flutter platform assets": "📤 Importar recursos de plataformas Flutter",
@@ -2414,9 +2431,8 @@ $panelExtendedJson = @'
     "{0}; Results: succeeded {1}; nothing to uninstall {2}; failed {3}; not run {4}": "{0}; resultados: correctos {1}; nada que desinstalar {2}; fallidos {3}; no ejecutados {4}",
     "{0} Exit code: {1}.": "{0} Código de salida: {1}.",
     "{0} {1}": "{0} {1}",
-    "{0}{1} {2}": "{0}{1} {2}",
-    "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} en curso; completados {1} / {2} ({3}% por elementos completados); {4} {5}",
-    "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} Completados {1} / {2} ({3}% por elementos completados); {4} {5}",
+    "{0} in progress; completed {1} / {2} ({3}% by completed items)": "{0} en curso; completados {1} / {2} ({3}% por elementos completados)",
+    "{0} Completed {1} / {2} ({3}% by completed items)": "{0} Completados {1} / {2} ({3}% por elementos completados)",
     "🫥 Hide / show selected items": "🫥 Ocultar / mostrar la selección",
     "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Configura el atributo oculto de los archivos o carpetas seleccionados, con selección múltiple; sin recursión, cambio de nombre ni cambios en las preferencias globales.",
     "Permanently delete (skip Recycle Bin)": "Eliminar permanentemente (sin Papelera)",
@@ -2447,6 +2463,7 @@ $panelExtendedJson = @'
     "Follow system": "Systemeinstellung",
     "Dark": "Dunkel",
     "Light": "Hell",
+    "Liquid Glass": "Flüssigglas",
     "Jobs Finder Extension Manager": "Jobs Finder-Erweiterungsverwaltung",
     "Customize Finder Context Menu": "Finder-Kontextmenü anpassen",
     "Close Manager": "Verwaltung schließen",
@@ -2645,6 +2662,8 @@ $panelExtendedJson = @'
     "📋 Copy absolute path": "📋 Absoluten Pfad kopieren",
     "📚 Download Gradle distributions and build plugins": "📚 Gradle-Distributionen und Build-Plugins herunterladen",
     "📝 Open project in VSCode": "📝 Projekt in VSCode öffnen",
+    "🔄 Update development environment (update)": "🔄 Entwicklungsumgebung aktualisieren (update)",
+    "Desktop background only. Update installed development tools and global npm tools.": "Nur auf dem Desktophintergrund. Installierte Entwicklungstools und globale npm-Tools aktualisieren.",
     "📡 Configure Git dynamic proxy": "📡 Dynamischen Git-Proxy konfigurieren",
     "📤 Import Flutter Pub dependencies": "📤 Flutter-Pub-Abhängigkeiten importieren",
     "📤 Import Flutter platform assets": "📤 Flutter-Plattformressourcen importieren",
@@ -2801,9 +2820,8 @@ $panelExtendedJson = @'
     "{0}; Results: succeeded {1}; nothing to uninstall {2}; failed {3}; not run {4}": "{0}; Ergebnisse: erfolgreich {1}; nichts zu deinstallieren {2}; fehlgeschlagen {3}; nicht ausgeführt {4}",
     "{0} Exit code: {1}.": "{0} Exit-Code: {1}.",
     "{0} {1}": "{0} {1}",
-    "{0}{1} {2}": "{0}{1} {2}",
-    "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} läuft; abgeschlossen {1} / {2} ({3}% nach abgeschlossenen Einträgen); {4} {5}",
-    "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} Abgeschlossen {1} / {2} ({3}% nach abgeschlossenen Einträgen); {4} {5}",
+    "{0} in progress; completed {1} / {2} ({3}% by completed items)": "{0} läuft; abgeschlossen {1} / {2} ({3}% nach abgeschlossenen Einträgen)",
+    "{0} Completed {1} / {2} ({3}% by completed items)": "{0} Abgeschlossen {1} / {2} ({3}% nach abgeschlossenen Einträgen)",
     "🫥 Hide / show selected items": "🫥 Ausgewählte Objekte ausblenden / anzeigen",
     "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Setzt das Versteckt-Attribut ausgewählter Dateien oder Ordner, auch bei Mehrfachauswahl; ohne Rekursion, Umbenennen oder Änderung globaler Anzeigeeinstellungen.",
     "Permanently delete (skip Recycle Bin)": "Endgültig löschen (ohne Papierkorb)",
@@ -2834,6 +2852,7 @@ $panelExtendedJson = @'
     "Follow system": "Как в системе",
     "Dark": "Тёмная",
     "Light": "Светлая",
+    "Liquid Glass": "Жидкое стекло",
     "Jobs Finder Extension Manager": "Диспетчер расширений Finder Jobs",
     "Customize Finder Context Menu": "Настройка контекстного меню Finder",
     "Close Manager": "Закрыть диспетчер",
@@ -3032,6 +3051,8 @@ $panelExtendedJson = @'
     "📋 Copy absolute path": "📋 Копировать абсолютный путь",
     "📚 Download Gradle distributions and build plugins": "📚 Загрузить дистрибутивы Gradle и плагины сборки",
     "📝 Open project in VSCode": "📝 Открыть проект в VSCode",
+    "🔄 Update development environment (update)": "🔄 Обновить среду разработки (update)",
+    "Desktop background only. Update installed development tools and global npm tools.": "Только на фоне рабочего стола. Обновляет установленные средства разработки и глобальные инструменты npm.",
     "📡 Configure Git dynamic proxy": "📡 Настроить динамический прокси Git",
     "📤 Import Flutter Pub dependencies": "📤 Импортировать зависимости Flutter Pub",
     "📤 Import Flutter platform assets": "📤 Импортировать ресурсы платформ Flutter",
@@ -3188,9 +3209,8 @@ $panelExtendedJson = @'
     "{0}; Results: succeeded {1}; nothing to uninstall {2}; failed {3}; not run {4}": "{0}; результаты: успешно {1}; удаление не требуется {2}; ошибок {3}; не выполнено {4}",
     "{0} Exit code: {1}.": "{0} Код завершения: {1}.",
     "{0} {1}": "{0} {1}",
-    "{0}{1} {2}": "{0}{1} {2}",
-    "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "Выполняется {0}; завершено {1} из {2} ({3}% по завершённым пунктам); {4} {5}",
-    "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} Завершено {1} из {2} ({3}% по завершённым пунктам); {4} {5}",
+    "{0} in progress; completed {1} / {2} ({3}% by completed items)": "Выполняется {0}; завершено {1} из {2} ({3}% по завершённым пунктам)",
+    "{0} Completed {1} / {2} ({3}% by completed items)": "{0} Завершено {1} из {2} ({3}% по завершённым пунктам)",
     "🫥 Hide / show selected items": "🫥 Скрыть / показать выбранное",
     "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "Устанавливает атрибут скрытия выбранных файлов или папок, включая множественный выбор; без рекурсии, переименования и изменения общих настроек отображения.",
     "Permanently delete (skip Recycle Bin)": "Удалить навсегда (минуя корзину)",
@@ -3221,6 +3241,7 @@ $panelExtendedJson = @'
     "Follow system": "시스템 설정 따름",
     "Dark": "어둡게",
     "Light": "밝게",
+    "Liquid Glass": "리퀴드 글라스",
     "Jobs Finder Extension Manager": "Jobs Finder 확장 관리자",
     "Customize Finder Context Menu": "Finder 오른쪽 클릭 메뉴 사용자화",
     "Close Manager": "관리자 닫기",
@@ -3419,6 +3440,8 @@ $panelExtendedJson = @'
     "📋 Copy absolute path": "📋 절대 경로 복사",
     "📚 Download Gradle distributions and build plugins": "📚 Gradle 배포 파일과 빌드 플러그인 다운로드",
     "📝 Open project in VSCode": "📝 VSCode에서 프로젝트 열기",
+    "🔄 Update development environment (update)": "🔄 개발 환경 업데이트 (update)",
+    "Desktop background only. Update installed development tools and global npm tools.": "바탕 화면 배경에서만 사용합니다. 설치된 개발 도구와 전역 npm 도구를 업데이트합니다.",
     "📡 Configure Git dynamic proxy": "📡 Git 동적 프록시 설정",
     "📤 Import Flutter Pub dependencies": "📤 Flutter Pub 의존성 가져오기",
     "📤 Import Flutter platform assets": "📤 Flutter 플랫폼 에셋 가져오기",
@@ -3575,9 +3598,8 @@ $panelExtendedJson = @'
     "{0}; Results: succeeded {1}; nothing to uninstall {2}; failed {3}; not run {4}": "{0}; 결과: 성공 {1}; 제거 불필요 {2}; 실패 {3}; 실행 안 함 {4}",
     "{0} Exit code: {1}.": "{0} 종료 코드: {1}.",
     "{0} {1}": "{0} {1}",
-    "{0}{1} {2}": "{0}{1} {2}",
-    "{0} in progress; completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} 진행 중; 완료 {1} / {2} ({3}%, 완료 항목 기준); {4} {5}",
-    "{0} Completed {1} / {2} ({3}% by completed items); {4} {5}": "{0} 완료 {1} / {2} ({3}%, 완료 항목 기준); {4} {5}",
+    "{0} in progress; completed {1} / {2} ({3}% by completed items)": "{0} 진행 중; 완료 {1} / {2} ({3}%, 완료 항목 기준)",
+    "{0} Completed {1} / {2} ({3}% by completed items)": "{0} 완료 {1} / {2} ({3}%, 완료 항목 기준)",
     "🫥 Hide / show selected items": "🫥 선택 항목 숨기기 / 표시",
     "Set the Hidden attribute of selected files or folders, including multiple selections; do not recurse, rename, or change global visibility preferences.": "선택한 파일이나 폴더의 숨김 특성을 설정합니다. 다중 선택을 지원하며 하위 항목, 이름 및 전체 표시 설정은 변경하지 않습니다.",
     "Permanently delete (skip Recycle Bin)": "영구 삭제 (휴지통 건너뛰기)",
@@ -3595,6 +3617,8 @@ $translationSerializer = New-Object Runtime.Serialization.Json.DataContractJsonS
 $translationStream = New-Object IO.MemoryStream(,[Text.Encoding]::UTF8.GetBytes($panelExtendedJson))
 try { $script:PanelExtendedTranslations = $translationSerializer.ReadObject($translationStream) }
 finally { $translationStream.Dispose() }
+$script:PanelThemeCodes = @('dark', 'light', 'system', 'glass')
+$script:PanelThemeNames = @('黑夜', '白天', '跟随系统', '液态玻璃')
 $script:PanelLanguageCodes = @('zh-Hans', 'zh-Hant', 'bo', 'en', 'ja', 'fr', 'es', 'de', 'ru', 'ko', 'system')
 $script:PanelLanguageNames = @('简体中文', '繁體中文', 'བོད་ཡིག', 'English', '日本語', 'Français', 'Español', 'Deutsch', 'Русский', '한국어', '跟随系统')
 
@@ -3633,7 +3657,7 @@ function Set-JobsPanelLanguageFont {
     $controls.Enqueue($State.Form)
     while ($controls.Count) {
         $control = $controls.Dequeue()
-        if ([object]::ReferenceEquals($control, $State.LogView)) { continue }
+        if ([object]::ReferenceEquals($control, $State.LogView) -or [object]::ReferenceEquals($control, $State.ElapsedValue)) { continue }
         $control.Font = $font
         foreach ($child in $control.Controls) { $controls.Enqueue($child) }
     }
@@ -3660,7 +3684,7 @@ function Read-JobsPanelPreferences {
         $target = Get-JobsPanelPreferencesPath $Path
         if ([IO.File]::Exists($target)) {
             $data = [IO.File]::ReadAllText($target) | ConvertFrom-Json
-            if ($null -ne $data.PSObject.Properties['Theme'] -and $data.Theme -cin @('system', 'dark', 'light')) { $result.Theme = [string]$data.Theme }
+            if ($null -ne $data.PSObject.Properties['Theme'] -and $data.Theme -cin $script:PanelThemeCodes) { $result.Theme = [string]$data.Theme }
             if ($null -ne $data.PSObject.Properties['Language'] -and $data.Language -cin $script:PanelLanguageCodes) { $result.Language = [string]$data.Language }
         }
     } catch { $result.Error = $_.Exception.Message }
@@ -3669,7 +3693,7 @@ function Read-JobsPanelPreferences {
 # 同目录临时文件原子提交；失败保留旧偏好并由调用者显示原因。
 function Save-JobsPanelPreferences {
     param([string]$Theme, [string]$Language, [string]$Path)
-    if ($Theme -cnotin @('system', 'dark', 'light') -or $Language -cnotin $script:PanelLanguageCodes) { throw 'Invalid panel preference.' }
+    if ($Theme -cnotin $script:PanelThemeCodes -or $Language -cnotin $script:PanelLanguageCodes) { throw 'Invalid panel preference.' }
     $target = Get-JobsPanelPreferencesPath $Path
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
     $temporary = $target + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
@@ -3708,6 +3732,28 @@ function Resolve-JobsPanelTheme {
     }
     return 'light'
 }
+# 仅请求当前窗口的 Acrylic 材质，系统限制透明度或 DWM 不支持时保留实色。
+function Test-JobsPanelGlass {
+    param([string]$Preference, [string]$ContrastKey)
+    if ($Preference -cne 'glass' -or $ContrastKey -cne 'normal' -or [Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { return $false }
+    try {
+        return 1 -eq [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'EnableTransparency', 1)
+    } catch { return $false }
+}
+
+function Set-JobsPanelWindowAppearance {
+    param($Form, [string]$Theme, [bool]$Glass)
+    if (-not $Form.IsHandleCreated) { return $false }
+    try {
+        $dark = [int]($Theme -ceq 'dark')
+        [void][JobsPanelNative]::DwmSetWindowAttribute($Form.Handle, 20, [ref]$dark, 4)
+        # DWMWA_SYSTEMBACKDROP_TYPE：3 为 Desktop Acrylic，1 关闭背景材质。
+        $backdrop = if ($Glass) { 3 } else { 1 }
+        $result = [JobsPanelNative]::DwmSetWindowAttribute($Form.Handle, 38, [ref]$backdrop, 4)
+        return $Glass -and $result -eq 0
+    } catch { return $false }
+}
+
 # 统一语言入口兼容没有面板偏好字段的隔离事务夹具。
 function Get-JobsPanelLanguage {
     param($State)
@@ -3840,9 +3886,20 @@ namespace JobsManagementLog {
                 }
             }
         }
+        private static readonly Regex ExitCode = new Regex(@"(?:退出[码碼]|Exit[ -]?code|ཕྱིར་ཐོན་ཨང་།|終了コード|Code de sortie|Código de salida|Код завершения|종료 코드)[ \t]*(?:[：:=为][ \t]*)?([+-]?[0-9]+)(?![0-9]|\.[0-9]|[a-z_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static void AppendExitCodes(List<Span> spans, string text, string style) {
+            int start = 0;
+            foreach (Match match in ExitCode.Matches(text)) {
+                Group number = match.Groups[1];
+                if (number.Index > start) spans.Add(new Span(text.Substring(start, number.Index - start), style));
+                spans.Add(new Span(number.Value, Regex.IsMatch(number.Value, @"^[+-]?0+$") ? "success" : "error"));
+                start = number.Index + number.Length;
+            }
+            if (start < text.Length) spans.Add(new Span(text.Substring(start), style));
+        }
         public Parsed Push(string text, string level) {
             var spans = new List<Span>(); var plain = new StringBuilder(); var pending = new StringBuilder(); string style = null;
-            Action flush = delegate { if (pending.Length > 0) { spans.Add(new Span(pending.ToString(), style)); pending.Clear(); } };
+            Action flush = delegate { if (pending.Length > 0) { AppendExitCodes(spans, pending.ToString(), style); pending.Clear(); } };
             foreach (char ch in text ?? "") {
                 if (state == 1) {
                     if (ch == '[') { state = 2; parameters.Clear(); overflow = false; }
@@ -4591,12 +4648,18 @@ function Set-JobsPanelControlTheme {
     $front = [Drawing.Color]::FromArgb(30, 35, 42)
     $surface = [Drawing.Color]::White
     if ($dark) { $back = [Drawing.Color]::FromArgb(30, 33, 39); $front = [Drawing.Color]::FromArgb(235, 237, 240); $surface = [Drawing.Color]::FromArgb(45, 49, 57) }
+    if ($State.GlassActive) {
+        $back = if ($dark) { [Drawing.Color]::FromArgb(31, 43, 58) } else { [Drawing.Color]::FromArgb(235, 243, 250) }
+    }
     if ([Windows.Forms.SystemInformation]::HighContrast) { $back = [Drawing.SystemColors]::Control; $front = [Drawing.SystemColors]::ControlText; $surface = [Drawing.SystemColors]::Window }
     $Control.BackColor = $back
     $Control.ForeColor = $front
     if ($Control -is [JobsExtensionPanel.SearchBox]) {
         $Control.BackColor = $surface
         $Control.StyleResults($surface, $front)
+    }
+    if ($Control.Tag -eq 'JobsElapsedValue' -and -not [Windows.Forms.SystemInformation]::HighContrast) {
+        $Control.ForeColor = if ($dark) { [Drawing.Color]::FromArgb(82, 229, 137) } else { [Drawing.Color]::FromArgb(0, 117, 55) }
     }
     if ($Control.Tag -eq 'JobsGroupHeader') {
         $Control.BackColor = [Drawing.Color]::FromArgb(16, 78, 150)
@@ -4983,6 +5046,11 @@ function Set-JobsPanelHeaderLayout {
     $themeWidth = (Measure-JobsFeatureText $State.ThemeLabel.Text $State.Font).Width
     $languageWidth = (Measure-JobsFeatureText $State.LanguageLabel.Text $State.Font).Width
     $choiceWidth = [int][Math]::Ceiling(112 * $scale)
+    $room = [int][Math]::Floor(($width - 2 * $padding - $themeWidth - $languageWidth - 28 * $scale) / 2)
+    foreach ($item in $State.ThemeBox.Items) {
+        $required = [int][Math]::Ceiling((Measure-JobsFeatureText ([string]$item) $State.Font).Width + 32 * $scale)
+        $choiceWidth = [Math]::Max($choiceWidth, [Math]::Min($room, $required))
+    }
     foreach ($box in @($State.ThemeBox, $State.LanguageBox)) {
         $dropWidth = $choiceWidth
         foreach ($text in $box.Items) { $dropWidth = [int][Math]::Max($dropWidth, (Measure-JobsFeatureText ([string]$text) $State.Font).Width + 32 * $scale) }
@@ -5024,16 +5092,48 @@ function Set-JobsPanelHeaderLayout {
     }
     $State.HeaderLabel.SetBounds($padding, $layout.TitleTop, $titleArea, $wrappedTitle.Height)
     $detailsWidth = $width - 2 * $padding
-    $detailsHeight = $State.HeaderDetailsLabel.GetPreferredSize((New-Object Drawing.Size($detailsWidth, 0))).Height
-    $State.HeaderDetailsLabel.SetBounds($padding, $detailsTop, $detailsWidth, $detailsHeight)
-    $next = $State.HeaderDetailsLabel.Bottom + [int](8 * $scale)
+    $gap = [int](8 * $scale)
+    $operationWidth = 0
+    if ($State.OperationBox) {
+        foreach ($item in $State.OperationBox.Items) { $operationWidth = [Math]::Max($operationWidth, (Measure-JobsFeatureText ([string]$item) $State.Font).Width + 40 * $scale) }
+    }
+    $leftWidth = $detailsWidth
+    $hasTime = $null -ne $State.PSObject.Properties['ElapsedValue'] -and $State.ElapsedValue.Text.Length -gt 0
+    if ($hasTime) {
+        # 按累计小时预留固定数字宽度，逐秒更新不挤动左侧说明和操作控件。
+        $sample = '8' * [Math]::Max(3, $State.ElapsedValue.Text.Length - 6) + ':88:88'
+        $digits = Measure-JobsFeatureText $sample $State.ElapsedValue.Font
+        $valueSize = $State.ElapsedValue.GetPreferredSize([Drawing.Size]::Empty)
+        $valueWidth = [Math]::Max($digits.Width, $valueSize.Width)
+        $valueHeight = [Math]::Max($digits.Height, $valueSize.Height)
+        $caption = $State.ElapsedLabel.GetPreferredSize([Drawing.Size]::Empty)
+        $clockWidth = [int][Math]::Min($detailsWidth, [Math]::Max([Math]::Max($valueWidth, $caption.Width), [int]($detailsWidth * 0.28)))
+        $captionHeight = $State.ElapsedLabel.GetPreferredSize((New-Object Drawing.Size($clockWidth, 0))).Height
+        $clockHeight = $captionHeight + $valueHeight
+        $clockLeft = $width - $padding - $clockWidth
+        $clockTop = $detailsTop
+        if ($detailsWidth - $clockWidth - 2 * $gap -ge [Math]::Max(240 * $scale, $operationWidth)) {
+            $leftWidth -= $clockWidth + 2 * $gap
+        } else {
+            $detailsTop += $clockHeight + $gap
+        }
+    }
+    $detailsHeight = $State.HeaderDetailsLabel.GetPreferredSize((New-Object Drawing.Size($leftWidth, 0))).Height
+    $State.HeaderDetailsLabel.SetBounds($padding, $detailsTop, $leftWidth, $detailsHeight)
+    $next = $State.HeaderDetailsLabel.Bottom + $gap
     if ($State.OperationBox) {
         $State.OperationBox.Top = $next
-        $operationWidth = 0
-        foreach ($item in $State.OperationBox.Items) { $operationWidth = [Math]::Max($operationWidth, (Measure-JobsFeatureText ([string]$item) $State.Font).Width + 40 * $scale) }
-        $State.OperationBox.Width = [int][Math]::Min($detailsWidth, $operationWidth)
+        $State.OperationBox.Width = [int][Math]::Min($leftWidth, $operationWidth)
         $State.OperationBox.DropDownWidth = [int]$operationWidth
-        $next = $State.OperationBox.Bottom + [int](8 * $scale)
+        $next = $State.OperationBox.Bottom + $gap
+    }
+    if ($hasTime) {
+        if ($leftWidth -lt $detailsWidth) {
+            $clockTop += [int][Math]::Max(0, ($next - $gap - $detailsTop - $clockHeight) / 2)
+        }
+        $State.ElapsedLabel.SetBounds($clockLeft, $clockTop, $clockWidth, $captionHeight)
+        $State.ElapsedValue.SetBounds($clockLeft, ($clockTop + $captionHeight), $clockWidth, $valueHeight)
+        $next = [Math]::Max($next, $State.ElapsedValue.Bottom + $gap)
     }
     Set-JobsPanelDeploymentRowLayout $State -Top $next -Width $detailsWidth
     $State.PreferredHeaderHeight = $State.DeploymentRow.Bottom + [int](12 * $scale)
@@ -5049,9 +5149,12 @@ function Update-JobsPanelPresentation {
     $language = Resolve-JobsPanelLanguage $State.Preferences.Language
     $theme = Resolve-JobsPanelTheme $State.Preferences.Theme
     $contrastKey = Get-JobsPanelContrastKey
-    if (-not $Force -and $State.Language -ceq $language -and $State.Theme -ceq $theme -and $null -ne $State.PSObject.Properties['ContrastKey'] -and $State.ContrastKey -ceq $contrastKey) { return }
+    $glass = Test-JobsPanelGlass $State.Preferences.Theme $contrastKey
+    if (-not $Force -and $State.GlassRequested -eq $glass -and $State.Language -ceq $language -and $State.Theme -ceq $theme -and $null -ne $State.PSObject.Properties['ContrastKey'] -and $State.ContrastKey -ceq $contrastKey) { return }
     $State | Add-Member NoteProperty ContrastKey $contrastKey -Force
     $State.Language = $language; $State.Theme = $theme; $State.PreferenceUpdating = $true
+    $State.GlassRequested = $glass
+    $State.GlassActive = Set-JobsPanelWindowAppearance $State.Form $theme $glass
     $State.Form.SuspendLayout()
     try {
         Set-JobsPanelLanguageFont $State $language
@@ -5067,9 +5170,13 @@ function Update-JobsPanelPresentation {
         foreach ($binding in $State.ToolTipBindings) { $State.ToolTip.SetToolTip($binding.Control, (Get-JobsPanelText $binding.Source $language)) }
         $State.CopySelectionItem.Text = Get-JobsPanelText '复制' $language
         $State.SelectLogItem.Text = Get-JobsPanelText '全选' $language
-        $State.ThemeBox.Items[0] = Get-JobsPanelText '黑夜' $language
-        $State.ThemeBox.Items[1] = Get-JobsPanelText '白天' $language
-        $State.ThemeBox.Items[2] = Get-JobsPanelText '跟随系统' $language
+        for ($index = 0; $index -lt $script:PanelThemeNames.Count; $index++) {
+            $State.ThemeBox.Items[$index] = Get-JobsPanelText $script:PanelThemeNames[$index] $language
+        }
+        if ($State.ElapsedSource) {
+            $State.ElapsedLabel.Text = Get-JobsPanelText $State.ElapsedSource $language
+            $State.ElapsedValue.AccessibleName = $State.ElapsedLabel.Text
+        }
         $State.LanguageBox.Items[$script:PanelLanguageCodes.Count-1] = Get-JobsPanelText '跟随系统' $language
         if ($State.OperationBox) {
             $State.OperationBox.Items[0] = Get-JobsPanelText '安装 / 更新所选功能' $language
@@ -5145,10 +5252,6 @@ function Update-JobsPanelPresentation {
         Set-JobsPanelControlTheme $State.Form $State
         $State.LogMenu.BackColor = $State.Form.BackColor; $State.LogMenu.ForeColor = $State.Form.ForeColor
         foreach ($item in $State.LogMenu.Items) { $item.BackColor = $State.Form.BackColor; $item.ForeColor = $State.Form.ForeColor }
-        # 日志由独立明暗palette逐段重着色，递归改色时保留选区与原生视口。
-        if ($State.Form.IsHandleCreated) {
-            try { $value = [int]($theme -eq 'dark'); [void][JobsPanelNative]::DwmSetWindowAttribute($State.Form.Handle, 20, [ref]$value, 4) } catch { }
-        }
         $State.LogSplit.AccessibleName = Get-JobsPanelText '功能与日志分隔条' $language
         $State.LogSplit.AccessibleDescription = Get-JobsPanelText '上下拖动调节日志高度' $language
         Update-JobsPanelFeatureSearch $State
@@ -5368,8 +5471,10 @@ function Get-JobsManagementProgress {
 # 小时累计不按天回卷，计时来源由 Stopwatch 保持单调。
 function Format-JobsManagementElapsedTime {
     param([TimeSpan]$Elapsed)
-    $seconds = [long][Math]::Floor([Math]::Max(0, $Elapsed.TotalSeconds))
-    return '{0:00}:{1:00}:{2:00}' -f [long][Math]::Floor($seconds / 3600.0), [long][Math]::Floor(($seconds % 3600) / 60.0), ($seconds % 60)
+    $seconds = [long][Math]::Floor([Math]::Max(0.0, $Elapsed.TotalSeconds))
+    if ($seconds -lt 60) { return [string]$seconds }
+    if ($seconds -lt 3600) { return '{0}:{1:00}' -f [int][Math]::Floor($seconds / 60), ($seconds % 60) }
+    return '{0}:{1:00}:{2:00}' -f [long][Math]::Floor($seconds / 3600), [int][Math]::Floor(($seconds % 3600) / 60), ($seconds % 60)
 }
 
 # 安装和卸载各自保有计时状态，切换操作只选择对应时钟。
@@ -5380,17 +5485,51 @@ function Get-JobsManagementClock {
     return $State.RunClocks.Install
 }
 
-# 无新输出时也刷新耗时，只在显示值变化时重排底栏。
+function Get-JobsManagementElapsedLabel {
+    param([string]$Operation, [switch]$Completed)
+    $action = switch ($Operation) {
+        'Uninstall' { '卸载' }
+        'Cleanup'   { '清理' }
+        default     { '安装' }
+    }
+    if ($Completed) { return $action + '总用时' }
+    return $action + '用时'
+}
+
+# 时钟只刷新数字。首次开始、终态、切换操作和新增小时位才重新布局。
+function Update-JobsManagementElapsed {
+    param($State, [switch]$Completed, [switch]$Restore)
+    if ($null -eq $State.PSObject.Properties['ElapsedValue']) { return }
+    $source = ''
+    $value = ''
+    if (-not $Restore -or $State.CompletedOperations.ContainsKey($State.Operation)) {
+        $source = Get-JobsManagementElapsedLabel $State.Operation -Completed:($Completed -or $Restore)
+        $value = Format-JobsManagementElapsedTime (Get-JobsManagementClock $State).Elapsed
+    }
+    $caption = Get-JobsPanelText $source (Get-JobsPanelLanguage $State)
+    $relayout = $State.ElapsedLabel.Text -cne $caption -or ($value.Length -gt 9 -and $State.ElapsedValue.Text.Length -ne $value.Length)
+    if ($State.ElapsedValue.Text -cne $value) { $State.ElapsedValue.Text = $value }
+    if ($State.ElapsedLabel.Text -cne $caption) { $State.ElapsedLabel.Text = $caption }
+    if ($null -eq $State.PSObject.Properties['Header']) { return }
+    if ($Completed) { $State.CompletedOperations[$State.Operation] = $true }
+    if ($relayout) {
+        $State.ElapsedSource = $source
+        $State.ElapsedValue.AccessibleName = $caption
+        $State.ElapsedLabel.Visible = $State.ElapsedValue.Visible = [bool]$source
+        Set-JobsPanelHeaderLayout $State
+    }
+}
+
+# 无新输出时也刷新耗时，底栏只显示执行进度。
 function Update-JobsManagementProgress {
     param($State)
     $progress = Get-JobsManagementProgress $State
     $State.Progress.Value = [Math]::Min($progress.Finished, $State.Progress.Maximum)
     $action = '安装 / 更新'
-    $clockLabel = '安装用时'
-    if ($State.Operation -eq 'Uninstall') { $action = '卸载'; $clockLabel = '卸载用时' }
-    if ($State.Operation -eq 'Cleanup') { $action = '清理'; $clockLabel = '清理用时' }
-    $clock = Get-JobsManagementClock $State
-    $text = '{0}中；已处理 {1} / {2} 项（{3}%，按完成项计数）；{4} {5}' -f $action, $progress.Finished, $progress.Total, $progress.Percent, $clockLabel, (Format-JobsManagementElapsedTime $clock.Elapsed)
+    if ($State.Operation -eq 'Uninstall') { $action = '卸载' }
+    if ($State.Operation -eq 'Cleanup') { $action = '清理' }
+    Update-JobsManagementElapsed $State
+    $text = '{0}中；已处理 {1} / {2} 项（{3}%，按完成项计数）' -f $action, $progress.Finished, $progress.Total, $progress.Percent
     if ($null -ne $State.PSObject.Properties['StopRequested'] -and $State.StopRequested) { $text = '已请求停止安装；等待当前包事务结束，后续项目不再执行。 ' + $text }
     if ($State.StatusLabel.Text -cne (Get-JobsPanelText $text (Get-JobsPanelLanguage $State))) { Set-JobsFeatureStatusText $State $text }
 }
@@ -5419,6 +5558,7 @@ function Get-JobsFeatureRowColumns {
 function Set-JobsPanelOperation {
     param($State, [ValidateSet('Install','Uninstall')][string]$Operation)
     $State.Operation = $Operation
+    Update-JobsManagementElapsed $State -Restore
     $text = if ($Operation -eq 'Uninstall') { '卸载所选' } else { '安装 / 更新' }
     if ($State.Preview) { $text = '返回选择' }
     $State.ConfirmButton.Text = Get-JobsPanelText $text (Get-JobsPanelLanguage $State)
@@ -5550,6 +5690,9 @@ function Update-JobsPanelCloseChoice {
     $Choice.Tray.Text = Get-JobsPanelText '退到系统托盘' $language
     $Choice.Exit.Text = Get-JobsPanelText '完全退出' $language
     $Choice.Keep.Text = Get-JobsPanelText '保留窗口' $language
+    if ($null -ne $State.PSObject.Properties['GlassActive']) {
+        [void](Set-JobsPanelWindowAppearance $Choice.Form $State.Theme $State.GlassActive)
+    }
     Set-JobsPanelControlTheme $Choice.Form $State
 }
 # 默认回车进入托盘，Esc/关闭选择框保留原窗；只有明确退出才结束会话。
@@ -5753,6 +5896,7 @@ function New-JobsFeatureSelectionForm {
     Initialize-JobsPanelNative
     Initialize-JobsPanelSearchControls
     $preferences = Read-JobsPanelPreferences $PreferencesPath
+    $themeCodes = $script:PanelThemeCodes
     $languageCodes = $script:PanelLanguageCodes
     $features = @($Packages)
     if ($features.Count -eq 0) { throw '没有可供选择的功能包。' }
@@ -5842,8 +5986,8 @@ function New-JobsFeatureSelectionForm {
         $themeBox = New-Object Windows.Forms.ComboBox
         $themeBox.DropDownStyle = 'DropDownList'
         $themeBox.Width = [int](150 * $scale)
-        [void]$themeBox.Items.AddRange(@('黑夜', '白天', '跟随系统'))
-        $themeBox.SelectedIndex = [array]::IndexOf(@('dark', 'light', 'system'), $preferences.Theme)
+        [void]$themeBox.Items.AddRange($script:PanelThemeNames)
+        $themeBox.SelectedIndex = [array]::IndexOf($themeCodes, $preferences.Theme)
         $languageLabel = New-Object Windows.Forms.Label
         $languageLabel.Text = '语言'; $languageLabel.AutoSize = $false; $languageLabel.TextAlign = 'MiddleLeft'
         $languageLabel.Margin = New-Object Windows.Forms.Padding(([int](12 * $scale)), ([int](6 * $scale)), ([int](6 * $scale)), 0)
@@ -5881,6 +6025,14 @@ function New-JobsFeatureSelectionForm {
         $detailsHeight = $headerDetails.GetPreferredSize((New-Object Drawing.Size($headerTextWidth, 0))).Height
         $headerDetails.SetBounds($padding, ($headerLabel.Bottom + [int](8 * $scale)), $headerTextWidth, $detailsHeight)
         $header.Controls.Add($headerDetails)
+        $elapsedLabel = New-Object Windows.Forms.Label
+        $elapsedValue = New-Object Windows.Forms.Label
+        $elapsedLabel.TextAlign = $elapsedValue.TextAlign = 'MiddleCenter'
+        $elapsedLabel.Visible = $elapsedValue.Visible = $false
+        $elapsedLabel.Font = $font
+        $elapsedValue.Font = New-Object Drawing.Font('Segoe UI', 28, [Drawing.FontStyle]::Bold)
+        $elapsedValue.Tag = 'JobsElapsedValue'
+        $header.Controls.AddRange(@($elapsedLabel, $elapsedValue))
         $header.Height = $headerDetails.Bottom + [int](14 * $scale)
         $operationBox = $null
         if ($Mode -eq 'Manage') {
@@ -6181,6 +6333,8 @@ function New-JobsFeatureSelectionForm {
             StatusLabel = $status; Layout = $layout; Mode = $Mode; ToolTip = $toolTip; Font = $font
             Groups = $groupStates; ContentPanel = $grid; Footer = $footer; GroupHeaderFont = $headerFont
             SearchBox = $searchBox
+            ElapsedLabel = $elapsedLabel; ElapsedValue = $elapsedValue; ElapsedSource = ''; CompletedOperations = @{}
+            GlassRequested = $false; GlassActive = $false
             GroupLayout = @(); GroupLayoutPath = ''; GroupColumns = 1; GroupPanelWidth = $panelWidth
             GroupLayoutUpdating = $false; GroupDragToken = [guid]::NewGuid().ToString('N'); GroupDragKey = ''; GroupDragOrigin = $null; GroupDrop = $null; GroupDropMarker = $null
             Header = $header; HeaderLabel = $headerLabel; HeaderDetailsLabel = $headerDetails; LogToolbar = $logToolbar; Padding = $padding; Scale = $scale
@@ -6356,8 +6510,8 @@ function New-JobsFeatureSelectionForm {
         & $refresh
         Add-JobsPanelTextBindings $form $state
         $preferenceChanged = {
-            if ($state.PreferenceUpdating) { return }
-            $state.Preferences.Theme = @('dark', 'light', 'system')[$state.ThemeBox.SelectedIndex]
+            if ($state.PreferenceUpdating -or $state.ThemeBox.SelectedIndex -lt 0 -or $state.LanguageBox.SelectedIndex -lt 0) { return }
+            $state.Preferences.Theme = $themeCodes[$state.ThemeBox.SelectedIndex]
             $state.Preferences.Language = $languageCodes[$state.LanguageBox.SelectedIndex]
             Update-JobsPanelPresentation $state -Force
             try { Save-JobsPanelPreferences -Theme $state.Preferences.Theme -Language $state.Preferences.Language -Path $state.PreferencesPath }
@@ -6368,7 +6522,7 @@ function New-JobsFeatureSelectionForm {
         $state.PreferenceTimer.Interval = 1000
         $state.PreferenceTimer.Add_Tick({ Update-JobsPanelPresentation $state; & $panelModule { param($s) Update-JobsPanelTray $s } $state }.GetNewClosure())
         $form.Add_Shown({ Update-JobsPanelPresentation $state -Force; $state.PreferenceTimer.Start() }.GetNewClosure())
-        $form.Add_Disposed({ $state.GroupHeaderFont.Dispose(); $state.PreferenceTimer.Stop(); $state.PreferenceTimer.Dispose(); & $panelModule { param($s) Stop-JobsPanelTray $s } $state }.GetNewClosure())
+        $form.Add_Disposed({ $state.ElapsedValue.Font.Dispose(); $state.GroupHeaderFont.Dispose(); $state.PreferenceTimer.Stop(); $state.PreferenceTimer.Dispose(); & $panelModule { param($s) Stop-JobsPanelTray $s } $state }.GetNewClosure())
         $form.Add_ClientSizeChanged({
             if ($state.HeaderLayoutUpdating -or $state.Form.IsDisposed) { return }
             $state.HeaderLayoutUpdating = $true
@@ -6668,10 +6822,9 @@ function Complete-JobsManagementRun {
         }
     }
     $progress = Get-JobsManagementProgress $State
-    $clockLabel = '安装总用时'
-    if ($State.Operation -eq 'Uninstall') { $clockLabel = '卸载总用时' }
-    if ($State.Operation -eq 'Cleanup') { $clockLabel = '清理总用时' }
-    $messageWithProgress = '{0} 已处理 {1} / {2} 项（{3}%，按完成项计数）；{4} {5}' -f $Message, $progress.Finished, $progress.Total, $progress.Percent, $clockLabel, (Format-JobsManagementElapsedTime $clock.Elapsed)
+    Update-JobsManagementElapsed $State -Completed
+    $clockLabel = Get-JobsManagementElapsedLabel $State.Operation -Completed
+    $messageWithProgress = '{0} 已处理 {1} / {2} 项（{3}%，按完成项计数）' -f $Message, $progress.Finished, $progress.Total, $progress.Percent
     $messageWithProgress += '；结果：成功 {0}；无需卸载 {1}；失败 {2}；未执行 {3}' -f $progress.Succeeded, $progress.NotInstalled, $progress.Failed, $progress.Skipped
     Set-JobsFeatureStatusText $State $messageWithProgress
     if ($null -ne $State.Pump) { $State.Pump.Dispose(); $State.Pump = $null }
@@ -6694,7 +6847,8 @@ function Complete-JobsManagementRun {
     $level = 'error'
     if ($Success) { $level = 'success' }
     if ($null -ne $State.PSObject.Properties['Stopped'] -and $State.Stopped) { $level = 'warning' }
-    Add-JobsManagementLog $State ($messageWithProgress + ' 日志：' + $State.LogPath) -Level $level
+    $summary = $messageWithProgress + '；' + $clockLabel + ' ' + (Format-JobsManagementElapsedTime $clock.Elapsed)
+    Add-JobsManagementLog $State ($summary + ' 日志：' + $State.LogPath) -Level $level
 }
 
 function Read-JobsManagementOutput {
@@ -6774,6 +6928,7 @@ function Start-JobsManagementRun {
     $State.Operation = $Choice.Mode
     $clock = Get-JobsManagementClock $State
     $clock.Restart()
+    Update-JobsManagementElapsed $State
     if ($null -eq $Choice.PSObject.Properties['DeploymentMode']) { $Choice | Add-Member -NotePropertyName DeploymentMode -NotePropertyValue 'installed' }
     if ($null -eq $Choice.PSObject.Properties['AutoCleanup']) { $Choice | Add-Member -NotePropertyName AutoCleanup -NotePropertyValue $false }
     try { $plan = @(& $State.BuildPlan $Choice) }
@@ -6781,10 +6936,8 @@ function Start-JobsManagementRun {
     if ($plan.Count -eq 0) {
         $clock.Stop()
         Add-JobsManagementLog $State '没有需要处理的功能；未更改任何配置。'
-        $clockLabel = '安装总用时'
-        if ($State.Operation -eq 'Uninstall') { $clockLabel = '卸载总用时' }
-    if ($State.Operation -eq 'Cleanup') { $clockLabel = '清理总用时' }
-        Set-JobsFeatureStatusText $State ('没有需要处理的功能；' + $clockLabel + ' ' + (Format-JobsManagementElapsedTime $clock.Elapsed))
+        Update-JobsManagementElapsed $State -Completed
+        Set-JobsFeatureStatusText $State '没有需要处理的功能；未更改任何配置。'
         return
     }
     $State.FeatureStates.Clear()

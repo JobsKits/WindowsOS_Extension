@@ -122,8 +122,9 @@ foreach($language in @('zh-Hans','zh-Hant','bo','en','ja','fr','es','de','ru','k
 }
 $text=& $module {Get-JobsPanelTrayText (('x'*61)+'🧪文字')}
 Assert-Tray ($text.Length -le 63 -and -not [char]::IsHighSurrogate($text[$text.Length-2])) '托盘长Unicode提示不切断代理对'
-# 只替换原生绘色边界，实际执行选择框的三主题/十语绑定及字体克隆生命周期。
+# 只替换原生绘色边界，实际执行选择框的四主题/十语绑定及字体克隆生命周期。
 $presentation=New-TrayFixture
+$presentation | Add-Member NoteProperty GlassActive $false
 $parentFont=$presentation.Font
 $parentFont | Add-Member NoteProperty Name 'Fixture UI'
 $parentFont | Add-Member NoteProperty SizeInPoints 10.0
@@ -132,18 +133,21 @@ $parentFont | Add-Member ScriptMethod Clone {
     $f | Add-Member ScriptMethod Dispose {$this.DisposeCalls++}
     return $f
 }
-$choice=[pscustomobject]@{Form=[pscustomobject]@{Text='';Font=$null;StyleState=$null};Label=[pscustomobject]@{Text=''};Tray=[pscustomobject]@{Text=''};Exit=[pscustomobject]@{Text=''};Keep=[pscustomobject]@{Text=''};Font=$null}
+$choice=[pscustomobject]@{Form=[pscustomobject]@{Text='';Font=$null;StyleState=$null;Glass=$null};Label=[pscustomobject]@{Text=''};Tray=[pscustomobject]@{Text=''};Exit=[pscustomobject]@{Text=''};Keep=[pscustomobject]@{Text=''};Font=$null}
 $fonts=New-Object 'Collections.Generic.List[object]'
 foreach($language in @('zh-Hans','zh-Hant','bo','en','ja','fr','es','de','ru','ko')) {
-    foreach($preference in @('light','dark','system')) {
+    foreach($preference in @('light','dark','system','glass')) {
+        $presentation.GlassActive=$preference -ceq 'glass'
         $presentation.Language=$language
         $presentation.Theme=Resolve-JobsPanelTheme -Preference $preference -SystemDark $true
         $parentFont.SizeInPoints=$(if($language -ceq 'bo'){11.0}else{10.0})
         & $module {
             param($c,$s)
+            function Set-JobsPanelWindowAppearance {param($Form,$Theme,$Glass) $Form.Glass=$Glass}
             function Set-JobsPanelControlTheme {param($Control,$State) $Control.StyleState=$State}
             Update-JobsPanelCloseChoice $c $s
         } $choice $presentation
+        Assert-Tray ($choice.Form.Glass -eq ($preference -ceq 'glass')) '关闭选择框跟随面板启用或关闭玻璃材质'
         if(-not $fonts.Contains($choice.Font)){[void]$fonts.Add($choice.Font)}
         Assert-Tray ($choice.Form.Text -ceq (Get-JobsPanelText '关闭管理面板' $language) -and $choice.Label.Text -ceq (Get-JobsPanelText '面板空闲。请选择退到系统托盘继续保留窗口，或完全退出。' $language)) '选择框标题/说明逐主题十语真实绑定'
         Assert-Tray ($choice.Tray.Text -ceq (Get-JobsPanelText '退到系统托盘' $language) -and $choice.Exit.Text -ceq (Get-JobsPanelText '完全退出' $language) -and $choice.Keep.Text -ceq (Get-JobsPanelText '保留窗口' $language)) '选择框三个动作随当前语言更新'
@@ -241,7 +245,15 @@ namespace System.Windows.Forms {
     $legacy.RunClocks.Install.Stop()
     [Windows.Forms.Application]::RunAction=$null
 } else { Write-Host 'SKIP: Application.Run循环边界夹具只在非Windows替换；真实托盘/窗口循环须原生单独验收。' }
-$source=Join-Path $root 'Scripts/Installer.psm1';$hash=(Get-FileHash $source).Hash
-$copies=@((Join-Path $root 'Scripts/SelectionPanel.psm1'),(Join-Path $root 'Infrastructure/SelectionPanel.psm1'))+@(Get-ChildItem $root -Directory -Filter '【WindowsOS】Jobs*'|ForEach-Object{Join-Path $_.FullName 'Scripts/SelectionPanel.psm1'}|Where-Object{[IO.File]::Exists($_)})
-foreach($copy in $copies){Assert-Tray ((Get-FileHash $copy).Hash -ceq $hash) '38份托盘管理器一致'}
+$main = Join-Path $root 'Scripts/Installer.psm1'
+$common = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
+$custom = @('【WindowsOS】前端开发相关辅助工具', '【WindowsOS】导出 Mermaid 图', '【WindowsOS】打开 README.md')
+$copies = @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*')
+Assert-Tray ($copies.Count -eq 41) '覆盖全部在用与兼容源码目录'
+Assert-Tray ((Get-FileHash -LiteralPath (Join-Path $root 'Scripts/SelectionPanel.psm1')).Hash -ceq (Get-FileHash -LiteralPath $common).Hash) '公共面板模板一致'
+foreach ($package in $copies) {
+    $source = if ($package.Name -in $custom) { $main } else { $common }
+    $copy = Join-Path $package.FullName 'Scripts/SelectionPanel.psm1'
+    Assert-Tray ((Get-FileHash -LiteralPath $copy).Hash -ceq (Get-FileHash -LiteralPath $source).Hash) ('独立面板与对应模板一致：' + $package.Name)
+}
 Write-Host ('PASS: PanelTray.Tests.ps1 ('+$script:checks+' assertions; native Windows tray: False)')

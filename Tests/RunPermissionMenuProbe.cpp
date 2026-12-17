@@ -32,7 +32,7 @@ static bool GetFileInformationByHandle(HANDLE, BY_HANDLE_FILE_INFORMATION* infor
 }
 static void CloseHandle(HANDLE) { ++closes; }
 #define _WIN32 1
-#include "../【WindowsOS】JobsRunAuthorizer/Scripts/RunPermissionTarget.h"
+#include "../【WindowsOS】授予执行权限/Scripts/RunPermissionTarget.h"
 int main() {
     using namespace JobsRunPermission;
     unsigned count = 0;

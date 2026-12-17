@@ -4,11 +4,13 @@ Created by Jobs on 2026年10月18日，星期日.
 读取独立包清单，显示复选框；仅编排各包自己的安装与卸载，不承载右键业务。
 每包独立事务，单包失败后继续其它所选包并显示各项结果；不联网、不提权、不改变系统执行策略。
 MAINTENANCE_INDEX（菜单与安装的唯一维护入口）
-- 总面板：Extensions.json 的 Id/Name -> Catalog.psm1/Get-JobsSelectableFeatures -> Installer.psm1/Show-JobsFeatureSelection。
-- 单项：【WindowsOS】<Name>/Extension.json -> Scripts/PackageInstaller.psm1；静态标题来自清单，原生标题/显隐来自 ContextMenu.cpp 或共享菜单表，Action.psm1 负责后台执行。
-- Flutter 多叶：【WindowsOS】JobsFlutterTools/Scripts/FeatureActions.psm1 管面板 ActionId/分组，FlutterToolsMenu.h 管原生标题；Catalog 只聚合为一个安装单元。
+- 总面板：Extensions.json 的 Id/Name/Folder -> Catalog.psm1/Get-JobsSelectableFeatures -> Installer.psm1/Show-JobsFeatureSelection。
+- 单项：<Folder>/Extension.json -> Scripts/PackageInstaller.psm1；静态标题来自清单，原生标题/显隐来自 ContextMenu.cpp 或共享菜单表，Action.psm1 负责后台执行。
+- 更新开发环境：environment-update -> JobsEnvironmentUpdater；仅桌面背景，发布入口复核启用状态后运行 Scripts/Update.ps1。
+- Flutter 多叶：【WindowsOS】Flutter开发相关辅助工具/Scripts/FeatureActions.psm1 管面板 ActionId/分组，FlutterToolsMenu.h 管原生标题；Catalog 只聚合为一个安装单元。
 - 隐藏文件：JobsHiddenFilesToggler 的 HiddenFilesMenu.h 管全局状态/动态标题，Action.psm1 只写当前用户 Hidden；Show/Hide 明确传入，安装不切状态。
 - Sourcetree：open-sourcetree 已从总清单移除；旧 JobsSourcetreeOpener 只保留卸载兼容，原生 COM 不再插入菜单。
+- 打开 README.md：open-readme -> JobsReadmeOpener。原生菜单核对单个文件夹或目录背景的直属 README.md，直接交给系统默认应用。
 - 查看文件：file-content-viewer -> JobsFileContentViewer；ContextMenu.cpp + FileViewerTarget.h 仅单个普通文件，Invoke.ps1 的可见控制台 -> Action.psm1 -> FileViewer.ps1 的阈值/编码确认与固定块只读输出。
 - 脚本快捷入口：command-shortcut-create -> JobsCommandShortcutCreator；目录 handler 复核同名 .cmd/.bat/.ps1 包，原生窗口确认名称后同级排他创建相对入口。
 - 文件指纹：file-hash -> JobsFileHasher；单个普通文件、新 PowerShell 控制台，SHA-256 流式计算并复制纯摘要。

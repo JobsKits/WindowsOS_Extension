@@ -1,6 +1,6 @@
 // SourcetreeInstallationProbe.cpp | JobsSourcetreeOpener
 // Created by Jobs on 2026年10月26日，星期一.
-#include "../【WindowsOS】JobsSourcetreeOpener/Scripts/SourcetreeInstallation.h"
+#include "../【WindowsOS】用 Sourcetree 打开/Scripts/SourcetreeInstallation.h"
 #include <iostream>
 #include <set>
 #include <stdexcept>

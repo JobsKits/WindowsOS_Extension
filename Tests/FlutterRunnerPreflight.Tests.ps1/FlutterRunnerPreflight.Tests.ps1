@@ -41,6 +41,184 @@ function Assert-Preflight {
     $script:checks++
 }
 
+# 双版本工程保留真实的选择、校验和运行编排，边界工具不访问网络或用户 SDK。
+function Test-RunnerProjectRoutes {
+    param([string]$ModulePath, [string]$Temporary)
+    $source = Join-Path $Temporary '源工程 & 100%'
+    $copy = Join-Path $Temporary '鸿蒙副本'
+    $demo = 'lib/demos/中文 Demo.dart'
+    foreach ($path in @($source, $copy)) {
+        foreach ($dir in @('lib/demos', 'bin', 'android')) { [void][IO.Directory]::CreateDirectory((Join-Path $path $dir)) }
+        [IO.File]::WriteAllText((Join-Path $path $demo), 'void main() {}')
+        [IO.File]::WriteAllText((Join-Path $path 'bin/flutter.bat'), 'fixture')
+        [IO.File]::WriteAllText((Join-Path $path 'pubspec.yaml'), "name: jobs_flutter_base_config`ndependencies:`n  flutter:`n    sdk: flutter`n")
+    }
+    [void][IO.Directory]::CreateDirectory((Join-Path $copy 'ohos'))
+    [void][IO.Directory]::CreateDirectory((Join-Path $source 'Scripts/Tools/flutter.rb'))
+    [IO.File]::WriteAllText((Join-Path $source 'Scripts/Tools/flutter.rb/flutter.rb'), 'fixture')
+    [IO.File]::WriteAllText((Join-Path $source 'pubspec.ohos.yaml'), 'fixture')
+    [IO.File]::WriteAllText((Join-Path $source '.fvmrc'), '{"flutter":"stable"}')
+    $module = Import-Module $ModulePath -Force -PassThru -DisableNameChecking
+    try {
+        & $module {
+            param($Source, $Copy)
+            $script:Source = $Source
+            $script:Copy = $Copy
+            $script:ExpectedPackage = ''
+            function script:Find-JobsExecutable { param($Name) if ($Name -ceq 'ruby.exe') { return 'fixture-ruby' }; throw '禁止重选版本' }
+            function script:Invoke-JobsSdkLiveProcess {
+                param($Start)
+                $path = Join-Path $script:Source 'Scripts/Tools/flutter.rb/flutter.rb'
+                $option = if ($script:ExpectedPackage) { ' --package ' + (Quote-JobsArgument $script:ExpectedPackage) } else { '' }
+                if ($Start.WorkingDirectory -cne $script:Source -or $Start.FileName -cne 'fixture-ruby' -or
+                    $Start.Arguments -cnotmatch ('^' + [regex]::Escape((Quote-JobsArgument $path)) + ' (stable|ohos)' + [regex]::Escape($option) + ' launcher$')) { throw '入口参数错误' }
+                $platform = $Matches[1]
+                $script:Calls += $platform
+                $root = $script:Source
+                if ($platform -ceq 'ohos') {
+                    if ($script:Scenario -ceq 'exit') { return @{ ExitCode=42; StdOut='' } }
+                    if ($script:Scenario -ceq 'bad-json') { return @{ ExitCode=0; StdOut='broken' } }
+                    $root = if ($script:Scenario -ceq 'same-root') { $script:Source + [IO.Path]::DirectorySeparatorChar } else { $script:Copy }
+                }
+                $flutter = Join-Path $root 'bin/flutter.bat'
+                if ($script:ExpectedPackage) { $root = Join-Path $root ('JobsByPubs/' + $script:ExpectedPackage) }
+                return @{ ExitCode=0; StdOut=(@{ root=$root; flutter=$flutter } | ConvertTo-Json -Compress) }
+            }
+            function script:Write-JobsRunnerDisplayText {}
+            function script:Write-JobsRunnerMilestone {}
+            function script:Write-JobsRunnerPreflight {}
+            function script:Get-JobsRunnerSession { return $null }
+            function script:Get-JobsRunnerProjectRoot { return 'original-session' }
+            function script:Invoke-JobsRunnerTool {
+                param($Flutter,$Arguments)
+                if ($Arguments[0] -ceq 'devices') {
+                    return '[{"id":"android-1","targetPlatform":"android-arm64","name":"Android"},{"id":"ohos-1","targetPlatform":"ohos-arm64","name":"Harmony"}]'
+                }
+                return '{"frameworkVersion":"3.41.9","dartSdkVersion":"3.11.0"}'
+            }
+            function script:Get-JobsRunnerPreflight {
+                param($Flutter,$Project)
+                $root = if ($script:ExpectedPackage) { [IO.DirectoryInfo]::new($Project).Parent.Parent.Parent.FullName } else { $Project }
+                if ($Flutter -cne (Join-Path $root 'bin/flutter.bat')) { throw '工程与 SDK 不匹配' }
+                $state = if ($root -ceq $script:Copy -and $script:Scenario -cne 'gate') { 'ready' } else { 'failed' }
+                return @{ base=@{State='ready'}; android=@{State='ready'}; ohos=@{State=$state; Detail='fixture'} }
+            }
+            function script:Repair-JobsRunnerRequiredEnvironment { param($Flutter) return $Flutter }
+            function script:Request-JobsRunnerOtherEnvironmentPreparation { throw '不允许后台为双版本工程另选 SDK' }
+            function script:Get-JobsRunnerHarmonyDiagnostics { return [pscustomobject]@{Kind='HarmonyDiagnostic';Id='usb-1';Name='HDC'} }
+            function script:Select-JobsRunnerChoice {
+                if (-not $script:Choices.Count) { throw '选择序列耗尽' }
+                $index = $script:Choices.Dequeue()
+                if ($index -lt 0) { return [pscustomobject]@{Kind='Back'} }
+                return [pscustomobject]@{Kind='Selected'; Index=$index}
+            }
+            function script:Test-JobsPrepareCompatibility { return @{ compatible=($script:Scenario -cne 'incompatible'); projectName='jobs_flutter_base_config' } }
+            function script:Invoke-JobsRunnerReadOnlyTool { return '  hap   fixture' }
+            function script:Invoke-JobsRunnerPrepareHarmony {
+                param($Flutter,$Project,$DiagnosticKey)
+                $sdk = Initialize-JobsPrepareSdk $Flutter $Project -RefreshCompatible
+                return @{Flutter=$sdk.Flutter; DiagnosticKey=$DiagnosticKey; DeviceId=$DiagnosticKey; DevicePlatform='ohos-arm64'; Environment=@{}}
+            }
+            function script:Start-JobsRunnerExistingHarmony {
+                param($Flutter,$Project)
+                if ($Project -cne $script:Copy -or $Flutter -cne (Join-Path $script:Copy 'bin/flutter.bat')) { throw '虚拟设备没有切换副本' }
+                if ($script:Scenario -ceq 'back') { return @{Kind='Back'} }
+                $id = Start-JobsRunnerHarmonyPreparation $Flutter $Project '127.0.0.1:5555'
+                return @{Kind='Ready'; Id=$id; Platform='ohos-arm64'; Environment=@{}}
+            }
+            function script:Initialize-JobsRunnerPlatformSdk {}
+            function script:Start-JobsRunnerSession {
+                param($Project,$Flutter,$Device,$Root,$Entry)
+                $script:Session = @($Project,$Flutter,$Device,$Root,$Entry)
+                return 'fixture'
+            }
+            function script:Show-JobsRunnerLog {}
+        } $source $copy
+        $ids = @{android='android-1'; physical='ohos-1'; diagnostic='usb-1'; virtual='127.0.0.1:5555'; back='android-1'}
+        $errors = @{exit='退出码 42'; 'bad-json'='单行 JSON'; 'same-root'='独立副本'; incompatible='工程指定的鸿蒙 SDK'; gate='运行前体检未通过'}
+        foreach ($scenario in @('android','physical','diagnostic','virtual','back','exit','bad-json','same-root','incompatible','gate')) {
+            & $module {
+                param($Scenario)
+                $script:Scenario = $Scenario
+                $script:Session = $null
+                $script:Calls = @()
+                $script:Choices = New-Object System.Collections.Queue
+                $choices = switch ($Scenario) {
+                    'android' { 0,0 }
+                    'diagnostic' { 0,2 }
+                    'virtual' { 1,1 }
+                    'back' { 1,1,-1,0,0 }
+                    default { 0,1 }
+                }
+                foreach ($choice in $choices) { $script:Choices.Enqueue($choice) }
+            } $scenario
+            $failure = ''
+            try { & $module { param($Target) Invoke-JobsFlutterRunAction $Target } (Join-Path $source $demo) }
+            catch { $failure = $_.Exception.Message }
+            $session = & $module { $script:Session }
+            $calls = & $module { $script:Calls -join ',' }
+            $expectedCalls = if ($scenario -ceq 'android') { 'stable' } else { 'stable,ohos' }
+            Assert-Preflight ($calls -ceq $expectedCalls) ("$scenario 按平台调用工程入口。$failure")
+            if ($ids.ContainsKey($scenario)) {
+                $target = if ($scenario -in @('android','back')) { $source } else { $copy }
+                $expected = @($target,(Join-Path $target 'bin/flutter.bat'),$ids[$scenario],'original-session',(Join-Path $target $demo))
+                Assert-Preflight (-not $failure -and ($session -join '|') -ceq ($expected -join '|')) ("$scenario 工程、SDK、设备与入口一致。$failure")
+            } else {
+                Assert-Preflight ($failure -match $errors[$scenario] -and -not $session) ("$scenario 失败不启动。$failure")
+            }
+        }
+        # 示例没有自己的普通版 SDK，运行目录与入口保留最近的 example 包边界。
+        $examples = @(
+            @{ Package='JobsRefreshByPub/example'; Name='jobs_refresh_load_example'; Demos=@('上拉加载&下拉刷新/Refresh.dart','上拉加载&下拉刷新/JobsRefreshLoad.dart') },
+            @{ Package='JobsRunnersByPub/example'; Name='jobs_runners_example'; Demos=@('lib/main.dart') }
+        )
+        foreach ($example in $examples) {
+            $relative = 'JobsByPubs/' + $example.Package
+            $original = Join-Path $source $relative
+            $harmony = Join-Path $copy $relative
+            foreach ($project in @($original,$harmony)) {
+                foreach ($file in $example.Demos) {
+                    $path = Join-Path $project $file
+                    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
+                    [IO.File]::WriteAllText($path,'void main() {}')
+                }
+                [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'), ("name: " + $example.Name + "`ndependencies:`n  flutter:`n    sdk: flutter`n"))
+            }
+            $marker = Join-Path $original 'pubspec.ohos.yaml'
+            if ([IO.File]::Exists($marker)) { [IO.File]::Delete($marker) }
+            Assert-Preflight ($null -eq (& $module { param($Path) Get-JobsRunnerProjectLauncher $Path } $original)) '缺少示例专版清单不使用主工程入口'
+            [IO.File]::WriteAllText($marker, 'fixture')
+            if ($example.Package -ceq 'JobsRefreshByPub/example') {
+                $failure = ''
+                try { & $module { param($Target) Invoke-JobsFlutterRunAction $Target } $original }
+                catch { $failure = $_.Exception.Message }
+                Assert-Preflight ($failure -match 'Refresh\.dart.*JobsRefreshLoad\.dart') '多入口目录要求选择具体 Demo'
+            }
+            foreach ($file in $example.Demos) {
+                & $module {
+                    param($Package)
+                    $script:ExpectedPackage = $Package
+                    $script:Scenario = 'physical'
+                    $script:Calls = @()
+                    $script:Session = $null
+                    $script:Choices = New-Object System.Collections.Queue
+                    $script:Choices.Enqueue(0)
+                    $script:Choices.Enqueue(0)
+                } $example.Package
+                & $module { param($Target) Invoke-JobsFlutterRunAction $Target } (Join-Path $original $file)
+                $session = & $module { $script:Session }
+                $expected = @($harmony,(Join-Path $copy 'bin/flutter.bat'),'ohos-1','original-session',(Join-Path $harmony $file))
+                Assert-Preflight ((& $module { $script:Calls -join ',' }) -ceq 'stable,ohos') ("$file 沿用主工程入口和精确 --package 参数")
+                Assert-Preflight (($session -join '|') -ceq ($expected -join '|')) ("$file 鸿蒙运行目录与 Demo 同属示例副本")
+            }
+        }
+        Assert-Preflight ([IO.File]::ReadAllText((Join-Path $source '.fvmrc')) -ceq '{"flutter":"stable"}' -and -not [IO.Directory]::Exists((Join-Path $source 'ohos'))) '保留主工程 FVM 及目录'
+        [IO.File]::WriteAllText((Join-Path $source 'pubspec.yaml'), "name: unrelated`n  name: jobs_flutter_base_config`n")
+        Assert-Preflight ($null -eq (& $module { param($Path) Get-JobsRunnerProjectLauncher $Path } $source)) '其他包同名文件不触发项目入口'
+        Assert-Preflight ($null -eq (& $module { param($Path) Get-JobsRunnerProjectLauncher $Path } $original)) '主工程身份改变后示例不再借用入口'
+    } finally { Remove-Module $module }
+}
+
 function Invoke-PreflightTests {
     $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $temporary = Join-Path ([IO.Path]::GetTempPath()) ('JobsRunnerPreflight-' + [guid]::NewGuid().ToString('N'))
@@ -68,7 +246,7 @@ function Invoke-PreflightTests {
         $env:ANDROID_SDK_ROOT = $android
         $healthyDoctor = "[✓] Flutter (Channel stable, 3.47.8)`n[✓] Android toolchain - develop for Android devices`n[!] Xcode - unavailable on Windows`n[✓] Visual Studio - develop Windows apps`n[✓] Chrome - develop for web`n[!] Connected device (no devices available)"
         $healthyScope = '{"schemaVersion":1,"complete":true,"validators":[{"title":"Android toolchain - develop for Android devices","type":"success","statusInfo":"fixture","messages":[]},{"title":"Visual Studio - develop Windows apps","type":"success","statusInfo":"fixture","messages":[]},{"title":"Chrome - develop for web","type":"success","statusInfo":"fixture","messages":[]}]}'
-        foreach ($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1', '【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
+        foreach ($relative in @('【WindowsOS】从终端运行 Flutter 项目/Scripts/Action.psm1', '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/run/Scripts/Action.psm1')) {
             $module = Import-Module (Join-Path $root $relative) -Force -PassThru -DisableNameChecking
             $paths = &$module { Get-JobsRunnerPreflightAndroidPaths }
             Assert-Preflight ($paths.Sdk -ceq $android -and $paths.Tools -ceq (Split-Path -Parent $tools)) '复用现有Android定位器且不进入修复或创建流程'
@@ -181,6 +359,8 @@ function Invoke-PreflightTests {
             Assert-Preflight ($report.base.State -ceq 'failed' -and $report.base.Detail -match 'timeout') '命令超时或执行失败保持失败状态'
             Remove-Module $module
 
+            Test-RunnerProjectRoutes (Join-Path $root $relative) $temporary
+
             # 保留真实运行编排与门禁，仅替代边界上的 SDK / 设备 / 宿主。
             foreach ($scenario in @('pass', 'base-fail', 'target-fail', 'cancel')) {
                 $module = Import-Module (Join-Path $root $relative) -Force -PassThru -DisableNameChecking
@@ -219,7 +399,7 @@ function Invoke-PreflightTests {
                 Remove-Module $module
             }
         }
-        foreach ($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1', '【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
+        foreach ($relative in @('【WindowsOS】从终端运行 Flutter 项目/Scripts/Action.psm1', '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/run/Scripts/Action.psm1')) {
             $module=Import-Module (Join-Path $root $relative) -Force -PassThru -DisableNameChecking
             $usb=@(
                 [pscustomobject]@{FriendlyName='HDC Device';InstanceId='USB\VID_12D1&PID_1101\phone-ready'},
@@ -262,29 +442,12 @@ function Invoke-PreflightTests {
             Assert-Preflight ($rows.Count-eq0) '没有HDC调试证据时不把普通华为外设冒充鸿蒙手机'
             Remove-Module $module
         }
-        foreach ($scenario in @('base-fail', 'target-fail', 'cancel')) {
-            $setup = New-Module -ScriptBlock {
-                param($Path,$Scenario)
-                . $Path
-                $script:Scenario=$Scenario; $script:GateCalls=0; $script:LaunchCalls=0; $script:DeviceCalls=0
-                function script:Select-JobsSetupChoice { if($script:Scenario-ceq'cancel'){return '仅完成环境准备，本次不运行应用'};return '实际编译安装并启动验证（推荐）' }
-                function script:Set-JobsSetupProgress { }
-                function script:Invoke-JobsSetupRunPreflight { $script:GateCalls++;if($script:Scenario-ceq'base-fail'-or$script:GateCalls-eq2){throw 'fixture preflight blocked'} }
-                function script:Select-JobsSetupDevice { $script:DeviceCalls++;return 'fixture-phone' }
-                function script:Get-JobsSetupRunArguments { return @('run','--machine') }
-                function script:Read-JobsSetupInput { return 'RUN' }
-                function script:New-JobsSetupBatchStart { $script:LaunchCalls++;throw '不应越过体检进入启动器' }
-            } -ArgumentList (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetupRun.ps1')),$scenario
-            $failed=$false
-            try { &$setup { param($Project) Invoke-JobsSetupRunVerification $Project ([pscustomobject]@{Flutter='fixture'}) 'fzf' 'android' } $project } catch { $failed=$true }
-            $counts=&$setup { @($script:GateCalls,$script:LaunchCalls,$script:DeviceCalls) }
-            Assert-Preflight ($counts[1]-eq0) '一键配置实际run不能绕过体检门禁'
-            if($scenario-ceq'base-fail'){Assert-Preflight ($failed-and$counts[0]-eq1-and$counts[2]-eq0) '一键配置基础失败时不选择设备'}
-            elseif($scenario-ceq'target-fail'){Assert-Preflight ($failed-and$counts[0]-eq2-and$counts[2]-eq1) 'RUN确认后目标复检失败仍不启动'}
-            else{Assert-Preflight (-not$failed-and$counts[0]-eq0-and$counts[2]-eq0) '只准备模式不体检运行、不选择设备、不启动应用'}
-            Remove-Module $setup
-        }
-        foreach ($relative in @('【WindowsOS】JobsFlutterRunner/Scripts/Action.psm1','【WindowsOS】JobsFlutterTools/Scripts/Actions/run/Scripts/Action.psm1')) {
+        $setupRoot=Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts'
+        $setupSource=[IO.File]::ReadAllText((Join-Path $setupRoot 'ProjectSetup.psm1'))
+        $toolsSource=[IO.File]::ReadAllText((Resolve-JobsScriptLayoutPath (Join-Path $setupRoot 'ProjectSetupRun.ps1')))
+        Assert-Preflight ($setupSource.Contains('Invoke-JobsSetupScopedDoctor') -and $setupSource -notmatch 'Invoke-JobsSetupRunVerification|run\.launch') '一键配置仅保留指定工具链检查'
+        Assert-Preflight ($toolsSource -notmatch 'Select-JobsSetupDevice|New-JobsSetupAvd|app\.started|Invoke-JobsSetupRunVerification') '项目配置不再提供设备和应用运行入口'
+        foreach ($relative in @('【WindowsOS】从终端运行 Flutter 项目/Scripts/Action.psm1','【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/run/Scripts/Action.psm1')) {
             $module=Import-Module (Join-Path $root $relative) -Force -PassThru -DisableNameChecking
             & $module {
                 $script:Rows=[Collections.Generic.List[object]]::new()
@@ -421,7 +584,7 @@ function Invoke-PreflightTests {
         $scripts=Join-Path $closure 'Scripts'
         $helper=Join-Path $scripts 'RunPreflight.ps1/RepairRunEnvironment.ps1/RepairRunEnvironment.ps1'
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $helper))
-        [IO.File]::Copy((Join-Path $root '【WindowsOS】JobsFlutterRunner/Scripts/RunPreflight.ps1/RepairRunEnvironment.ps1/RepairRunEnvironment.ps1'),$helper)
+        [IO.File]::Copy((Join-Path $root '【WindowsOS】从终端运行 Flutter 项目/Scripts/RunPreflight.ps1/RepairRunEnvironment.ps1/RepairRunEnvironment.ps1'),$helper)
         $hostPath=(Get-Process -Id $PID).Path
         $fake=@'
 . (Join-Path $PSScriptRoot 'RunPreflight.ps1/RepairRunEnvironment.ps1/RepairRunEnvironment.ps1')

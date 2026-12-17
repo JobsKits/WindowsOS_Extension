@@ -1,7 +1,7 @@
 // SDK 诊断输出隔离回归；只启动本机已有 Dart 与临时假工具。
 import 'dart:convert';
 import 'dart:io';
-import '../【WindowsOS】JobsFlutterTools/Scripts/FlutterProjectTools.dart' as tools;
+import '../【WindowsOS】Flutter开发相关辅助工具/Scripts/FlutterProjectTools.dart' as tools;
 
 Future<void> main(List<String> args) async {
   final script = Platform.script.toFilePath();

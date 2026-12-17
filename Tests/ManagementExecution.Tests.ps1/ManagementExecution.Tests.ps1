@@ -358,10 +358,11 @@ try {
         Running=$true; Pump=$timerPump; FeatureStates=@{alpha='Pending'}; Operation='Install'
         RunClocks=@{Install=(New-Object Diagnostics.Stopwatch)}
         Progress=[pscustomobject]@{Value=0;Maximum=1}; StatusLabel=[pscustomobject]@{Text=''}
+        ElapsedLabel=[pscustomobject]@{Text=''}; ElapsedValue=[pscustomobject]@{Text=''}
     }
     $timerCallback = & $panel { param($State) New-JobsManagementTimerCallback $State } $timerState
     & $timerCallback
-    Assert-Management ($timerState.StatusLabel.Text.Contains('安装用时') -and $timerState.StatusLabel.Text.Contains('0 / 1')) '真实 Timer 闭包在模块外仍能读取输出并调用私有进度函数'
+    Assert-Management ($timerState.ElapsedLabel.Text -ceq '安装用时' -and $timerState.ElapsedValue.Text -ceq '0' -and $timerState.StatusLabel.Text -ceq '安装 / 更新中；已处理 0 / 1 项（0.0%，按完成项计数）') '真实 Timer 闭包无输出时也能独立刷新页眉计时和底部进度'
     $module = @'
 function Invoke-JobsPackageChange {
     param([string]$PackagePath, [string]$Mode, [string[]]$ActionIds)
@@ -406,7 +407,7 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     $empty = Invoke-TestWorker @()
     Assert-Management ($empty.ExitCode -ne 0 -and $empty.Events.Count -eq 0) '全局计划为空时立即停止，不开始任何包'
     Write-Host 'CHECKPOINT: isolated workers completed, checking launchers'
-    foreach ($folder in Get-ChildItem $root -Directory | Where-Object { $_.Name -like '【WindowsOS】Jobs*' -and (Test-Path (Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Manage.ps1'))) }) {
+    foreach ($folder in Get-ChildItem $root -Directory | Where-Object { $_.Name -like '【WindowsOS】*' -and (Test-Path (Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Manage.ps1'))) }) {
         $vbs = Get-Content -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $folder.FullName 'Manage.vbs')) -Raw
         $cmd = Get-Content -LiteralPath (Join-Path $folder.FullName 'Manage.cmd') -Raw
         $code = @($cmd -split '\r?\n' | Where-Object { $_ -notmatch '^\s*(rem\b|::)' }) -join "`n"

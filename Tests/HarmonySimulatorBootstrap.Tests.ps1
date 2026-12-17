@@ -1,7 +1,7 @@
 ﻿# SDL 工具依赖隔离回归；不联网、不注册、不运行真实 Emulator。
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
-$module = Import-Module (Join-Path $PSScriptRoot '../【WindowsOS】JobsHarmonySimulatorCreator/Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
+$module = Import-Module (Join-Path $PSScriptRoot '../【WindowsOS】新建 Harmony 模拟器/Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
 $script:assertions = 0
 function Assert-Tools { param([bool]$Condition, [string]$Message); if (-not $Condition) { throw ('FAIL: ' + $Message) }; $script:assertions++ }
 function Assert-ToolsThrows { param([scriptblock]$Body, [string]$Pattern); $caught = ''; try { & $Body | Out-Null } catch { $caught = $_.Exception.Message }; Assert-Tools ($caught -match $Pattern) ('Expected ' + $Pattern + '; got ' + $caught) }

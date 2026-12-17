@@ -363,7 +363,7 @@ try {
     $env:GIT_CONFIG_NOSYSTEM = '1'
     Write-Fixture $temporary 'empty.gitconfig' ''
     $standalone = Join-Path $temporary 'JobsGitPuller'
-    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】JobsGitPuller') -Destination $standalone -Recurse
+    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】拉取 Git 到最新') -Destination $standalone -Recurse
     Import-Module (Join-Path $standalone 'Scripts/Common.psm1') -DisableNameChecking
     $script:git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
     $module = Import-Module (Join-Path $standalone 'Scripts/Action.psm1') -PassThru -DisableNameChecking

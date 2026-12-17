@@ -274,7 +274,7 @@ function Assert($Value,[string]$Message) { $script:count++; if (-not $Value) { t
 function Assert-Throws([scriptblock]$Body,[string]$Message) { $threw=$false;try{& $Body|Out-Null}catch{$threw=$true};Assert $threw $Message }
 function Fixture-File([string]$Path) { [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path));[IO.File]::WriteAllText($Path,'fixture') }
 [void][IO.Directory]::CreateDirectory($temp)
-$module = Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+$module = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
 $saved = & $module { Get-JobsSetupEnvironmentSnapshot @('PATH','JAVA_HOME','GRADLE_OPTS','DEVECO_STUDIO_HOME','TOOL_HOME','DEVECO_SDK_HOME','LOCALAPPDATA','ProgramFiles(x86)') }
 try {
     $project = Join-Path $temp '项目 空格'
@@ -288,6 +288,83 @@ try {
     & $module {param($p,$f,$j)Save-JobsSetupProfile $p $f $j;Save-JobsSetupProfile $p $f $null} $project $flutter $java
     $profile = & $module {param($p)Get-JobsSetupProfile $p} $project
     Assert ($profile.JavaHome -ceq 'old-android-java') 'Web 保存不会抹掉已选 Android JDK'
+
+    $webSteps=& $module {
+        param($p)
+        $flutter=[pscustomobject]@{Mode='system';FrameworkVersion='3.50.3';Flutter='fixture'}
+        function Invoke-JobsDependencyPrecache { param($p,$sdk,$platform) 'precache-'+$platform }
+        function Select-JobsSetupChoice { throw 'Web 配置不能选择浏览器或安装器' }
+        function Set-JobsSetupProgress {}
+        $runner=Import-Module (Join-Path $script:JobsLayoutProjectSetupRunRoot 'Actions/run/Scripts/Action.psm1') -PassThru -DisableNameChecking
+        try {
+            & $runner {
+                function script:Assert-JobsRunnerProjectPackages { param($p,$Flutter) 'packages-'+$Flutter }
+                function script:Invoke-JobsRunnerReadOnlyTool { throw 'Web 配置不调用浏览器诊断' }
+                function script:Assert-JobsRunnerDoctorSection { throw 'Web 配置不以 Chrome 为门禁' }
+            }
+            function Import-Module { param($Path,[switch]$PassThru,[switch]$DisableNameChecking) $runner }
+            Initialize-JobsSetupPlatform $p $flutter $null 'fzf' 'Web'
+            Invoke-JobsSetupScopedDoctor $p $flutter 'Web'
+        } finally { Remove-Module $runner }
+    } $project
+    Assert (($webSteps -join ',') -ceq 'precache-Web,packages-fixture') 'Web 配置检查实际走资源准备和工程依赖校验，不检测浏览器'
+
+    # 只替换 Flutter / VS 进程，实测空目录模板隔离、同卷移入和第二次配置的保护边界。
+    $desktop=Join-Path $temp 'Windows 桌面'
+    Fixture-File (Join-Path $desktop 'lib/main.dart')
+    [IO.File]::WriteAllText((Join-Path $desktop 'pubspec.yaml'),"name: 'fixture' # Windows")
+    $trace=New-Object 'System.Collections.Generic.List[string]'
+    $desktopSetup={
+        param($p,$calls,$mode)
+        $flutter=[pscustomobject]@{Mode='system';FrameworkVersion='3.50.3';Flutter='fixture'}
+        function Select-JobsSetupChoice {
+            param($Fzf,$Title,$Choices,[switch]$RequireConfirmation)
+            if (-not $RequireConfirmation -or $Choices -cnotcontains 'WindowsOS') { throw '未确认 WindowsOS 选项' }
+            return 'WindowsOS'
+        }
+        function Invoke-JobsSetupProcess {
+            param($File,$Arguments,$Directory,$TimeoutSeconds)
+            $calls.Add(($Arguments -join ' '))
+            if ($Arguments[0] -ceq 'create') {
+                if ($Directory -eq $p) { throw '禁止在原工程创建模板' }
+                foreach ($rel in @('windows/CMakeLists.txt','windows/runner/main.cpp','windows/runner/CMakeLists.txt','windows/flutter/CMakeLists.txt','pubspec.yaml','lib/main.dart','android/other.txt')) {
+                    if ($mode -eq 'partial' -and $rel -eq 'windows/runner/main.cpp') { continue }
+                    $item=Join-Path $Directory $rel
+                    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $item))
+                    [IO.File]::WriteAllText($item,'generated')
+                }
+                if ($mode -eq 'conflict') { [void][IO.Directory]::CreateDirectory((Join-Path $p 'windows')) }
+            }
+            [pscustomobject]@{ExitCode=0;StdOut='--[no-]windows';StdErr=''}
+        }
+        function Get-JobsSetupWindowsDesktopTools { $calls.Add('tools');[pscustomobject]@{Ready=$true;VersionText='VS fixture'} }
+        function Set-JobsSetupProgress {}
+        function Write-JobsSetupMessage {}
+        $selected=Select-JobsSetupPlatform $p 'fixture'
+        Initialize-JobsSetupPlatform $p $flutter $null 'fixture' $selected
+        Invoke-JobsSetupDependencies $p $flutter '' ''
+    }
+    $meta=Join-Path $desktop '.metadata'
+    [IO.File]::WriteAllText($meta,'project_type: plugin')
+    Assert-Throws { & $module $desktopSetup $desktop $trace } '非应用项目不创建 WindowsOS 桌面模板'
+    Assert ($trace.Count -eq 0) '非应用项目不调用 Flutter create 或 VS'
+    [IO.File]::WriteAllText($meta,'project_type: app')
+    Assert-Throws { & $module $desktopSetup $desktop $trace 'partial' } 'Windows 模板不完整时停止'
+    Assert (-not (Test-Path -LiteralPath (Join-Path $desktop 'windows'))) 'Windows 模板检查失败不留下目标目录'
+    $trace.Clear()
+    & $module $desktopSetup $desktop $trace
+    Assert (($trace -join ',') -ceq 'create --platforms=windows --no-pub --project-name fixture .,tools,precache --help,precache --windows,pub get') 'WindowsOS 仅配置指定平台、工具链、引擎与 Pub，不构建或启动'
+    Assert ([IO.File]::ReadAllText((Join-Path $desktop 'pubspec.yaml')) -ceq "name: 'fixture' # Windows" -and [IO.File]::ReadAllText((Join-Path $desktop 'lib/main.dart')) -ceq 'fixture' -and -not [IO.Directory]::Exists((Join-Path $desktop 'android'))) '只移入 windows/，原应用源码与清单保持不变'
+    $cmake=Join-Path $desktop 'windows/CMakeLists.txt'
+    [IO.File]::WriteAllText($cmake,'original')
+    $trace.Clear()
+    & $module $desktopSetup $desktop $trace
+    Assert (($trace -join ',') -ceq 'tools,precache --help,precache --windows,pub get' -and [IO.File]::ReadAllText($cmake) -ceq 'original') '复用已有 Windows 工程且不覆盖自定义 CMake'
+    [IO.Directory]::Move((Join-Path $desktop 'windows'),(Join-Path $desktop 'backup'))
+    Assert-Throws { & $module $desktopSetup $desktop $trace 'conflict' } '保留并发创建的 windows/ 目录'
+    $trace.Clear()
+    Assert-Throws { & $module $desktopSetup $desktop $trace } '已有残缺的 windows/ 目录不覆盖'
+    Assert ($trace.Count -eq 0 -and -not [IO.File]::Exists($cmake) -and [IO.Directory]::GetDirectories($desktop,'.jobs-windows-stage-*').Count -eq 0) '冲突与失败路径不遗留临时目录或写入已有工程'
 
     # 外部运行边界全用替身，Web / Windows / Ohos 不进入无关 Java 选择器。
     & $module {
@@ -303,15 +380,15 @@ try {
         function script:Select-JobsSetupJava {throw 'unexpected Java installation'}
         function script:Initialize-JobsSetupPlatform {param($p,$f,$j,$z,$t)if($null-ne$j){throw 'irrelevant Java passed'};$script:events.Add('platform')}
         function script:Invoke-JobsSetupDependencies {param($p,$f,$g)$script:events.Add('pub')}
-        function script:Invoke-JobsSetupTargetDependencies {param($p,$f,$j,$z,$t,$g)$script:events.Add('target');return ,@('build','web','--debug')}
-        function script:Get-JobsSetupReadiness {param($p,$f,$t)if($t -cne $script:platform){throw 'unscoped readiness'};[pscustomobject]@{Ready=$true}}
-        function script:Invoke-JobsSetupRunVerification {param($p,$f,$z,$t,$a)$script:events.Add('run')}
+        function script:Invoke-JobsSetupTargetDependencies {param($p,$f,$j,$z,$t,$g)$script:events.Add('target')}
+        function script:Get-JobsSetupReadiness {param($p,$f,$t)if($t -cne $script:platform){throw 'unscoped readiness'};$script:events.Add('check');[pscustomobject]@{Ready=$true}}
+        function script:Invoke-JobsSetupRunVerification {throw '配置完成后不能进入运行流程'}
     } $temp
     foreach ($platform in @('Web','Windows','Ohos')) {
         & $module {param($p)$script:platform=$p;$script:events.Clear()} $platform
         & $module {param($p)Invoke-JobsProjectSetupAction $p 'project-setup'} $project
-        $expected = if ($platform -ceq 'Ohos') { 'harmony,platform,pub,target,run' } else { 'platform,pub,target,run' }
-        Assert ((& $module {$script:events -join ','}) -ceq $expected) ($platform+' 使用选中平台的 SDK 和体检，仍完成后续流程')
+        $expected = if ($platform -ceq 'Ohos') { 'harmony,platform,pub,target,check' } else { 'platform,pub,target,check' }
+        Assert ((& $module {$script:events -join ','}) -ceq $expected) ($platform+' 使用选中平台的 SDK，检查后结束')
     }
     $originalTargets = $env:JOBS_SETUP_TARGETS
     try {
@@ -331,10 +408,10 @@ try {
         $notices = @{}
         & $module {param($p,$n)Invoke-JobsProjectSetupAction $p 'project-setup' -Notices $n} $project $notices
         Assert ($notices.Ohos -ceq '鸿蒙 SDK 已就绪，工程待适配。') '独立 SDK 结果以非致命提示交给控制台'
-        Assert ((& $module {$script:events -join ','}) -ceq 'targets.ohos running,targets.ohos attention,targets.web running,platform,pub,target,run,targets.web succeeded') '鸿蒙仅就绪 SDK 时不执行工程依赖或构建，下一平台继续'
+        Assert ((& $module {$script:events -join ','}) -ceq 'targets.ohos running,targets.ohos attention,targets.web running,platform,pub,target,check,targets.web succeeded') '鸿蒙仅就绪 SDK 时不执行工程依赖或构建，下一平台继续'
     } finally { $env:JOBS_SETUP_TARGETS = $originalTargets }
     Remove-Module $module
-    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     & $module {
         param($base)
         $script:fixture=$base;$script:managerVersion='4.5.0';$script:failEngine=$false;$script:failRepair=$false;$script:installs=0;$script:choices=0
@@ -385,7 +462,7 @@ try {
 
 
     Remove-Module $module
-    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     & $module {
         param($base)
         $script:fixture=$base;$script:calls=New-Object 'System.Collections.Generic.List[string]';$script:installedVersion=''
@@ -414,7 +491,7 @@ try {
 
 
     Remove-Module $module
-    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     & $module {
         param($base)
         $script:fixture=$base;$script:downloadCalls=0;$script:expands=0;$script:badHash=$false;$script:nodeAnswer='22.1.0';$script:nodeVersion='v22.1.0';$script:failNodeConstraint=$false
@@ -459,7 +536,7 @@ try {
     Assert ((& $module {$script:downloadCalls}) -eq 0) 'Node 选版取消不联网'
 
     Remove-Module $module
-    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     ${env:ProgramFiles(x86)}=Join-Path $temp 'ProgramFiles'
     $vs=Join-Path ${env:ProgramFiles(x86)} 'VS'
     Fixture-File (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe')
@@ -467,11 +544,19 @@ try {
     Fixture-File (Join-Path $vs 'VC/Tools/MSVC/14.40.1/bin/Hostarm64/arm64/cl.exe')
     & $module {
         param($p)
-        $script:vs=$p;$script:failCmake=$false;$script:repairCount=0;$script:completed=0
+        $script:vs=$p;$script:product='Community';$script:failCmake=$false;$script:repairCount=0;$script:completed=0
         function script:Invoke-JobsSetupProcess {
             param($File,$Arguments,$Directory,$TimeoutSeconds)
             if($File-match'cmake.exe$'){if($script:failCmake){throw 'broken CMake'};$out='cmake version 3.30.1'}
-            elseif($Arguments-contains'installationVersion'){$out='17.11.0'}else{$out=$script:vs}
+            elseif ($Arguments -contains '-requires' -and (
+                $Arguments -notcontains 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64' -or
+                $Arguments -notcontains 'Microsoft.VisualStudio.Component.VC.CMake.Project' -or
+                $Arguments -notcontains $(if ($script:product -eq 'BuildTools') { 'Microsoft.VisualStudio.Workload.VCTools' } else { 'Microsoft.VisualStudio.Workload.NativeDesktop' })
+            )) { $out='[]' }
+            else {
+                $instance=@{installationPath=$script:vs;installationVersion='17.11.0';productId=('Microsoft.VisualStudio.Product.'+$script:product)}
+                $out=ConvertTo-Json -InputObject @($instance)
+            }
             [pscustomobject]@{ExitCode=0;StdOut=$out;StdErr=''}
         }
         function script:Set-JobsSetupProgress {param($Node,$State,$Detail,$Version)if($State-ceq'done'){$script:completed++}}
@@ -486,7 +571,7 @@ try {
     $sdk=Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10'
     foreach($file in @('Include/10.0.26100.0/um/Windows.h','Include/10.0.26100.0/shared/sdkddkver.h','Include/10.0.26100.0/ucrt/stdio.h',('Lib/10.0.26100.0/um/'+$arch+'/kernel32.lib'),('Lib/10.0.26100.0/ucrt/'+$arch+'/ucrt.lib'),('bin/10.0.26100.0/'+$arch+'/rc.exe'))){Fixture-File (Join-Path $sdk $file)}
     $tools=& $module {param($p)Get-JobsSetupWindowsDesktopTools $p} $project
-    Assert ($tools.Ready -and $tools.VersionText -match '10.0.26100.0.*3.30.1') '完整 VC、SDK 头库/资源工具及真实 CMake 探针才通过'
+    Assert ($tools.Ready -and $tools.VersionText -ceq 'VS 17.11.0 / MSVC 14.40.1 / Windows SDK 10.0.26100.0 / CMake 3.30.1') '完整 VC、SDK 头库/资源工具及真实 CMake 探针才通过'
     & $module {$script:failCmake=$true}
     $tools=& $module {param($p)Get-JobsSetupWindowsDesktopTools $p} $project
     Assert (-not $tools.Ready) '存在但不能运行的 CMake 不健康'
@@ -496,7 +581,7 @@ try {
     Assert (-not $tools.Ready) 'SDK 仅有头文件和库、缺 rc.exe 也不能通过'
     Fixture-File (Join-Path $sdk ('bin/10.0.26100.0/'+$arch+'/rc.exe'))
     Fixture-File (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/setup.exe')
-    $worker=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $worker=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
     & $worker {function script:Update-JobsFvmSessionPath {}}
     & $module {
         $script:repairArguments=@()
@@ -505,11 +590,15 @@ try {
     }
     & $module {param($p,$t)Install-JobsSetupWindowsDesktopTools $p $t} $project $tools
     $arguments=@(& $module {$script:repairArguments})
+    Assert ($arguments -ccontains 'Microsoft.VisualStudio.Workload.NativeDesktop') '完整 VS 修复选择桌面 C++ 工作负载'
+    & $module { $script:product='BuildTools' }
+    $buildTools=& $module {param($p)Get-JobsSetupWindowsDesktopTools $p} $project
+    Assert ($buildTools.Ready -and $buildTools.Workload -ceq 'Microsoft.VisualStudio.Workload.VCTools') '独立 Build Tools 使用 VCTools 工作负载'
     Assert ($arguments -ccontains 'modify' -and $arguments -ccontains $vs) '已有 VS 实例通过官方 Installer modify 修复，避免 winget 已安装后直接跳过'
     Assert ($arguments -ccontains 'Microsoft.VisualStudio.Component.VC.CMake.Project' -and $arguments -ccontains 'Microsoft.VisualStudio.Component.Windows11SDK.26100') 'VS 修复命令明确补 CMake 与 Windows SDK'
 
     Remove-Module $module
-    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     foreach($name in @('oh-package.json5','hvigor/hvigor-config.json5','hvigorw.bat')){Fixture-File (Join-Path $project ('ohos/'+$name))}
     & $module {
         param($base)
@@ -531,7 +620,7 @@ try {
 
     # 从真实入口进入选择、发布与复验；下载和 FVM 由夹具替代。
     Remove-Module $module
-    $module=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+    $module=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
     $fixture = Join-Path $temp 'harmony-choice'
     [void][IO.Directory]::CreateDirectory($fixture)
     [IO.File]::WriteAllText((Join-Path $fixture 'pubspec.yaml'),"name: fixture`nenvironment:`n  sdk: '>=3.14.0 <4.0.0'`n  flutter: '>=3.50.0'`n")
@@ -718,7 +807,7 @@ try {
     }
     & $manager {param($p)$script:root=$p} $fixture
     & $harmony {param($p,$m)$script:root=$p;$script:HarmonyRepository='fixture';$script:HarmonyManager=$m} $fixture $manager
-    $installer=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking -Force
+    $installer=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking -Force
     $tag=@{Ref='3.50.0+ohos-1.0.0';TagObject='object';Commit='commit';Version='custom_fixture'}
     foreach ($mode in @('ready','broken','absent','cancel')) {
         & $manager {param($m)$script:mode=$m} $mode
@@ -734,7 +823,7 @@ try {
         Assert ([string]::Equals($cacheBefore,[Environment]::GetEnvironmentVariable('FVM_CACHE_PATH','Process'),[StringComparison]::Ordinal)) '退出恢复原进程 FVM 缓存设置'
     }
     $module=$installer
-    $reader=Import-Module (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Actions/sdk-version/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $reader=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/sdk-version/Scripts/Action.psm1') -PassThru -DisableNameChecking
     foreach ($case in @(
         @('>=3.50.0','3.50.0-ohos-1.0.0',$false),
         @('>=3.50.0','3.50.0+ohos-1.0.0',$true),

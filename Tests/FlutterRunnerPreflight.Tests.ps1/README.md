@@ -18,7 +18,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-以临时工程、SDK 文件和假工具验证独立及聚合运行器；不联网、不安装 SDK、不创建真实设备、不注册菜单或运行用户工程。
+以临时工程、SDK 文件和假工具验证独立及聚合运行器，并核对项目配置不再进入应用启动流程。不联网、不安装 SDK、不创建真实设备、不注册菜单或运行用户工程。
 
 ## 一、<span id="usage">运行与覆盖</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -27,6 +27,8 @@
 ```powershell
 pwsh -NoProfile -File ./FlutterRunnerPreflight.Tests.ps1
 ```
+
+双版本夹具在独立和聚合入口模拟 `stable launcher` 与 `ohos launcher`，核对普通设备、鸿蒙真机、USB 诊断项、虚拟设备、返回重选、中文 Demo 映射、主工程绑定和会话保持。另测同名文件但包名不匹配、启动器失败、无效 JSON、返回原目录、约束不匹配与平台体检失败。测试替换了 Ruby 进程和设备边界。还覆盖 `JobsRefreshByPub/example` 的两个中文目录入口及 `JobsRunnersByPub/example` 的 `lib/main.dart`，核对 `--package`、共享普通版 SDK、鸿蒙示例目录和入口映射。缺失专版清单、主工程身份改变或刷新示例未点选具体文件时，验证不会误走主工程。
 
 覆盖 HDC 目标 / 原生 USB 证据、可运行目标去重、无 HDC 工具仍可见、授权未就绪、HDC 超时、普通华为外设 / ADB / 非 USB / 断开记录排除，以及三端状态、iOS 不适用、普通 SDK 无 HAP、缺少 HDC / 鸿蒙清单 / 插件适配、doctor 警告和畸形输出、版本不符、超时、健康目标与其它平台失败并存、取消、目标复检失败，以及运行前失败时缓存准备和应用启动均不执行。已有分组回归继续验证创建及精确设备承接。
 

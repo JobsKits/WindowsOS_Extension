@@ -308,12 +308,13 @@ function Write-Fixture { param([string]$Path, [string]$Text) [void][IO.Directory
 try {
     $env:LOCALAPPDATA = Join-Path $temp 'LocalData'
     foreach ($name in @('JobsFlutterRunner', 'JobsFlutterTools')) {
+        $folder = @{JobsFlutterRunner='【WindowsOS】从终端运行 Flutter 项目'; JobsFlutterTools='【WindowsOS】Flutter开发相关辅助工具'}[$name]
         $package = Join-Path $temp ('Sources/' + $name)
-        $manifest = Get-Content -LiteralPath (Join-Path $root ('【WindowsOS】' + $name + '/Extension.json')) -Raw -Encoding UTF8 | ConvertFrom-Json
+        $manifest = Get-Content -LiteralPath (Join-Path $root ($folder + '/Extension.json')) -Raw -Encoding UTF8 | ConvertFrom-Json
         Write-Fixture (Join-Path $package 'Extension.json') ($manifest | ConvertTo-Json -Depth 8)
-        Write-Fixture (Join-Path $package 'Scripts/PackageInstaller.psm1') (Get-Content -LiteralPath (Join-Path $root ('【WindowsOS】' + $name + '/Scripts/PackageInstaller.psm1')) -Raw -Encoding UTF8)
+        Write-Fixture (Join-Path $package 'Scripts/PackageInstaller.psm1') (Get-Content -LiteralPath (Join-Path $root ($folder + '/Scripts/PackageInstaller.psm1')) -Raw -Encoding UTF8)
         if ($name -eq 'JobsFlutterTools') {
-            Write-Fixture (Join-Path $package 'Scripts/FeatureActions.psm1') (Get-Content -LiteralPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/FeatureActions.psm1') -Raw -Encoding UTF8)
+            Write-Fixture (Join-Path $package 'Scripts/FeatureActions.psm1') (Get-Content -LiteralPath (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/FeatureActions.psm1') -Raw -Encoding UTF8)
         }
         $module = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -Force -DisableNameChecking
         $modules += $module
@@ -365,7 +366,7 @@ param($SourceRoot, $OutputRoot)
         }
     }
     # 执行联合包真实 C# 构建尾段，仅把 csc 换成临时假编译器；检查 OutputRoot 写入边界。
-    $buildText = Get-Content -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】JobsFlutterTools/Scripts/Build.ps1')) -Raw -Encoding UTF8
+    $buildText = Get-Content -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Build.ps1')) -Raw -Encoding UTF8
     $bodyStart = $buildText.IndexOf('# BEGIN JOBS_TERMINAL_STYLE_ORIGINAL_BODY')
     $bodyEnd = $buildText.LastIndexOf('# END JOBS_TERMINAL_STYLE_ORIGINAL_BODY')
     Assert-Runtime ($bodyStart -ge 0 -and $bodyEnd -gt $bodyStart) '联合包构建正文具有可隔离的明确边界'

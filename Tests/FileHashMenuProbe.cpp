@@ -12,7 +12,7 @@ constexpr DWORD FILE_ATTRIBUTE_DEVICE = 0x40;
 static DWORD attributes = 0;
 static unsigned probes = 0;
 static DWORD GetFileAttributesW(const wchar_t*) { ++probes; return attributes; }
-#include "../【WindowsOS】JobsFileHasher/Scripts/FileHashTarget.h"
+#include "../【WindowsOS】查看文件指纹 Hash（SHA-256）/Scripts/FileHashTarget.h"
 int main() {
     using namespace JobsFileHash;
     unsigned count = 0;
