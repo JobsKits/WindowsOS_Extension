@@ -27,6 +27,8 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。推送前还须核对目标并输入全大写 `YES`。
+
 **最低支持系统：Windows 10 64 位（x64）。** 这是当前最低支持目标；具体最低 build 尚未锁定，完整实机兼容性仍待验证。最低基线不等于所有功能已经实测通过。
 
 **右键功能：空白 Commit 并 Push。** 在确认工作树和推送目标后，为当前 [**Git**](https://git-scm.com/) 分支创建空白提交并推送。

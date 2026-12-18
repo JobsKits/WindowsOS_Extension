@@ -509,12 +509,19 @@ function Invoke-JobsAndroidRepair {
     param([switch]$Check, [string]$Serial, [string]$AppId, [ValidateRange(1, 1048576)][int]$ThresholdMB = 800, [string]$TargetDataSize = '8G')
     [void](ConvertTo-JobsRepairSize $TargetDataSize)
     if ($AppId -and $AppId -cnotmatch '^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$') { throw 'AppId 必须是精确包名。' }
-    Write-Host ('Jobs Android 模拟器检测与修复 · 来源：' + $PSScriptRoot) -ForegroundColor Cyan
-    Write-Host ('用途：检查 INSTALL_FAILED_INSUFFICIENT_STORAGE；仅正在运行的本机 Android Emulator。' + [Environment]::NewLine +
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
+    Write-Host @introStyle ('Jobs Android 模拟器检测与修复 · 来源：' + $PSScriptRoot)
+    Write-Host @introStyle ('用途：检查 INSTALL_FAILED_INSUFFICIENT_STORAGE；仅正在运行的本机 Android Emulator。' + [Environment]::NewLine +
         '影响：默认恢复所选模拟器安装位置为自动，并复测 /data；可选编译缓存重置、单一精确包名卸载、完整备份后调整 AVD 配置并冷启动。' + [Environment]::NewLine +
         '危险行为另需精确 YES；不操作真机、不自动卸载内置应用、不执行 wipe-data、不安装工具、不修改代理或全局环境。' + [Environment]::NewLine +
         '阈值：' + $ThresholdMB + ' MB；扩容目标：' + $TargetDataSize + '；日志：' + (Join-Path (Get-JobsInstallRoot) 'logs'))
-    if (-not $Check -and (Read-JobsRepairInput '直接回车授权开始，任意非空输入取消').Length -gt 0) { throw '已取消。' }
+    if (-not $Check) {
+        do {
+            $introAnswer = Read-JobsRepairInput '按回车继续，Ctrl+C 取消'
+            if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
+        } until ($introAnswer.Length -eq 0)
+    }
     $adb = Get-JobsRepairTool 'adb'
     $devices = @(Get-JobsRepairDevices $adb)
     if ($Serial) {

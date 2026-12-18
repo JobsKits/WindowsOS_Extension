@@ -475,6 +475,7 @@ function Invoke-JobsGitAction {
         if (-not $git) { throw '需要 Git for Windows；请先安装 Git，再运行本功能。' }
         $probe = Invoke-JobsPullGit $git $Directory @('rev-parse', '--is-inside-work-tree') -AllowFailure
         if ($probe.ExitCode -ne 0 -or $probe.StdOut.Trim() -ne 'true') { return }
+        if (-not (Confirm-JobsScriptStart @('拉取当前分支的上游更新', '执行 fetch 和 merge。未提交改动需另行确认保护，冲突时可选择恢复。'))) { return }
         $Directory = Assert-JobsOrdinaryDirectory (Get-JobsPullValue $git $Directory @('rev-parse', '--show-toplevel'))
         $common = Get-JobsPullValue $git $Directory @('rev-parse', '--git-common-dir')
         if (-not [IO.Path]::IsPathRooted($common)) { $common = Join-Path $Directory $common }
@@ -564,6 +565,18 @@ function Invoke-JobsGitAction {
         if ($null -ne $lock) { $lock.Dispose() }
         foreach ($name in $names) { if ($null -eq $environment[$name]) { Remove-Item -LiteralPath ('Env:' + $name) -ErrorAction SilentlyContinue } else { [Environment]::SetEnvironmentVariable($name, $environment[$name], 'Process') } }
     }
+}
+
+# 仅交互入口确认一次，后台任务和业务选择不重复等待。
+function Confirm-JobsScriptStart {
+    param([string[]]$Lines)
+    foreach ($line in $Lines) { Write-JobsEnterChoiceText $line -ForegroundColor Green }
+    do {
+        Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
 }
 
 function Invoke-JobsFeature {

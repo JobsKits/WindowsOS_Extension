@@ -63,7 +63,7 @@ SDK 按 `ANDROID_HOME`、`ANDROID_SDK_ROOT`、当前用户 `LOCALAPPDATA/Android
 
 ## 二、<span id="workflow">创建与启动流程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-1、从桌面空白右键或 `Run.cmd/Run.cmd` 进入 CMD，首屏说明来源、目标、依赖自动下载 / 修复和数据保留边界。直接回车开始，任意非空输入取消；随后自动体检并补齐 SDK 根目录、Java、Command-Line Tools、Emulator 与 ADB，健康工具复用。
+1、从桌面空白右键或 `Run.cmd/Run.cmd` 进入 CMD，首屏说明来源、目标、依赖自动下载 / 修复和数据保留边界。空回车开始，非空输入重新等待；随后自动体检并补齐 SDK 根目录、Java、Command-Line Tools、Emulator 与 ADB，健康工具复用。
 
 2、桌面右键直接进入新建流程；独立 `Run.cmd/Run.cmd` 可以选择“新建 Android 模拟器”或“启动已有 Android 模拟器”。编号列表回车采用第一项，`q` 取消。EOF 会停止，不能被当作默认回车。
 

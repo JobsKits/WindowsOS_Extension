@@ -210,13 +210,13 @@ Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
 function Write-JobsWorkerMessage {
-    param([string]$Message, [switch]$AuditOnly, [switch]$Success)
+    param([string]$Message, [switch]$AuditOnly, [switch]$Success, [switch]$Intro)
     $safe = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
     $safe = $safe -replace '(?im)(authorization\s*[:=]\s*)[^\r\n]+', '$1[已省略]'
     $safe = $safe -replace '(?im)((?:access[_-]?token|authorization|password|secret)\s*[:=]\s*)\S+', '$1[已省略]'
     if (-not $AuditOnly) {
-        if ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+        if ($Success -or $Intro) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
         else { Write-Host $safe }
     }
     Write-JobsLog $safe
@@ -270,6 +270,15 @@ function Invoke-JobsFlutterProcess {
     if ($result.ExitCode -ne 0) { throw "Flutter 操作失败（退出码 $($result.ExitCode)）。" }
 }
 
+function Read-JobsPubGetConsent {
+    do {
+        Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFlutterAction {
     param([string]$Directory)
     $pubspec = Join-Path $Directory 'pubspec.yaml'
@@ -278,6 +287,10 @@ function Invoke-JobsFlutterAction {
     if ((Get-Content -LiteralPath $pubspec -Raw -Encoding UTF8) -notmatch '(?m)^\s+sdk\s*:\s*flutter\s*(?:#.*)?$') {
         throw '当前同层 pubspec.yaml 未声明 sdk: flutter。'
     }
+    Write-JobsWorkerMessage "Flutter 安装依赖 · $Directory" -Intro
+    Write-JobsWorkerMessage '仅使用项目 FVM。执行 flutter pub get，可能联网并更新 pubspec.lock 和 .dart_tool。' -Intro
+    if (-not (Read-JobsPubGetConsent)) { throw '输入已结束，未执行 flutter pub get。' }
+    [void](Assert-JobsOrdinaryDirectory $Directory)
     $fvm = Join-Path $Directory '.fvm\flutter_sdk\bin\flutter.bat'
     if (Test-Path -LiteralPath $fvm -PathType Leaf) { $flutter = $fvm }
     else { throw '项目 FVM SDK 缺失；不会回退全局 Flutter。' }
@@ -288,8 +301,6 @@ function Invoke-JobsFlutterAction {
     }
     Write-JobsWorkerMessage "Flutter SDK：$flutter"
     Invoke-JobsFlutterProcess $flutter @('--version') $Directory
-    Write-JobsWorkerMessage "即将在此目录安装/更新 pubspec 依赖：$Directory"
-    if ((Read-JobsEnterChoiceHost '按回车执行 flutter pub get；输入任意字符取消') -ne '') { throw '已取消。' }
     [void](Assert-JobsOrdinaryDirectory $Directory)
     Invoke-JobsFlutterProcess $flutter @('pub', 'get') $Directory 900
     Write-JobsWorkerMessage 'Flutter 依赖处理完成。' -Success

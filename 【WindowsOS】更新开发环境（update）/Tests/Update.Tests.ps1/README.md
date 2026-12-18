@@ -31,6 +31,7 @@ powershell.exe -NoProfile -NonInteractive -File ".\Update.Tests.ps1"
 
 ## 二、<span id="scope">检查范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
+- 首屏绿色标题、正文及复位，重定向输入停止升级。
 - 单行进度、窄终端、真实下载量、暂停输出期间的指示符、末行无换行、日志脱敏和控制符隔离。
 - 子进程双流读取、模拟成功退出码与明确错误冲突、取消停止、警告保留。
 - WinGet 精确 ID、锁定与锁定查询失败、复查版本不符、非目标应用跳过。验证退出码数字着色与纯文本日志。

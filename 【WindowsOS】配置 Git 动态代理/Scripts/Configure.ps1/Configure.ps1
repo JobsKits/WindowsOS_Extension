@@ -428,11 +428,18 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $interactiveMenu=($Mode -eq 'Menu')
 try {
-    Write-Host 'Jobs Git 动态代理配置' -ForegroundColor Red
-    Write-Host '系统代理可达优先、不可达再直连。推送可等待线路恢复后执行一次，Ctrl+C 取消等待。所选代理只传给本次 Git 及其子进程，退出即撤回。'
-    Write-Host '仅当前用户 PATH 与专用运行态；精确备份、并发修改停止。Ctrl+C 取消；日志位于用户 LocalAppData 的 JobsGitNetworkStrategy。'
+    Write-JobsEnterChoiceText 'Git 动态代理配置' -ForegroundColor Green
+    Write-JobsEnterChoiceText '安装会备份并修改用户 PATH 和专用运行文件。Git 优先尝试系统代理，代理不可用时直连。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '代理仅用于本次 Git 进程及子进程，可从菜单恢复。日志在 LocalAppData 下的 JobsGitNetworkStrategy。' -ForegroundColor Green
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or $PSVersionTable.PSEdition -ne 'Desktop') { throw '请在 Windows PowerShell 5.1 通过本包 CMD 入口运行。' }
     if ($Mode -in @('Menu','Restore') -and [Console]::IsInputRedirected) { throw '当前没有交互终端；未修改配置。' }
+    if ($Mode -in @('Menu','Restore')) {
+        do {
+            Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
+            $answer = [Console]::ReadLine()
+            if ($null -eq $answer) { return }
+        } until ($answer.Length -eq 0)
+    }
     if ($Mode -eq 'Menu') {
         $choice=Read-JobsEnterChoiceHost '回车配置；C 检查；R 恢复；其它取消'
         switch ($choice.ToUpperInvariant()) {

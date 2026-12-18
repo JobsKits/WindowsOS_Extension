@@ -702,39 +702,22 @@ $selectorHead.AutoEllipsis = $true
 $selectorHead.Font = New-Object Drawing.Font($form.Font.FontFamily,10,[Drawing.FontStyle]::Bold)
 $selectorHead.FlatStyle='Flat'
 $selectorHead.FlatAppearance.BorderSize=0
-$selectorHead.Padding=New-Object Windows.Forms.Padding(28,0,36,0)
+$selectorHead.Padding=New-Object Windows.Forms.Padding(10,0,36,0)
 $selectorHead.Cursor=[Windows.Forms.Cursors]::Hand
-$script:expanded = $true
 $selectorHead.Add_Paint({
     param($button,$paint)
     $g=$paint.Graphics
     $g.SmoothingMode='AntiAlias'
-    $x=[int]($button.Padding.Left/2)
     $y=[int]($button.Height/2)
-    $points=if ($script:expanded) {
-        [Drawing.Point]::new($x-5,$y-2)
-        [Drawing.Point]::new($x+5,$y-2)
-        [Drawing.Point]::new($x,$y+4)
-    } else {
-        [Drawing.Point]::new($x-2,$y-5)
-        [Drawing.Point]::new($x-2,$y+5)
-        [Drawing.Point]::new($x+4,$y)
-    }
-    $triangle=[Drawing.SolidBrush]::new($button.ForeColor)
-    $edge=[Drawing.Pen]::new($button.ForeColor,[single]2)
-    $edge.LineJoin='Round'
     $badge=[Drawing.Rectangle]::new($button.Width-29,$y-10,20,20)
     $brush=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(30,$button.ForeColor))
     try {
-        $g.FillPolygon($triangle,[Drawing.Point[]]$points)
-        $g.DrawPolygon($edge,[Drawing.Point[]]$points)
         $g.FillEllipse($brush,$badge)
         [Windows.Forms.TextRenderer]::DrawText($g,[string]$button.Tag,$button.Font,$badge,$button.ForeColor,
             [Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPadding,SingleLine')
-    } finally { $triangle.Dispose(); $edge.Dispose(); $brush.Dispose() }
+    } finally { $brush.Dispose() }
 })
-$updateSelector = {
-    $selectorHead.Tag=@($targetChecks.Values | Where-Object Checked).Count
+$layoutSelector = {
     $selectorHead.Text=Get-JobsSetupText platforms $script:language
     $titleWidth=[Windows.Forms.TextRenderer]::MeasureText($selectorHead.Text,$selectorHead.Font).Width
     $allowed=$selector.Width-$selector.Padding.Horizontal-$selectorHead.Margin.Horizontal-[Windows.Forms.SystemInformation]::VerticalScrollBarWidth
@@ -742,17 +725,40 @@ $updateSelector = {
     $bounds=[Drawing.Size]::new($selectorHead.Width-$selectorHead.Padding.Horizontal-8,0)
     $wrapped=[Windows.Forms.TextRenderer]::MeasureText($selectorHead.Text,$selectorHead.Font,$bounds,[Windows.Forms.TextFormatFlags]'WordBreak,NoPrefix')
     $selectorHead.Height=[Math]::Max(34,$wrapped.Height+10)
+}
+# 已锁定的平台仍计入徽标，批量选择只操作可编辑项。
+$getSelectorState = {
+    $editable=@($targetChecks.Values | Where-Object Enabled)
+    @{
+        Editable=$editable
+        SelectAll=@($editable | Where-Object Checked).Count -lt $editable.Count
+        SelectedCount=@($targetChecks.Values | Where-Object Checked).Count
+    }
+}
+$updateSelector = {
+    $selection=& $getSelectorState
+    $selectorHead.Tag=$selection.SelectedCount
+    $selectorHead.Enabled=$selection.Editable.Count -gt 0
     $selectorHead.AccessibleName=$selectorHead.Text+' ('+$selectorHead.Tag+')'
-    $toolTips.SetToolTip($selectorHead,$selectorHead.AccessibleName)
+    $selectorHead.AccessibleDescription=if (-not $selectorHead.Enabled) { '' }
+        elseif ($selection.SelectAll) { Get-JobsSetupText selectAllPlatforms $script:language }
+        else { Get-JobsSetupText deselectAllPlatforms $script:language }
+    $toolTips.SetToolTip($selectorHead,$selectorHead.AccessibleDescription)
     $selectorHead.Invalidate()
 }
-$setSelectorExpanded={
-    param([bool]$expanded)
-    $script:expanded=$expanded
-    foreach ($check in $targetChecks.Values) { $check.Visible=$expanded }
-    & $updateSelector
-}
-$selectorHead.Add_Click({ & $setSelectorExpanded (-not $script:expanded) })
+$script:changingTargets=$false
+$selectorHead.Add_Click({
+    $selection=& $getSelectorState
+    if (-not $selection.Editable.Count) { return }
+    $script:changingTargets=$true
+    try {
+        foreach ($check in $selection.Editable) { $check.Checked=$selection.SelectAll }
+    } finally {
+        $script:changingTargets=$false
+        & $updateSelector
+        & $showSelectedRows
+    }
+})
 $selector.Controls.Add($selectorHead)
 $targetChecks = [ordered]@{}
 foreach ($targetId in @('Android','iOS','Web','Windows','macOS','Linux','Ohos')) {
@@ -895,7 +901,9 @@ $updatePower = {
     $powerHost.Invalidate()
 }
 foreach ($check in $targetChecks.Values) {
+    $check.Add_EnabledChanged({ & $updateSelector })
     $check.Add_CheckedChanged({
+        if ($script:changingTargets) { return }
         & $updateSelector
         & $showSelectedRows
     })
@@ -1661,6 +1669,7 @@ $applyStyle = {
     $title.Text=Get-JobsSetupText title $lang
     $form.Text=$title.Text
     & $placeControls
+    & $layoutSelector
     & $updateSelector
     & $updateProject
     & $updatePower
@@ -1873,7 +1882,6 @@ $startButton.Add_Click({
  $chosen=@($targetChecks.Values | Where-Object Checked | ForEach-Object { $_.Tag })
  $script:runStart=Get-JobsSetupClockTime $clock ([DateTimeOffset]::Now)
  $script:runStarted=$true
- & $setSelectorExpanded $true
  & $showSelectedRows
  & $updatePower
  $status.Text=Get-JobsSetupText terminal $script:language

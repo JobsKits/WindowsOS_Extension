@@ -416,12 +416,14 @@ function Find-JobsImporterDart {
 }
 
 function Show-JobsImporterIntro {
-    Write-Host 'Jobs · 导入 Flutter 第三方依赖' -ForegroundColor Red
-    Write-Host '1、输入或拖入本工具导出的完整依赖目录（包含 manifest.json、pubspec.yaml、pubspec.lock、packages/）。' -ForegroundColor Blue
-    Write-Host '2、先完整校验清单、包名、版本、文件与当前项目；通过后显示计划，精确输入 YES 才写入。' -ForegroundColor Blue
-    Write-Host '3、源码原样复制到当前项目 vendor/flutter_dependencies/ 的独立目录，并备份、增量合并 pubspec_overrides.yaml。已有同名覆盖冲突时停止。' -ForegroundColor Blue
-    Write-Host '4、不联网、不运行依赖源码、不自动 pub get、不修改全局缓存或 SDK。当前仅支持独立 Flutter 项目，Pub workspace 根和成员均暂不支持。' -ForegroundColor Blue
-    Write-Host '日志在本功能安装目录的 logs/import-*.log；运行时显示精确位置。路径留空会继续询问，按 Ctrl+C 或输入结束取消。'
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
+    Write-Host @introStyle 'Jobs · 导入 Flutter 第三方依赖'
+    Write-Host @introStyle '1、输入或拖入本工具导出的完整依赖目录（包含 manifest.json、pubspec.yaml、pubspec.lock、packages/）。'
+    Write-Host @introStyle '2、先完整校验清单、包名、版本、文件与当前项目；通过后显示计划，精确输入 YES 才写入。'
+    Write-Host @introStyle '3、源码原样复制到当前项目 vendor/flutter_dependencies/ 的独立目录，并备份、增量合并 pubspec_overrides.yaml。已有同名覆盖冲突时停止。'
+    Write-Host @introStyle '4、不联网、不运行依赖源码、不自动 pub get、不修改全局缓存或 SDK。当前仅支持独立 Flutter 项目，Pub workspace 根和成员均暂不支持。'
+    Write-Host @introStyle '日志在本功能安装目录的 logs/import-*.log；运行时显示精确位置。路径留空会继续询问，按 Ctrl+C 或输入结束取消。'
 }
 
 function Assert-JobsImporterSource {

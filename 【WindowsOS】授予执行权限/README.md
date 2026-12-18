@@ -25,7 +25,7 @@
 
 > **最低支持系统：Windows 10 x64。** Windows 5.1 / MSVC / Explorer 与实际 NTFS ACL 行为仍须目标机验收；不声明已验证最低 build。
 
-单选普通文件且当前用户没有 `ExecuteFile` 权限时，右键显示“**➕ 添加执行权限**”。在独立终端核对路径并输入精确 `YES` 后，通过 [**Windows 文件 ACL**](https://learn.microsoft.com/en-us/dotnet/api/system.security.accesscontrol.filesystemrights) 修改该权限，无需运行所选文件。
+单选普通文件且当前用户没有 `ExecuteFile` 权限时，右键显示“**➕ 添加执行权限**”。在独立终端阅读绿色自述，按回车后核对路径并输入精确 `YES` 才会通过 [**Windows 文件 ACL**](https://learn.microsoft.com/en-us/dotnet/api/system.security.accesscontrol.filesystemrights) 修改该权限，无需运行所选文件。
 
 
 **面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
@@ -57,7 +57,7 @@
 
 双击 [Manage.cmd](./Manage.cmd)，在同一面板选择安装 / 更新或卸载；在[总面板](../README.md)可分别勾选两个包。每个包可单独复制安装，不依赖另一个包的运行代码。安装用现有 MSVC / Windows SDK 编译单文件原生菜单并按当前用户注册。
 
-独立入口传入一个文件，终端会显示范围、快照位置并要求 `YES`；取消或 EOF 不改权限。
+独立入口传入一个文件。首屏显示目标、权限范围和快照位置，空回车后进入授权。输入文字或空格会重新等待，`Ctrl+C`、输入结束或重定向输入时不改权限。只在授权提示中输入大写 `YES` 才会修改。
 
 ```powershell
 .\Run.cmd -Target "C:\研发目录\example.exe"

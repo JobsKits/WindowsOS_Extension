@@ -27,6 +27,14 @@ $folder = Join-Path ([IO.Path]::GetTempPath()) ('Jobs 更新 [test] ' + [Guid]::
 try {
     $script:LogFile = Join-Path $folder 'test.log'
     $script:Color = $true
+    $title = [string](Write-UpdateMessage '更新开发环境' Title 6>&1)
+    $body = [string](Write-UpdateMessage '范围' Intro 6>&1)
+    Assert-UpdateTest ($title -match '\x1b\[1;32m更新开发环境\x1b\[0m' -and $body -match '\x1b\[0;32m范围\x1b\[0m') '启动自述标题和正文使用绿色，逐行复位'
+    if ([Console]::IsInputRedirected) {
+        $cancelled = $false
+        try { Confirm-EnvironmentUpdate $script:LogFile } catch [OperationCanceledException] { $cancelled = $true }
+        Assert-UpdateTest $cancelled '重定向不授权升级'
+    }
     $paint = [string](Write-UpdateMessage '退出码 0，Exit code: -1，退出码：130。' 6>&1)
     $script:Color = $false
     Assert-UpdateTest ($paint -match '\x1b\[1;32m0\x1b\[0m' -and $paint -match '\x1b\[1;31m-1\x1b\[0m' -and $paint -match '\x1b\[1;31m130\x1b\[0m') '数字 0 绿色、非 0 红色'

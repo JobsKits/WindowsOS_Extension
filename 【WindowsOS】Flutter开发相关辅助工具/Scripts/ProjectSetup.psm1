@@ -582,7 +582,13 @@ function Invoke-JobsSetupProcessOnce {
     if ($result.StdErr) { Write-JobsSetupMessage $result.StdErr.TrimEnd() -AuditOnly:([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) }
     if ($result.ExitCode -ne 0 -and -not $AllowInstallerExitCodes) {
         $failure = New-Object System.InvalidOperationException ('工具失败：{0}，退出码 {1}' -f $File, $result.ExitCode)
-        $failure.Data['NetworkFailure'] = Test-JobsSetupNetworkFailure ($result.StdOut + $result.StdErr)
+        if ($Arguments.Count -and $Arguments[0] -ceq 'help') {
+            $detail = $result.StdOut + "`n" + $result.StdErr
+            if ($result.ExitCode -in @(129,130,137,143,1223,-1073741510) -or $detail -match 'Build cancell?ed|已取消') {
+                throw [OperationCanceledException]::new('已取消 Gradle 插件解析，退出码 ' + $result.ExitCode)
+            }
+            $failure.Data['NetworkFailure'] = Test-JobsSetupNetworkFailure $detail
+        }
         throw $failure
     }
     return $result
@@ -614,10 +620,17 @@ function Invoke-JobsSetupBatch {
     param($Start, [int]$TimeoutSeconds)
     return Invoke-JobsSetupLiveProcess $Start $TimeoutSeconds
 }
-# 仅短暂网络故障允许重试，认证、权限和证书错误直接保留现场。
+# Gradle 常把对端断连也包装为 SSLHandshakeException，优先排除需要人工处理的错误。
 function Test-JobsSetupNetworkFailure {
     param([string]$Text)
-    return $Text -notmatch '401|403|Unauthorized|Forbidden|Authentication|PKIX|certificate|SSLHandshake|权限|证书' -and $Text -match 'timed? out|timeout|Could not GET|Could not HEAD|Connection reset|connection refused|UnknownHost|resolve host|超时'
+    if ($Text -match 'cancelled|canceled|已取消|Unauthorized|Forbidden|Authentication failed|credentials|PKIX|certificate|CertPath|trust anchor|hostname verification|handshake_failure|protocol_version|权限|证书' -or
+        $Text -match '(?:HTTP[\d./]*|status(?: code)?|response code)\s*[:=]?\s*4(?!08|29)\d\d\b|\b404 Not Found|Could not find |version.+(?:not found|does not exist)|incompatible (?:version|class|plugin|Java|Kotlin)|requires Java|Unsupported class file|Compilation failed|syntax error|access denied|permission denied|read-only file system|no space left|disk.+full|verification failed|checksum mismatch|磁盘空间不足') { return $false }
+    $requests = [regex]::Matches($Text,'(?i)Could not (?:GET|HEAD|get resource)\s+[''"]?(https?://[^\s''"]+)')
+    if (-not $requests.Count) { return $false }
+    foreach ($request in $requests) {
+        if ($request.Groups[1].Value -notmatch '^https://(?:(?:repo\.maven\.apache\.org|repo1\.maven\.org)/maven2/|dl\.google\.com/(?:dl/)?android/maven2/|maven\.google\.com/|plugins\.gradle\.org/m2/|maven\.aliyun\.com/repository/(?:google|public|gradle-plugin)/)') { return $false }
+    }
+    return $Text -match 'Remote host terminated the handshake|Connection (?:reset|refused|timed out)|(?:read|connect) timed? out|SocketTimeoutException|UnknownHostException|Could not resolve host|Temporary failure in name resolution|Network is unreachable|(?:HTTP[\d./]*|status(?: code)?)\s*[:=]?\s*(?:408|429|500|502|503|504)\b|连接超时'
 }
 # 验证目标是普通目录，避免配置/归档写入穿过链接。
 function Assert-JobsSetupDirectory {
@@ -1090,14 +1103,19 @@ function Publish-JobsSetupWrapperZip {
         if ($lock) { $lock.Dispose() }
     }
 }
+$script:SetupMavenMode = 'official'
+$script:SetupMavenMirror = $false
+$script:SetupGradleSpec = $null
 # 官方失败可切换官方备用及用户已选择的腾讯镜像，摘要始终取项目或官方。
 function Install-JobsSetupGradle {
     param([string]$Project, $Java, [string]$Fzf)
     $spec = Get-JobsSetupGradleSpec $Project
     Assert-JobsSetupCompatibility $spec.Version $Java.Major $spec.Agp
-    $choice = Select-JobsSetupChoice $Fzf 'Gradle 下载线路' @('自动（大陆优先腾讯，境外或地区未知只用官方线路）','官方 + 官方备用','官方 + 官方备用 + 腾讯分发/阿里云插件镜像回退')
-    $JobsAutoGradle = $choice -match '^自动'
-    $script:SetupMavenFallback = $choice -match '阿里云插件'
+    $choice = Select-JobsSetupChoice $Fzf 'Gradle 下载线路' @('自动（大陆优先腾讯分发和阿里云插件镜像，境外或地区未知只用官方线路）','官方 + 官方备用','官方 + 官方备用 + 腾讯分发/阿里云插件镜像回退')
+    $script:SetupMavenMode = if ($choice -match '^自动') { 'auto' }
+        elseif ($choice -match '阿里云插件镜像回退') { 'fallback' }
+        else { 'official' }
+    $script:SetupMavenMirror = $false
     $cache = Join-Path (Get-JobsInstallRoot) ('toolchains/gradle/' + $spec.Name.Replace('.zip',''))
     Assert-JobsSetupDirectory $cache
     [void][IO.Directory]::CreateDirectory($cache)
@@ -1110,9 +1128,9 @@ function Install-JobsSetupGradle {
     }
     $zip = Join-Path $cache $spec.Name
     $urls = @($spec.Url, ('https://downloads.gradle.org/distributions/' + $spec.Name), ('https://services.gradle.org/distributions/' + $spec.Name)) | Select-Object -Unique
-    if ($script:SetupMavenFallback) { $urls += 'https://mirrors.cloud.tencent.com/gradle/' + $spec.Name }
+    if ($script:SetupMavenMode -ceq 'fallback') { $urls += 'https://mirrors.cloud.tencent.com/gradle/' + $spec.Name }
     if (-not [IO.File]::Exists($zip) -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $checksum) {
-        [void](Receive-JobsSetupFile $urls $zip 900 -Sha256 $checksum -AutoGradle:$JobsAutoGradle)
+        [void](Receive-JobsSetupFile $urls $zip 900 -Sha256 $checksum -AutoGradle:($script:SetupMavenMode -ceq 'auto'))
     }
     if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $checksum) { throw 'Gradle 分发 SHA-256 校验失败，未执行。' }
     $gradle = Join-Path $Project 'android/gradlew.bat'
@@ -1124,6 +1142,7 @@ function Install-JobsSetupGradle {
     $actual = Invoke-JobsSetupProcess $gradle @('--version','--no-daemon') (Join-Path $Project 'android') 120
     if (($actual.StdOut + $actual.StdErr) -notmatch ('(?m)^Gradle ' + [regex]::Escape($spec.Version.ToString()) + '\s*$')) { throw 'Wrapper 实际 Gradle 版本与固定分发声明不符。' }
     Set-JobsSetupProgress deps.gradle done '工程 Wrapper 实际版本已复核' -Version ('Gradle '+$spec.Version.ToString())
+    $script:SetupGradleSpec = $spec
     return $gradle
 }
 # 保存本工具本次选择；配置原文有备份，不删既有 FVM/jEnv 绑定。
@@ -1176,26 +1195,54 @@ function New-JobsSetupMirrorInit {
     param([string]$Directory)
     $path = Join-Path $Directory ('jobs-gradle-mirrors-' + [guid]::NewGuid().ToString('N') + '.gradle')
     $text = @'
-// Jobs: selected per-run fallback repositories; project declarations remain intact.
-if (gradle.gradleVersion.tokenize('.')[0].toInteger() >= 6) {
-    gradle.beforeSettings { settings ->
-        settings.pluginManagement.repositories {
-            maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-            maven { url 'https://maven.aliyun.com/repository/google' }
-            maven { url 'https://maven.aliyun.com/repository/public' }
-            gradlePluginPortal()
-            google()
-            mavenCentral()
+if (gradle.gradleVersion.tokenize('.')[0].toInteger() < 6) { return }
+// 仅在真实声明的公共仓库前插入匿名镜像，保留私库顺序和凭据。
+def sources = [
+    'https://dl.google.com/dl/android/maven2': 'google',
+    'https://maven.google.com': 'google',
+    'https://repo.maven.apache.org/maven2': 'public',
+    'https://repo1.maven.org/maven2': 'public',
+    'https://plugins.gradle.org/m2': 'gradle-plugin'
+]
+def mirrorPublic = { repos ->
+    def added = [] as Set
+    repos.whenObjectAdded { repo ->
+        if (!(repo instanceof MavenArtifactRepository)) return
+        def source = sources[repo.url?.toString()?.replaceFirst('/+$', '')]
+        if (!source || !added.add(source)) return
+        def mirror = repos.maven {
+            url = 'https://maven.aliyun.com/repository/' + source
+            content {
+                if (source == 'google') {
+                    includeGroupByRegex 'com[.]android([.].*)?'
+                    includeGroupByRegex 'androidx[.].*'
+                    includeGroup 'com.google.testing.platform'
+                } else if (source == 'public') {
+                    includeGroupByRegex 'org[.]jetbrains([.].*)?'
+                    includeGroupByRegex 'org[.]ow2[.]asm([.].*)?'
+                    includeGroupByRegex 'com[.]google[.](guava|protobuf|code[.]gson|errorprone)([.].*)?'
+                } else {
+                    includeGroupByRegex 'org[.]gradle[.].*'
+                    includeGroupByRegex 'org[.]jetbrains[.]kotlin([.].*)?'
+                }
+            }
         }
+        repos.remove(mirror)
+        repos.add(repos.indexOf(repo), mirror)
     }
 }
-gradle.beforeProject { project ->
-    project.buildscript.repositories {
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
-        google()
-        mavenCentral()
+gradle.beforeSettings { s ->
+    def flutterTools = s.settingsDir.name == 'gradle' && s.settingsDir.parentFile?.name == 'flutter_tools'
+    if (flutterTools || s.settingsDir.name == 'android') {
+        mirrorPublic(s.pluginManagement.repositories)
     }
+    // Flutter 的 included build 禁止项目级仓库。
+    if (flutterTools && s.metaClass.hasProperty(s, 'dependencyResolutionManagement')) {
+        mirrorPublic(s.dependencyResolutionManagement.repositories)
+    }
+}
+gradle.beforeProject { p ->
+    if (p.rootDir.name == 'android') mirrorPublic(p.buildscript.repositories)
 }
 '@
     [IO.File]::WriteAllText($path,$text,(New-Object Text.UTF8Encoding($false)))
@@ -1242,7 +1289,57 @@ function Get-JobsSetupPluginVersion {
  if($values.Count){return 'AGP '+($values-join', ')}
  return 'AGP 实际版本未检测（未应用或插件未公开版本）'
 }
-# 用选定 Flutter 解析依赖，再以固定 Gradle 预热构建插件；仅网络故障允许再试一次。
+# 自动线路逐次核对当前出口，不沿用分发下载时的大陆判断。
+function Get-JobsSetupMavenRegion {
+    Import-JobsSdkDownloadRoute
+    $environment = Get-JobsSdkRouteEnvironment
+    $mode = if (@('HTTPS_PROXY','https_proxy','HTTP_PROXY','http_proxy','ALL_PROXY','all_proxy') | Where-Object { $environment.Contains($_) }) { 'explicit' } else { 'direct' }
+    return Get-JobsSdkRegion $environment ([pscustomobject]@{Mode=$mode;Url=''})
+}
+# 只重入插件预热。Pub、环境写入和后续平台任务都在循环外。
+function Invoke-JobsSetupPluginProbe {
+    param([string]$Project, [string]$Gradle, [string]$Temporary)
+    $base = @('help','--no-daemon','--stacktrace','--init-script',(New-JobsSetupVersionInit $Temporary))
+    $mirrorInit = $null
+    $delay = 2
+    $wrapper = Join-Path $Project 'android/gradle/wrapper/gradle-wrapper.properties'
+    $version = if ($script:SetupGradleSpec) { $script:SetupGradleSpec.Version } else { $null }
+    for ([long]$attempt=1; ; $attempt++) {
+        if ($script:SetupGradleSpec) {
+            Assert-JobsSetupFile $wrapper
+            if ([IO.File]::ReadAllText($wrapper) -cne $script:SetupGradleSpec.Properties) { throw 'Wrapper 声明已变化，请重新确认工程。' }
+        }
+        $region = if ($script:SetupMavenMode -ceq 'auto') { Get-JobsSetupMavenRegion } else { '手动选择' }
+        $mirror = if ($version -and $version.Major -lt 6) { $false }
+            elseif ($script:SetupMavenMode -ceq 'auto') { $region -ceq 'CN' -and $attempt % 2 -eq 1 }
+            else { $script:SetupMavenMode -ceq 'fallback' -and $attempt % 2 -eq 0 }
+        $parameters = $base
+        if ($mirror) {
+            if (-not $mirrorInit) { $mirrorInit = New-JobsSetupMirrorInit $Temporary }
+            $parameters += @('--init-script',$mirrorInit)
+        }
+        $source = if ($mirror) { '阿里云公共镜像优先' } else { '工程原有仓库' }
+        Write-JobsSetupMessage ('Gradle {0} help 第 {1} 次，{2}，{3}。' -f $version,$attempt,$region,$source)
+        try {
+            $probe = Invoke-JobsSetupProcess $Gradle $parameters (Join-Path $Project 'android') 600
+            $script:SetupMavenMirror = $mirror
+            return $probe
+        } catch [Management.Automation.PipelineStoppedException] { throw }
+          catch [OperationCanceledException] { throw }
+          catch {
+            if ($_.Exception.Data['NetworkFailure'] -ne $true) { throw }
+            $cache = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { [Environment]::GetFolderPath('UserProfile') }
+            if ($cache -match '^[a-z]:[\\/]') {
+                $volume = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($cache))
+                if (-not $volume.IsReady -or $volume.AvailableFreeSpace -le 0) { throw 'Gradle 缓存卷不可用或空间不足。' }
+            }
+            Write-JobsSetupMessage ('{0}。公共 Maven 仓库连接中断，保留缓存，{1} 秒后自动重试插件解析。按 Ctrl+C 停止。' -f $_.Exception.Message,$delay)
+            Start-Sleep -Seconds $delay
+            $delay = [Math]::Min(30,2*$delay)
+        }
+    }
+}
+# 用选定 Flutter 解析依赖，再以固定 Gradle 预热构建插件。
 function Invoke-JobsSetupDependencies {
     param([string]$Project, $Flutter, [string]$Gradle, [string]$Fzf)
     Set-JobsSetupProgress deps.pub running '解析工程 pub 依赖，复用已有凭证'
@@ -1268,19 +1365,9 @@ function Invoke-JobsSetupDependencies {
     Write-JobsSetupMessage '开始解析项目原有 AGP/Kotlin/构建插件；不改仓库地址或插件版本。'
     $temporary=Join-Path ([IO.Path]::GetTempPath()) ('JobsGradleProbe-'+[guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($temporary)
-    $parameters = @('help','--no-daemon','--stacktrace','--init-script',(New-JobsSetupVersionInit $temporary))
-    if ((Get-Variable SetupMavenFallback -Scope Script -ErrorAction SilentlyContinue) -and $script:SetupMavenFallback) { $parameters += @('--init-script',(New-JobsSetupMirrorInit $temporary)) }
     try {
-        for ($attempt = 1; $attempt -le 2; $attempt++) {
-            try {
-                $probe=Invoke-JobsSetupProcess $Gradle $parameters (Join-Path $Project 'android') 600
-                Set-JobsSetupProgress deps.plugins done '构建插件已解析' -Version (Get-JobsSetupPluginVersion ($probe.StdOut+$probe.StdErr))
-                return
-            } catch {
-                if ($attempt -eq 2 -or $_.Exception.Data['NetworkFailure'] -ne $true) { throw }
-                Write-JobsSetupMessage 'Gradle 插件解析失败，使用已有缓存重试一次；若仍失败请检查日志中仓库与认证信息。'
-            }
-        }
+        $probe = Invoke-JobsSetupPluginProbe $Project $Gradle $temporary
+        Set-JobsSetupProgress deps.plugins done '构建插件已解析' -Version (Get-JobsSetupPluginVersion ($probe.StdOut+$probe.StdErr))
     } finally { try{if([IO.Directory]::Exists($temporary)){[IO.Directory]::Delete($temporary,$true)}}catch{Write-JobsSetupMessage ('临时版本探针清理失败，路径：'+$temporary)} }
 }
 # doctor 与设备只读诊断，准备成功不等于应用已经可运行。
@@ -1345,28 +1432,34 @@ function Test-JobsSetupInteractive { return -not [Console]::IsInputRedirected }
 # 独立入口负责自述、防误触、步骤停止和环境精确恢复。
 function Invoke-JobsProjectSetupAction {
     param([string]$Target, [ValidateSet('project-setup','gradle-download','java-manage')][string]$Action, [hashtable]$Notices = @{}, [switch]$LiveSelection)
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
     if ($Action -eq 'project-setup' -and $LiveSelection) {
-        Write-Host 'Flutter 项目配置' -ForegroundColor Red
-        Write-Host '按所选平台安装或切换 SDK、绑定工程环境、获取 Pub 依赖并检查配置。不编译、安装或启动应用，保留原版本声明和全局设置。'
-        Write-Host '未选平台时只准备公共 Dart/Flutter SDK 并保存环境，不获取项目依赖。平台专属步骤开始前可随时增删，单选鸿蒙使用独立 SDK。'
+        Write-Host @introStyle 'Flutter 项目配置'
+        Write-Host @introStyle '按所选平台安装或切换 SDK、绑定工程环境、获取 Pub 依赖并检查配置。不编译、安装或启动应用，保留原版本声明和全局设置。'
+        Write-Host @introStyle '未选平台时只准备公共 Dart/Flutter SDK 并保存环境，不获取项目依赖。平台专属步骤开始前可随时增删，单选鸿蒙使用独立 SDK。'
         foreach ($key in @(([string]$env:JOBS_SETUP_TARGETS).Split(',') | ForEach-Object { $_.Trim() } | Select-Object -Unique)) {
             switch ($key) {
-                Android { Write-Host 'Android：选择 Java 来源（默认 jEnv），准备 Android SDK、固定 Gradle 分发、构建插件和 Maven 依赖。' }
-                Windows { Write-Host 'WindowsOS：应用缺少 windows/ 时仅生成该目录。检查 Visual Studio C++、Windows SDK、CMake，预缓存 Windows 引擎。安装器可能请求管理员权限，由本人确认。' }
-                Web { Write-Host 'Web：准备 Flutter Web 平台资源，并按工程锁文件获取前端依赖。' }
-                Ohos { Write-Host 'HarmonyOS：检查适配版 Flutter、DevEco、OHPM 和 Hvigor。无匹配正式版时可单独安装 SDK，工程仍需适配。' }
+                Android { Write-Host @introStyle 'Android：选择 Java 来源（默认 jEnv），准备 Android SDK、固定 Gradle 分发、构建插件和 Maven 依赖。公共仓库临时断连时自动重试插件解析，Ctrl+C 停止。' }
+                Windows { Write-Host @introStyle 'WindowsOS：应用缺少 windows/ 时仅生成该目录。检查 Visual Studio C++、Windows SDK、CMake，预缓存 Windows 引擎。安装器可能请求管理员权限，由本人确认。' }
+                Web { Write-Host @introStyle 'Web：准备 Flutter Web 平台资源，并按工程锁文件获取前端依赖。' }
+                Ohos { Write-Host @introStyle 'HarmonyOS：检查适配版 Flutter、DevEco、OHPM 和 Hvigor。无匹配正式版时可单独安装 SDK，工程仍需适配。' }
             }
         }
-        Write-Host '按 ← 返回上一层，Esc 或 Ctrl+C 取消。已完成的安装和绑定会保留，日志位于本包 logs。'
+        Write-Host @introStyle '按 ← 返回上一层，Esc 或 Ctrl+C 取消。已完成的安装和绑定会保留，日志位于本包 logs。'
     } else {
-        Write-Host 'Flutter 项目环境与 Gradle 插件准备' -ForegroundColor Red
-        Write-Host '影响：可安装所选 Flutter/JDK/jEnv 与平台工具、绑定工程 SDK、获取依赖并检查配置，不编译、安装或启动应用；选择 WindowsOS 可为应用补齐缺失的 windows/，Windows C++ 安装可能请求管理员 UAC，由本人确认。保留原版本声明，不改全局 SDK/PATH、代理或持久镜像。'
-        Write-Host 'FVM/jEnv 优先，可用 fzf 选择系统 SDK；Esc/Ctrl+C 取消，← 返回上一层。已完成的安装/绑定会保留，取消仅停止后续步骤。日志位于本包 logs。'
+        Write-Host @introStyle 'Flutter 项目环境与 Gradle 插件准备'
+        Write-Host @introStyle '影响：可安装所选 Flutter/JDK/jEnv 与平台工具、绑定工程 SDK、获取依赖并检查配置，不编译、安装或启动应用；选择 WindowsOS 可为应用补齐缺失的 windows/，Windows C++ 安装可能请求管理员 UAC，由本人确认。保留原版本声明，不改全局 SDK/PATH、代理或持久镜像。'
+        if ($Action -ne 'java-manage') { Write-Host @introStyle 'Gradle 自动模式仅在中国大陆优先使用阿里云公共插件镜像。公共仓库临时断连时自动重试插件解析，Ctrl+C 停止。' }
+        Write-Host @introStyle 'FVM/jEnv 优先，可用 fzf 选择系统 SDK；Esc/Ctrl+C 取消，← 返回上一层。已完成的安装/绑定会保留，取消仅停止后续步骤。日志位于本包 logs。'
     }
-    if ($env:JOBS_SETUP_SESSION) { Write-Host '圆键可暂停或继续本次任务，关闭窗口时可结束任务。菜单和键盘输入时间不计入用时。' }
+    if ($env:JOBS_SETUP_SESSION) { Write-Host @introStyle '圆键可暂停或继续本次任务，关闭窗口时可结束任务。菜单和键盘输入时间不计入用时。' }
     if (-not (Test-JobsSetupInteractive)) { throw '当前无可交互控制台，请从右键仪表盘或真实终端运行。' }
-    $prompt='回车继续，任意非空输入取消'
-    if ((Invoke-JobsSetupDecision $prompt { Read-JobsEnterChoiceHost $prompt } overall) -ne '') { throw '已取消，未配置环境。' }
+    $prompt = '按回车继续，Ctrl+C 取消'
+    do {
+        $introAnswer = Invoke-JobsSetupDecision $prompt { Read-JobsEnterChoiceHost $prompt } overall
+        if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
+    } until ($introAnswer.Length -eq 0)
     if ($Action -ne 'project-setup' -or (-not $LiveSelection -and [string]::IsNullOrWhiteSpace($env:JOBS_SETUP_TARGETS))) {
         Invoke-JobsSetupTargetAction $Target $Action -Notices $Notices
         return

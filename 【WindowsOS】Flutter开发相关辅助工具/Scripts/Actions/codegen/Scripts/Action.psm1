@@ -853,12 +853,12 @@ function Get-JobsRunnerFlutter {
 }
 # 统一生成器展示与日志，清除原生控制码并隐藏敏感地址。
 function Write-JobsFlutterMessage {
-    param([string]$Message, [switch]$Success)
+    param([string]$Message, [switch]$Success, [switch]$Intro)
     $Message = $Message -replace '\x1b\][^\x07]*(?:\x07|\x1b\\)', '' -replace '\x1b\[[0-?]*[ -/]*[@-~]', ''
     $safe = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
     $safe = $safe -replace '(?im)((?:access[_-]?token|authorization|password|secret)\s*[:=]\s*)\S+', '$1[已省略]'
-    if ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+    if ($Success -or $Intro) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
     else { Write-JobsEnterChoiceText $safe }
     Write-JobsLog $safe
 }
@@ -1009,7 +1009,7 @@ function Get-JobsCodegenPlan {
         $config = Get-JobsYamlSection $text $name
         $file = $name + '.yaml'
         $hasFile = Test-JobsCodegenConfigFile $Project $file
-        if ($null -eq $config -and -not $hasFile) { Write-Host ('跳过 ' + $name + '：只有依赖，没有明确配置。'); continue }
+        if ($null -eq $config -and -not $hasFile) { Write-JobsEnterChoiceText ('跳过 ' + $name + '：未配置。') -ForegroundColor Green; continue }
         $arguments = @('run', $name)
         if ($name -eq 'flutter_native_splash') { $arguments = @('run', 'flutter_native_splash:create') }
         if ($hasFile) {
@@ -1034,7 +1034,7 @@ function Get-JobsCodegenPlan {
         $pigeon = $pigeon -replace '(?s)/\*.*?\*/', '' -replace '(?m)//.*$', ''
         if ($pigeon -cmatch '(?m)^\s*@(?:[A-Za-z_]\w*\.)?ConfigurePigeon\s*\(') {
             $steps += [pscustomobject]@{ Name = 'pigeon'; Tool = 'Dart'; Arguments = @('run', 'pigeon', '--input', 'pigeons/messages.dart') }
-        } else { Write-Host '跳过 pigeon：messages.dart 缺少 @ConfigurePigeon 输出配置。' }
+        } else { Write-JobsEnterChoiceText '跳过 pigeon：messages.dart 缺少 @ConfigurePigeon。' -ForegroundColor Green }
     }
     $protoDirectory = Join-Path $Project 'protos'
     if ($direct.Contains('protobuf') -and [IO.Directory]::Exists($protoDirectory)) {
@@ -1049,12 +1049,14 @@ function Get-JobsCodegenPlan {
     }
     return $steps
 }
-# 显示生成计划写入确认，仅接受原约定的明确同意。
+# 只等待启动回车，冲突产物删除需另行确认。
 function Read-JobsCodegenConsent {
-    # ReadLine 保留 EOF 和空行差别：只有真实回车才代表执行，EOF 不构成授权。
-    Write-JobsEnterChoiceText '回车执行上述步骤；任意非空输入取消：' -NoNewline -Question
-    $answer = [Console]::ReadLine()
-    return $null -ne $answer -and $answer.Length -eq 0
+    do {
+        Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
 }
 
 function ConvertFrom-JobsCodegenDeleteAnswer {
@@ -1072,12 +1074,18 @@ function Read-JobsCodegenDeleteConsent {
 function Invoke-JobsFlutterCodegenAction {
     param([string]$Target)
     $project = Assert-JobsRunnerDirectory $Target
-    Write-JobsFlutterMessage ('Flutter 自动化生产代码；项目：' + $project)
+    Write-JobsFlutterMessage ('Flutter 自动化生产代码 · ' + $project) -Intro
     $plan = @(Get-JobsCodegenPlan $project)
-    if ($plan.Count -eq 0) { Write-JobsFlutterMessage '没有已配置的生成器；确认后仅运行 flutter pub get。' }
-    Write-JobsFlutterMessage '将运行 flutter pub get（可能联网并修改 pubspec.lock / .dart_tool），随后按项目配置改写生成文件；生成器可运行项目自己的构建逻辑。'
-    Write-JobsFlutterMessage '确认后仅为本项目已声明的精确SDK准备必要Git/FVM/SDK；Protobuf计划才获取protoc及私有插件。许可和系统权限由本人处理；未知版本不猜测，取消不开始准备。'
-    foreach ($step in $plan) { Write-JobsFlutterMessage ('计划：' + $step.Name + ' → ' + ($step.Arguments -join ' ')) }
+    Write-JobsFlutterMessage '按需准备 Git、FVM 和项目指定的 SDK。flutter pub get 可能联网并更新 pubspec.lock 和 .dart_tool。' -Intro
+    if ($plan.Count -eq 0) {
+        Write-JobsFlutterMessage '未启用生成器，仅获取依赖。' -Intro
+    } else {
+        Write-JobsFlutterMessage '随后执行项目生成器，可能运行项目代码并改写生成文件。' -Intro
+        foreach ($step in $plan) {
+            Write-JobsFlutterMessage ($step.Tool + ' ' + ($step.Arguments -join ' ')) -Intro
+            if ($step.Tool -eq 'Protoc') { Write-JobsFlutterMessage '按需准备 protoc 和私有 Dart 插件。' -Intro }
+        }
+    }
     if (-not (Read-JobsCodegenConsent)) { Write-JobsFlutterMessage '已取消；未执行 pub get 或生成。'; return }
     $delete = $false
     if (@($plan | Where-Object Name -eq 'build_runner').Count -gt 0) { $delete = Read-JobsCodegenDeleteConsent }

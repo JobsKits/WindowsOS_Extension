@@ -381,7 +381,26 @@ Start-Sleep -Seconds 120
         $script:omitPlan=$false
         $script:conflictCount=0
         $script:created=''
-        function script:Find-JobsExecutable { return $null }
+        $script:realFzfProcess=${function:Invoke-JobsFzfProcess}
+        $script:fzfHealthy=$true
+        $script:fzfChoice='queue'
+        $script:fzfCode=0
+        function script:Ensure-JobsFzf {
+            if (-not $script:fzfHealthy) { throw 'fixture: fzf unavailable' }
+            return 'fixture-fzf'
+        }
+        function script:Invoke-JobsFzfProcess {
+            param($Executable,$NativeArguments,$InputLines)
+            $script:fzfItems=@($InputLines);$script:fzfArguments=@($NativeArguments)
+            $choice=$script:fzfChoice
+            $code=$script:fzfCode
+            if ($choice -ceq 'queue') {
+                $choice=Read-JobsMigrationLine 'fixture: conflict selection'
+                if ($null -eq $choice -or $choice -eq 'q' -or $choice.Equals([string][char]27, [StringComparison]::Ordinal)) { $code=130 }
+            }
+            $row = if ($choice -in @('','1','first')) { $InputLines[0] } elseif ($choice -in @('2','second')) { $InputLines[1] } else { 'unknown choice' }
+            return [pscustomobject]@{Code=$code;Lines=@('','enter',$row)}
+        }
         function script:Get-JobsMigrationDesktop { return (Join-Path $script:fixture 'output') }
         function script:Read-JobsMigrationLine {
             param($Prompt)
@@ -408,9 +427,9 @@ Start-Sleep -Seconds 120
             return 'JOBS_MIGRATION_OUTPUT='+$script:created
         }
     } $temp
-    &$module {param($p,$d)$script:answers.Clear();foreach($a in @('','',$d,'skip')){$script:answers.Enqueue($a)};Invoke-JobsFlutterMigration $p export-all-dependencies} $project $destination
+    &$module {param($p,$d)$script:answers.Clear();foreach($a in @('text',' ','','',$d,'skip')){$script:answers.Enqueue($a)};Invoke-JobsFlutterMigration $p export-all-dependencies} $project $destination
     $calls=@(&$module {$script:calls.ToArray()})
-    Assert ($calls.Count-eq1 -and $calls[0]-notlike '*--all*') '空回车默认私库'
+    Assert ($calls.Count-eq1 -and $calls[0]-notlike '*--all*') '首屏文字与空格重等，空回车后默认私库'
     $created=&$module {$script:created}
     Assert ([IO.Directory]::Exists($created)-and-not[IO.File]::Exists($created+'.zip')) '非空不打包，保留目录'
     &$module {param($p,$d)$script:calls.Clear();foreach($a in @('',' ',$d,'','')){$script:answers.Enqueue($a)};Invoke-JobsFlutterMigration $p export-all-dependencies} $project $destination
@@ -443,6 +462,16 @@ Start-Sleep -Seconds 120
     &$module {param($s)$script:calls.Clear();$script:failPreview=$false;$script:omitPlan=$true;foreach($a in @('',$s)){$script:answers.Enqueue($a)}} $raw
     Assert-Throws { &$module {param($p)Invoke-JobsFlutterMigration $p import-all-dependencies} $project } '缺少计划指纹拒绝进入YES'
     Assert ((&$module {$script:calls.Count})-eq1) '计划指纹缺失无apply'
+    if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+        Assert-Throws { &$module {Select-JobsMigrationConflictPolicy} } '重定向时真实选择器拒绝等待按键'
+    }
+    # 仅在测试模块内模拟终端，保留选择器的候选、参数与响应校验。
+    &$module {
+        $selector=${function:Select-JobsFzfItems}.ToString()
+        $guard='[Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected'
+        if (-not $selector.Contains($guard)) { throw '请核对共享选择器的交互终端检查。' }
+        Set-Item Function:script:Select-JobsFzfItems ([scriptblock]::Create($selector.Replace($guard,'$false')))
+    }
     &$module { $script:omitPlan=$false; $script:conflictCount=2 }
     &$module {param($s)$script:calls.Clear();foreach($a in @('',$s,'','','','YES')){$script:answers.Enqueue($a)}} $raw
     &$module {param($p)Invoke-JobsFlutterMigration $p import-all-dependencies} $project
@@ -475,21 +504,14 @@ Start-Sleep -Seconds 120
     try {
         $env:FZF_DEFAULT_OPTS='--multi --filter=stale'
         $env:FZF_DEFAULT_OPTS_FILE='fixture-options'
-        &$module {
-            $script:fzfCode=0;$script:fzfChoice='first';$script:fzfHealthy=$true
-            function script:Find-JobsExecutable { return 'Invoke-MigrationFixtureFzf' }
-            function script:Invoke-JobsProcess { return [pscustomobject]@{ExitCode=$(if($script:fzfHealthy){0}else{1});StdOut='fzf fixture';StdErr=''} }
-            function script:Invoke-MigrationFixtureFzf {
-                $script:fzfItems=@($input);$script:fzfArguments=@($args)
-                $script:fzfIsolated=([string]::IsNullOrEmpty($env:FZF_DEFAULT_OPTS)-and[string]::IsNullOrEmpty($env:FZF_DEFAULT_OPTS_FILE))
-                $global:LASTEXITCODE=$script:fzfCode
-                if($script:fzfChoice-ceq'first'){return $script:fzfItems[0]}
-                if($script:fzfChoice-ceq'second'){return $script:fzfItems[1]}
-                return 'unknown choice'
-            }
-        }
+        $probe=&$module {
+            param($exe)
+            $script:fzfChoice='first'
+            &$script:realFzfProcess $exe @('-NoProfile','-Command','if ($env:FZF_DEFAULT_OPTS -or $env:FZF_DEFAULT_OPTS_FILE) { exit 1 }; exit 0') -Probe
+        } $runtime
+        Assert ($probe.Code -eq 0) '真实子进程不继承 fzf 过滤与多选配置'
         Assert ((&$module {Select-JobsMigrationConflictPolicy})-ceq'source') 'fzf首项默认推荐导入源'
-        Assert ((&$module {$script:fzfItems.Count-eq2-and$script:fzfItems[0]-like'*推荐*'-and'--no-multi'-in$script:fzfArguments-and$script:fzfIsolated})) 'fzf仅二选一，隔离用户默认过滤与多选选项'
+        Assert ((&$module {$script:fzfItems.Count-eq2-and$script:fzfItems[0]-like'*推荐*'-and'--no-multi'-in$script:fzfArguments})) 'fzf仅二选一，默认选中推荐项'
         Assert ($env:FZF_DEFAULT_OPTS-ceq'--multi --filter=stale'-and$env:FZF_DEFAULT_OPTS_FILE-ceq'fixture-options') '选择后恢复原fzf配置环境'
         &$module {$script:fzfChoice='second'}
         Assert ((&$module {Select-JobsMigrationConflictPolicy})-ceq'existing') 'fzf可明确保留本机'
@@ -504,11 +526,11 @@ Start-Sleep -Seconds 120
         Assert-Throws { &$module {Select-JobsMigrationConflictPolicy} } 'fzf执行错误不能按推荐项覆盖'
         &$module {$script:fzfCode=0;$script:fzfChoice='unknown'}
         Assert-Throws { &$module {Select-JobsMigrationConflictPolicy} } 'fzf未知响应拒绝'
-        &$module {$script:fzfHealthy=$false;$script:answers.Enqueue('2')}
-        Assert ((&$module {Select-JobsMigrationConflictPolicy})-ceq'existing') '损坏fzf回退编号选择'
+        &$module {$script:fzfHealthy=$false}
+        Assert-Throws { &$module {Select-JobsMigrationConflictPolicy} } '损坏fzf时停止，不自动选择覆盖'
     } finally {
         foreach($name in $savedFzf.Keys){if($savedFzf[$name].Present){[Environment]::SetEnvironmentVariable($name,$savedFzf[$name].Value,'Process')}else{Remove-Item ('Env:'+$name) -ErrorAction SilentlyContinue}}
-        &$module { function script:Find-JobsExecutable { return $null } }
+        &$module { $script:fzfHealthy=$true;$script:fzfChoice='queue' }
     }
     [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'), "name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n")
     $router = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Action.psm1') -PassThru -DisableNameChecking
@@ -528,9 +550,9 @@ Start-Sleep -Seconds 120
     Assert ($calls.Count-eq3-and$calls[2]-like'*|--conflict-policy|existing|--apply|--expected-plan|*') '实际菜单import-all-dependencies分发沿用冲突选择与计划绑定'
     Remove-Module $router -ErrorAction SilentlyContinue
     &$module { $script:conflictCount=0 }
-    &$module {$script:answers.Clear();$script:answers.Enqueue('cancel');$script:calls.Clear()}
+    &$module {$script:answers.Clear();$script:answers.Enqueue('cancel');$script:answers.Enqueue('__EOF__');$script:calls.Clear()}
     &$module {param($p)Invoke-JobsFlutterMigration $p export-all-dependencies} $project
-    Assert ((&$module {$script:calls.Count})-eq0) '首屏取消无引擎调用'
+    Assert ((&$module {$script:calls.Count})-eq0) '首屏非空重等后遇到 EOF，无引擎调用'
     $extract = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/extract/Scripts/Action.psm1') -PassThru -DisableNameChecking
     [void][IO.Directory]::CreateDirectory((Join-Path $project '.dart_tool'))
     [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'), "name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n")
@@ -545,7 +567,8 @@ Start-Sleep -Seconds 120
         function script:Get-JobsInstallRoot {$script:scopeFixture}
         function script:Get-JobsExtractorDesktop {$script:scopeFixture}
         function script:Find-JobsExtractorDart {param($p)'fixture.exe'}
-        function script:Read-Host {param($Prompt) if($Prompt -like '*只提取私库*') {return $script:scope}; return ''}
+        function script:Complete-JobsFlutterExtraction {}
+        function script:Read-JobsEnterChoiceHost {param($Prompt) if($Prompt -like '*只提取私库*') {return $script:scope}; return ''}
         function script:Invoke-JobsProcess {
             param($FilePath,$Arguments,$WorkingDirectory,$TimeoutSeconds)
             $script:scopeArguments=@($Arguments)

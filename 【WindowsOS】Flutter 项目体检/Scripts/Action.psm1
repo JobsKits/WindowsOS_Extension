@@ -335,9 +335,27 @@ function Invoke-JobsFlutterDoctorAction {
     Write-JobsFlutterMessage '体检完成；doctor 提示的缺失组件请按需手动处理。'
 }
 
+# 仅交互入口确认一次，后台任务和业务选择不重复等待。
+function Confirm-JobsScriptStart {
+    param([string[]]$Lines)
+    $style = @{}
+    if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected -and
+        -not (Test-Path Env:NO_COLOR) -and $env:TERM -ne 'dumb' -and $env:PLAIN_OUTPUT -ne '1' -and
+        $env:IS_SOURCETREE_RUNTIME -ne '1') { $style.ForegroundColor = 'Green' }
+    foreach ($line in $Lines) { Write-Host @style $line }
+    if ($style.Count) { $style.ForegroundColor = 'Red' }
+    do {
+        Write-Host @style '按回车继续，Ctrl+C 取消。' -NoNewline
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFeature {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Target)
+    if (-not (Confirm-JobsScriptStart @('Flutter 项目体检', '用项目 SDK 查询版本并执行 flutter doctor -v。可能联网更新 SDK 缓存，不安装依赖。'))) { return }
     Invoke-JobsFlutterDoctorAction -Target (Resolve-JobsTarget $Target)
 }
 Export-ModuleMember -Function Invoke-JobsFeature

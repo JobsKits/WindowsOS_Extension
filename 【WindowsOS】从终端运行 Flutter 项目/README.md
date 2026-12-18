@@ -26,6 +26,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。确认后才连接现有日志或进入设备选择，按 `s` 可停止运行。
+
 **最低支持系统：Windows 10 64 位（x64）。** 这是当前最低支持目标；具体最低 build 尚未锁定，完整实机兼容性仍待验证。最低基线不等于所有功能已经实测通过。
 
 在 [**Windows**](https://www.microsoft.com/windows) 资源管理器右键运行 [**Flutter**](https://flutter.dev/) 工程或单个 Dart Demo。工程目录仍要求自身 `pubspec.yaml` 声明 `dependencies.flutter.sdk: flutter`；单个 `.dart` 文件从所在目录向上定位最近 `pubspec.yaml`，该文件必须声明 Flutter SDK，遇到非 Flutter 或无效嵌套包即停止。多选、链接、普通文件及纯 Dart 包不显示菜单；Windows 11 位于“显示更多选项”。

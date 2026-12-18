@@ -271,9 +271,16 @@ function Invoke-JobsDependencyUpgrade {
 function Repair-JobsToolsAndroidSdk {
     param([string]$Project, [switch]$Confirmed)
     if (-not [IO.Directory]::Exists((Join-Path $Project 'android'))) { throw '本项目没有 android/ 平台目录。' }
-    Write-Host ('修复 Android SDK / platforms 缺失；项目：' + $Project)
-    Write-Host '补齐官方 SDK、Java 与构建组件；许可由本人确认，只更新项目 local.properties，不修改全局 Flutter 或 PATH。'
-    if (-not $Confirmed -and (Read-JobsEnterChoiceHost '回车继续，任意非空输入取消') -ne '') { return }
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
+    Write-Host @introStyle ('修复 Android SDK / platforms 缺失；项目：' + $Project)
+    Write-Host @introStyle '补齐官方 SDK、Java 与构建组件；许可由本人确认，只更新项目 local.properties，不修改全局 Flutter 或 PATH。'
+    if (-not $Confirmed) {
+        do {
+            $introAnswer = Read-JobsEnterChoiceHost '按回车继续，Ctrl+C 取消'
+            if ($null -eq $introAnswer) { return }
+        } until ($introAnswer.Length -eq 0)
+    }
     $support = Import-Module (Join-Path $PSScriptRoot 'Actions/android-support/Scripts/Action.psm1') -PassThru -DisableNameChecking
     & $support {
         param($Project)
@@ -393,10 +400,12 @@ function Invoke-JobsDoctor {
         if (-not $dart) { $dart = Find-JobsDoctorRunner $Project }
         if (-not $dart) {
             if ($Action -in @('ios-doctor','macos-doctor','linux-doctor')) { throw ('Windows 无法运行该目标的本机构建体检，请在对应系统打开：'+$Action) }
-            Write-JobsEnterChoiceText '未找到能运行体检的 Dart。回车将准备 FVM、Git 和缓存中的 stable Flutter SDK，再继续体检。目标工程配置保留到体检修复阶段。'
-            Write-JobsEnterChoiceText '按回车准备体检运行器，输入其它内容取消：' -NoNewline -Question
-            $answer = [Console]::ReadLine()
-            if ($null -eq $answer -or $answer.Length -gt 0) { return }
+            Write-JobsEnterChoiceText "缺少 Dart，将按需准备 Git、FVM 和稳定版 Flutter，再体检项目：$Project。修复前另行确认。" -ForegroundColor Green
+            do {
+                Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
+                $answer = [Console]::ReadLine()
+                if ($null -eq $answer) { return }
+            } until ($answer.Length -eq 0)
             $manager = Import-Module (Join-Path $PSScriptRoot 'Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
             $dart = & $manager {
                 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('JobsFlutterDoctor-' + [guid]::NewGuid().ToString('N'))
@@ -422,6 +431,18 @@ function Invoke-JobsDoctor {
     }
 }
 
+# 仅交互入口确认一次，后台任务和业务选择不重复等待。
+function Confirm-JobsScriptStart {
+    param([string[]]$Lines)
+    foreach ($line in $Lines) { Write-JobsEnterChoiceText $line -ForegroundColor Green }
+    do {
+        Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFeature {
     param([string]$Target, [ValidateSet('run','pub-get','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor','maintenance','repair-android','repair-imports','repair-namespace','upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native')][string]$Action)
     $project = Resolve-JobsTarget $Target
@@ -431,6 +452,16 @@ function Invoke-JobsFeature {
         return
     }
     if (-not [IO.File]::Exists((Join-Path $project 'pubspec.yaml')) -or ($Action -notin @('import-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies') -and -not [IO.Directory]::Exists((Join-Path $project 'lib')))) { throw '请选择 Flutter 工程根目录。' }
+    # 直接交给命令行引擎的动作在此等待，独立脚本自行展示和确认。
+    $intro = switch -Wildcard ($Action) {
+        'upgrade-*' { '检查可升级的依赖并列出计划，输入大写 YES 后才按计划修改工程。' }
+        'ohos-sdk-manage' { '为当前项目选择鸿蒙 Flutter SDK，可能下载工具并切换项目绑定。' }
+        'repair-imports' { '检查 Dart 导入，确认后可能改写项目源码。' }
+        'repair-namespace' { '检查 Android 命名空间，修复前核对变更。' }
+        'repair-android' { '修复当前工程所需的 Android 工具链，可能下载和安装组件。' }
+        'maintenance' { '选择维护动作。可能清理构建文件、获取依赖或更新工程。' }
+    }
+    if ($intro -and -not (Confirm-JobsScriptStart @('Flutter 开发辅助工具', $intro))) { return }
     if ($Action.StartsWith('upgrade-', [StringComparison]::Ordinal)) {
         $group = if ($Action -ceq 'upgrade-dependencies') { 'all' } else { $Action.Substring('upgrade-'.Length) }
         return (Invoke-JobsDependencyUpgrade -Project $project -Group $group)
@@ -474,6 +505,7 @@ function Invoke-JobsFeature {
     if ($Action -eq 'sdk-manage') {
         $harmony = Import-Module (Join-Path $PSScriptRoot 'HarmonySdk.psm1') -PassThru -DisableNameChecking
         if (& $harmony { param($Path) Test-JobsManagedHarmonyBinding $Path } $project) {
+            if (-not (Confirm-JobsScriptStart @('切换 Flutter SDK', '从当前项目的鸿蒙绑定切回官方 Flutter SDK，安装和切换前另行确认。'))) { return }
             & $harmony { param($Path) Invoke-JobsNativeSdkFromHarmony -Target $Path } $project
             return
         }

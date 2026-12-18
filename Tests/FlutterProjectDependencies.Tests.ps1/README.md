@@ -19,7 +19,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-FlutterProjectDependencies.Tests.ps1 | 分层依赖、取消与真实解析门禁隔离回归。覆盖主变体与测试配置过滤、严格下载检查，以及一键配置和独立原生组合构建的边界。
+FlutterProjectDependencies.Tests.ps1 | 分层依赖、取消与真实解析门禁隔离回归。覆盖初始输入结束时取消、主变体与测试配置过滤、严格下载检查，以及一键配置和独立原生组合构建的边界。
 
 本包保存真正脚本 [FlutterProjectDependencies.Tests.ps1](./FlutterProjectDependencies.Tests.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 

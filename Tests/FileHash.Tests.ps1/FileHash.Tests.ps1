@@ -369,6 +369,7 @@ try {
     $action = Import-Module (Join-Path $release 'Scripts/Action.psm1') -PassThru -DisableNameChecking
     $captured = & $action {
         param($Path)
+        function script:Confirm-JobsScriptStart { return $true }
         function script:Invoke-JobsFileHash { param($Target) return $Target }
         Invoke-JobsFeature -Target ($Path + '|JobsPathEnd')
     } $target

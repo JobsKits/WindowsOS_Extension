@@ -323,9 +323,9 @@ try {
         function script:Test-JobsSetupInteractive {$true}
         function script:Read-Host {
             param($Prompt)
-            if($script:cancelInitial){return 'cancel'}
+            if($script:cancelInitial){return $null}
             if($Prompt -like '*完整提取本层*'){return 'all'}
-            if($Prompt.StartsWith('输入精确')){return $script:answer}
+            if($Prompt.StartsWith('输入全大写 YES（区分大小写） 导入')){return $script:answer}
             return ''
         }
         function script:Read-JobsArchiveDirectory {param($Prompt,$Default,$MayBeMissing)Join-Path $script:fixtureRoot 'snapshot'}

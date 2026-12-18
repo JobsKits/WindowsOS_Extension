@@ -37,7 +37,7 @@
 | --- | --- |
 | 右键仓库子目录 → 打开 Git 远程地址 | 将 `git@github.com:org/repo.git` 转成 `https://github.com/org/repo` 后打开。 |
 | 仓库只配置一个 remote | 直接打开，不要求安装 fzf，也不弹选择窗口。 |
-| 仓库配置多个 remote | 在可见 PowerShell 中用 [**fzf**](https://github.com/junegunn/fzf) 选择远端名与网页地址；↑/↓ 或 Tab 选择，回车确认。按 ←、Esc 或 Ctrl+C 取消，空选时也不会打开浏览器。 |
+| 仓库配置多个 remote | 在 PowerShell 阅读绿色自述并按空回车，再用 [**fzf**](https://github.com/junegunn/fzf) 选择远端名与网页地址；↑/↓ 或 Tab 选择，回车确认。按 ←、Esc 或 Ctrl+C 取消，空选时也不会打开浏览器。 |
 | 在 `Manage.cmd` 选择“安装 / 更新” | 仅安装或更新 `open-git-remote`。 |
 | 在 `Manage.cmd` 选择“卸载” | 仅移除本包菜单，保留其他包。 |
 
@@ -91,7 +91,7 @@
 ## <span id="jobs-toc-heading-6" data-jobs-toc="v2">三、功能行为与风险 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 - 通过 Git 自身解析普通仓库、子模块、`.git` 指针文件、linked worktree 和上级工作树。
-- 无 remote 时明确停止；一个 remote 直接打开，多个 remote 一律进入 fzf，不因当前分支跟踪关系或 `origin` 名称跳过选择。
+- 无 remote 时明确停止；一个 remote 直接打开，多个 remote 按空回车后进入 fzf，不因当前分支跟踪关系或 `origin` 名称跳过选择。
 - fzf 列表显示远端名与脱敏后的网页地址，取消项默认高亮；取消、无匹配、空选、选择器失败或返回列表外内容都不打开任何远端。不同 remote 即使指向同一地址也分别列出，每个 remote 沿用第一条配置 URL。
 - 只有多远端才启动可见的本包 PowerShell 选择窗口，选择成功或取消后自动关闭；依赖缺失或错误时显示原因并等待回车关闭，不修改仓库、远端或全局配置。
 - 浏览器转换移除凭据，拒绝本地路径和非网络协议；复制原始地址由独立的 `JobsGitRemoteCopier` 包提供。

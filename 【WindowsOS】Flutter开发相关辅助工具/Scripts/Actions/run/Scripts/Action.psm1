@@ -1625,17 +1625,8 @@ function Invoke-JobsFlutterRunAction {
     $Target = $runTarget.Project
     $entry = $runTarget.Entry
     if ($Target.StartsWith('\\')) { throw '本菜单只处理本机项目目录，不处理 UNC 共享。' }
-    Write-JobsRunnerMilestone 'Jobs · 从终端运行 Flutter 项目（CMD）'
-    $projectName = ([IO.DirectoryInfo]::new($Target)).Name
-    Write-JobsRunnerDisplayText ('运行项目：' + $projectName) -ForegroundColor Red
-    if ($entry) { Write-JobsRunnerDisplayText ('运行 Demo：' + [IO.Path]::GetFileName($entry)) }
-    Write-JobsRunnerDisplayText ('项目：' + $Target)
-    if ($entry) { Write-JobsRunnerDisplayText ('Demo：' + $entry) }
-    Write-JobsRunnerDisplayText ('来源：' + $PSScriptRoot) -ForegroundColor Cyan
-    Write-JobsRunnerDisplayText '先展示 iOS / Android / 鸿蒙环境体检，仅所选平台全部通过才启动 flutter run --machine。'
-    Write-JobsRunnerDisplayText '设备分为“目前已有的真实移动端设备”“移动端虚拟设备”及桌面 / Web；移动端虚拟设备先选 Android / Harmony，再选择已有或新建。选定机型和系统后输入模拟器名称，直接回车使用默认名。提交名称即创建并启动，就绪后自动运行当前工程。'
-    Write-JobsRunnerDisplayText '设备选择使用 fzf，上下键及输入筛选，← 返回上一层，Esc / Ctrl+C 取消。'
-    Write-JobsRunnerDisplayText '关闭 CMD 不停止项目；重新右键可重连日志，r / R 热重载 / 热重启，s 停止，e 停止本工程后台环境准备。'
+    Write-JobsRunnerDisplayText ('运行项目：' + $Target) -ForegroundColor Green
+    if ($entry) { Write-JobsRunnerDisplayText ('运行 Demo：' + $entry) -ForegroundColor Green }
     $projectRoot = Get-JobsRunnerProjectRoot $Target $entry
     $environmentRoot = Get-JobsRunnerProjectRoot $Target
     $existing = Get-JobsRunnerSession $projectRoot
@@ -1692,8 +1683,21 @@ function Invoke-JobsFlutterRunAction {
     }
 }
 
+# 仅交互入口确认一次，后台任务和业务选择不重复等待。
+function Confirm-JobsScriptStart {
+    param([string[]]$Lines)
+    foreach ($line in $Lines) { Write-JobsEnterChoiceText $line -ForegroundColor Green }
+    do {
+        Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFeature {
     param([string]$Target)
+    if (-not (Confirm-JobsScriptStart @('运行 Flutter 项目或 Demo', '体检环境并选择设备，可能下载依赖、执行工程脚本或创建模拟器。关闭窗口后项目继续运行，重新打开可连接日志，s 停止。'))) { return }
     $display = Start-JobsRunnerConsoleDisplay
     try { Invoke-JobsFlutterRunAction -Target (Resolve-JobsTarget $Target) }
     finally { Restore-JobsRunnerConsoleDisplay $display }

@@ -21,6 +21,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。大文件或疑似二进制内容仍需单独输入大写 `YES`。
+
 **最低支持系统：Windows 10 64 位（x64）。** 当前以系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 5.1 Desktop 与 Windows 10 / 11 图形桌面为目标，最低 build 与完整实机兼容性尚待验证；Windows 11 通过“显示更多选项”或 `Shift+F10` 使用经典菜单。
 
 右键一个文件 → **📄 用终端查看文件内容**，在新的可见 PowerShell 窗口只读显示正文。功能对应 CMD 的 [`type`](https://learn.microsoft.com/windows-server/administration/windows-commands/type) / PowerShell 的 [`Get-Content`](https://learn.microsoft.com/powershell/module/microsoft.powershell.management/get-content?view=powershell-5.1)；实际用 .NET 固定块读取，避免一次把大文件或无换行长文本装入内存。文件路径和正文始终作为数据，不执行所选脚本。

@@ -285,7 +285,7 @@ try {
         $script:businessCalls = 0
         $script:colorCalls = 0
         function script:Write-Host { param($Object,$ForegroundColor) $script:introEvents.Add('line:'+ [string]$Object); if ($ForegroundColor) { $script:colorCalls++ } }
-        function script:Read-Host { param($Prompt) $script:introEvents.Add('confirm:'+ $Prompt); return 'cancel' }
+        function script:Read-Host { param($Prompt) $script:introEvents.Add('confirm:'+ $Prompt); if (@($script:introEvents | Where-Object { $_.StartsWith('confirm:') }).Count -eq 1) { return 'cancel' }; return $null }
         function script:Test-JobsSetupInteractive { $true }
         function script:Get-JobsSetupFzf { $script:businessCalls++; throw 'fzf before confirmation' }
         function script:Get-JobsDependencyFlutter { $script:businessCalls++; throw 'SDK before confirmation' }
@@ -297,7 +297,7 @@ try {
         Assert-Throws { & $module { param($p,$a) Invoke-JobsProjectDependencyAction -Target $p -Action $a } $project $action } ('首次确认取消：'+$action)
         $events = @(& $module { $script:introEvents.ToArray() })
         Assert ($events.Count -gt 8 -and $events[-1].StartsWith('confirm:')) ('完整自述在首次确认之前：'+$action)
-        Assert (@($events | Where-Object { $_.StartsWith('confirm:') }).Count -eq 1) ('只有原有首次确认：'+$action)
+        Assert (@($events | Where-Object { $_.StartsWith('confirm:') }).Count -eq 2) ('非空重等，EOF 停止：'+$action)
         Assert ((& $module { $script:businessCalls }) -eq 0) ('确认前没有SDK、选择器或下载命令：'+$action)
         $lines = @($events | Where-Object { $_.StartsWith('line:') } | ForEach-Object { $_.Substring(5) })
         Assert (@($lines | Where-Object { $_ -match '^  [1-5]、' }).Count -eq 5) ('五条主说明独立成行且缩进：'+$action)

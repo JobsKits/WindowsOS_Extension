@@ -179,15 +179,33 @@ function Read-JobsActionPrompt {
     return (Read-Host)
 }
 
+# 输入结束或重定向都不代表用户确认，空格也算输入。
+function Read-JobsActionLine {
+    if ([Console]::IsInputRedirected) { return $null }
+    return [Console]::ReadLine()
+}
+
 function Invoke-JobsBuildCleanAction {
     param([string]$Directory)
+    Write-JobsActionLine ('清理构建产物 · ' + $Directory) Green
+    Write-JobsActionLine '检查当前 Flutter 或 Android 工程，列出构建产物和项目缓存。输入 CLEAN 才会删除。' Green
+    Write-JobsActionLine '保留源码、依赖、锁文件、Apple 平台产物和共享缓存。删除无法撤销。' Green
+    do {
+        Write-JobsActionLine '按回车继续，Ctrl+C 取消：' Green -NoNewline
+        $answer = Read-JobsActionLine
+        if ($null -eq $answer) { return }
+    } while ($answer.Length -gt 0)
     $plan = Get-JobsBuildCleanPlan $Directory
     Write-Host ('工程类型：' + $plan.Kind)
     Write-Host ('工程目录：' + $plan.Root)
     if ($plan.Paths.Count -eq 0) { Write-Host '没有可清理的构建产物。'; return }
     Write-Host '将删除以下工程内的构建产物（请先停止正在进行的构建）：'
     foreach ($path in $plan.Paths) { Write-Host ('  ' + $path) }
-    if ((Read-JobsActionPrompt '输入全大写 CLEAN 并回车确认清理，其它输入或输入结束取消') -cne 'CLEAN') { Write-Host '已取消，未删除任何文件。'; return }
+    $confirmation = Read-JobsActionPrompt '输入全大写 CLEAN 并回车确认清理，其它输入或输入结束取消'
+    if (-not [string]::Equals($confirmation, 'CLEAN', [StringComparison]::Ordinal)) {
+        Write-Host '已取消，未删除任何文件。'
+        return
+    }
     # 确认后重新识别；工程或清理清单发生变化时要求重新运行。
     $fresh = Get-JobsBuildCleanPlan $plan.Root
     if ($fresh.Kind -cne $plan.Kind -or ($fresh.Paths -join "`n") -cne ($plan.Paths -join "`n")) { throw '工程或清理范围已变化，请重新运行。' }

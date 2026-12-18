@@ -534,14 +534,20 @@ function Invoke-JobsDependencyAndroid {
     if (-not [IO.Directory]::Exists((Join-Path $Project 'android'))) { throw '工程没有 Android 平台。' }
     Set-JobsSetupLocalProperty $Project 'flutter.sdk' $Flutter.Root
     Set-JobsSetupJavaProcess $Project $Java
-    if (-not $Gradle) { $Gradle = Install-JobsSetupGradle $Project $Java $Fzf }
+    $standalone = -not $Gradle
+    if ($standalone) { $Gradle = Install-JobsSetupGradle $Project $Java $Fzf }
     $temporary = Join-Path ([IO.Path]::GetTempPath()) ('JobsAndroidDependencies-' + [guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($temporary)
     try {
         $init = New-JobsDependencyGradleInit $temporary
         Set-JobsSetupProgress deps.plugins running '解析主变体编译、运行和构建脚本的外部 Maven 依赖'
         $parameters = @('jobsResolveDependencyArtifacts','--no-daemon','--no-configuration-cache','--stacktrace','--init-script',$init)
-        if ((Get-Variable SetupMavenFallback -Scope Script -ErrorAction SilentlyContinue) -and $script:SetupMavenFallback) { $parameters += @('--init-script',(New-JobsSetupMirrorInit $temporary)) }
+        # 独立入口直接解析，配置入口复用预热成功的仓库。自动模式再次核对当前出口。
+        $useMirror = if ($standalone) { $script:SetupMavenMode -in @('auto','fallback') } else { $script:SetupMavenMirror }
+        if ($useMirror -and (-not $script:SetupGradleSpec -or $script:SetupGradleSpec.Version.Major -ge 6) -and
+            ($script:SetupMavenMode -cne 'auto' -or (Get-JobsSetupMavenRegion) -ceq 'CN')) {
+            $parameters += @('--init-script',(New-JobsSetupMirrorInit $temporary))
+        }
         $result = Invoke-JobsSetupProcess $Gradle $parameters (Join-Path $Project 'android') 1800
         if (($result.StdOut + $result.StdErr) -notmatch '(?m)^JOBS_ARTIFACTS_RESOLVED\|[1-9][0-9]*\s*$') { throw 'Gradle 未返回本次真实 artifact 解析完成标记。' }
         Set-JobsSetupProgress deps.plugins done 'Maven 原生库与构建插件已实际解析'
@@ -656,24 +662,26 @@ function Invoke-JobsSetupTargetDependencies {
 # 两个易混淆入口逐行交代实际层级，正文使用纯文本以兼容 CMD 与非彩色输出。
 function Show-JobsDependencyActionDetails {
     param([string]$Action)
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
     if ($Action -ceq 'flutter-precache') {
-        Write-Host '本项：下载Flutter平台资源（flutter precache）'
-        Write-Host '  1、调用：使用当前项目 SDK 执行 flutter precache --所选目标。'
-        Write-Host '  2、下载对象：当前 Flutter SDK 所选目标的引擎和工具。'
-        Write-Host '      Android：引擎二进制，也可能包含 Flutter 自身的 android_maven 制品。'
-        Write-Host '      Web：对应的渲染资源与工具。'
-        Write-Host '      Apple：例如 iOS Flutter.xcframework 仅 macOS 入口提供；Windows 不提供 iOS 目标。'
-        Write-Host '  3、范围：不解析工程全部 Maven / 第三方包，不替代 Pub / Pods 拉取。'
-        Write-Host '  4、前提：不等于安装完整 Android SDK 或 Xcode。'
-        Write-Host '  5、结果：只准备所选平台的 Flutter SDK 缓存，不编译、安装或启动应用。'
+        Write-Host @introStyle '本项：下载Flutter平台资源（flutter precache）'
+        Write-Host @introStyle '  1、调用：使用当前项目 SDK 执行 flutter precache --所选目标。'
+        Write-Host @introStyle '  2、下载对象：当前 Flutter SDK 所选目标的引擎和工具。'
+        Write-Host @introStyle '      Android：引擎二进制，也可能包含 Flutter 自身的 android_maven 制品。'
+        Write-Host @introStyle '      Web：对应的渲染资源与工具。'
+        Write-Host @introStyle '      Apple：例如 iOS Flutter.xcframework 仅 macOS 入口提供；Windows 不提供 iOS 目标。'
+        Write-Host @introStyle '  3、范围：不解析工程全部 Maven / 第三方包，不替代 Pub / Pods 拉取。'
+        Write-Host @introStyle '  4、前提：不等于安装完整 Android SDK 或 Xcode。'
+        Write-Host @introStyle '  5、结果：只准备所选平台的 Flutter SDK 缓存，不编译、安装或启动应用。'
     } elseif ($Action -ceq 'native-dependencies') {
-        Write-Host '本项：准备原生库与构建依赖（组合操作）'
-        Write-Host '  1、必要前置：先获取当前工程 Pub 依赖，并准备所选目标需要的工具。'
-        Write-Host '  2、平台包层：按所选目标处理 Android Maven、OpenHarmony OHPM 或 Web 工程包。'
-        Write-Host '  3、构建层：执行所选入口 / flavor / dart-define 对应的 flutter build。'
-        Write-Host '      构建会触发对应平台的 CMake、NuGet、FFI hooks 或延迟下载制品。'
-        Write-Host '  4、影响：会实际编译并生成产物，不安装或启动应用。'
-        Write-Host '  5、范围：只处理本次所选目标，不把所有平台全量都拉取，也不保证后续完全离线。'
+        Write-Host @introStyle '本项：准备原生库与构建依赖（组合操作）'
+        Write-Host @introStyle '  1、必要前置：先获取当前工程 Pub 依赖，并准备所选目标需要的工具。'
+        Write-Host @introStyle '  2、平台包层：按所选目标处理 Android Maven、OpenHarmony OHPM 或 Web 工程包。'
+        Write-Host @introStyle '  3、构建层：执行所选入口 / flavor / dart-define 对应的 flutter build。'
+        Write-Host @introStyle '      构建会触发对应平台的 CMake、NuGet、FFI hooks 或延迟下载制品。'
+        Write-Host @introStyle '  4、影响：会实际编译并生成产物，不安装或启动应用。'
+        Write-Host @introStyle '  5、范围：只处理本次所选目标，不把所有平台全量都拉取，也不保证后续完全离线。'
     }
 }
 
@@ -685,26 +693,26 @@ function Invoke-JobsProjectDependencyAction {
     $identity = Import-Module (Join-Path ${script:JobsLayoutProjectDependenciesRoot} 'Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
     & $identity { param($p) Assert-JobsFlutterProject $p } $project
     $platforms = @(Get-JobsDependencyPlatforms $project)
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
     if ($Check) {
-        Write-Host ('只读计划：' + $Action + '；工程：' + $project + '；Windows可处理已有平台：' + ($platforms -join ', '))
-        Write-Host '未运行工具、联网、安装、写日志或修改工程。Apple 平台须 macOS，Linux 须 Linux 宿主。'
+        Write-Host @introStyle ('只读计划：' + $Action + '；工程：' + $project + '；Windows可处理已有平台：' + ($platforms -join ', '))
+        Write-Host @introStyle '未运行工具、联网、安装、写日志或修改工程。Apple 平台须 macOS，Linux 须 Linux 宿主。'
         return
     }
-    if ($Action -cin @('flutter-precache','native-dependencies') -and
-        ((Get-JobsSetupEnvironmentSnapshot @('NO_COLOR'))['NO_COLOR'].Exists -or [Console]::IsOutputRedirected)) {
-        Write-Host ('Flutter 分层依赖准备：' + $Action)
-    } else {
-        Write-Host ('Flutter 分层依赖准备：' + $Action) -ForegroundColor Red
-    }
+    Write-Host @introStyle ('Flutter 分层依赖准备：' + $Action)
     if ($Action -cin @('flutter-precache','native-dependencies')) {
         Show-JobsDependencyActionDetails $Action
-        Write-Host '  SDK 前提：缺少可用绑定时进入现有安装/切换，复检成功后继续；保留工程版本、认证、仓库和全局代理。'
+        Write-Host @introStyle '  SDK 前提：缺少可用绑定时进入现有安装/切换，复检成功后继续；保留工程版本、认证、仓库和全局代理。'
     } else {
-        Write-Host '仅处理当前工程及工具缓存；可下载/执行锁定依赖的生命周期脚本或原生构建钩子，native 可能编译但不启动应用。缺少 SDK 时进入现有安装/切换。保留版本、认证、仓库和全局代理。'
+        Write-Host @introStyle '仅处理当前工程及工具缓存；可下载/执行锁定依赖的生命周期脚本或原生构建钩子，native 可能编译但不启动应用。缺少 SDK 时进入现有安装/切换。保留版本、认证、仓库和全局代理。'
     }
-    Write-Host 'Esc/Ctrl+C 取消；取消只停止后续，保留已完成的安装或缓存。Apple/Linux 平台需对应宿主，本动作不保证完全离线。'
+    Write-Host @introStyle 'Esc/Ctrl+C 取消；取消只停止后续，保留已完成的安装或缓存。Apple/Linux 平台需对应宿主，本动作不保证完全离线。'
     if (-not (Test-JobsSetupInteractive)) { throw '需要真实交互终端。' }
-    if ((Read-JobsEnterChoiceHost '回车继续；任意非空输入取消') -ne '') { throw '已取消，未执行依赖操作。' }
+    do {
+        $introAnswer = Read-JobsEnterChoiceHost '按回车继续，Ctrl+C 取消'
+        if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
+    } until ($introAnswer.Length -eq 0)
     if ($Action -eq 'web-dependencies' -and -not @(@($project,(Join-Path $project 'web')) | Where-Object { [IO.File]::Exists((Join-Path $_ 'package.json')) }).Count) { Invoke-JobsDependencyWeb $project; return }
     if ($Action -eq 'android-dependencies' -and 'Android' -cnotin $platforms) { throw '工程没有 Android 平台。' }
     if ($Action -eq 'ohos-dependencies' -and 'Ohos' -cnotin $platforms) { throw '工程没有 ohos 平台。' }

@@ -167,9 +167,22 @@ function Invoke-JobsGitAction {
     Write-JobsWorkerMessage "空白 Commit $commit 已推送至 $($plan.Remote)/$($plan.Ref)。" -Success
 }
 
+# 仅交互入口确认一次，后台任务和业务选择不重复等待。
+function Confirm-JobsScriptStart {
+    param([string[]]$Lines)
+    foreach ($line in $Lines) { Write-JobsActionLine $line Green }
+    do {
+        Write-JobsActionLine '按回车继续，Ctrl+C 取消。' Red -NoNewline
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFeature {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Target)
+    if (-not (Confirm-JobsScriptStart @('创建并推送空提交', '检查当前分支和推送目标。输入大写 YES 后才提交和推送，推送失败时保留本地提交。'))) { return }
 
     $directory = Assert-JobsOrdinaryDirectory -Path (Resolve-JobsTarget -Target $Target)
     Invoke-JobsGitAction -Directory $directory

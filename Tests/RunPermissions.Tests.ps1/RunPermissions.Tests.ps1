@@ -332,6 +332,35 @@ try {
         $revoker = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】移除执行权限/Scripts/' + $name))
         Assert ((Get-FileHash -LiteralPath $authorizer).Hash -ceq (Get-FileHash -LiteralPath $revoker).Hash) 'paired packages carry identical independent core'
     }
+    # 只调用确认函数，避免触碰真实文件或 ACL。
+    & $module {
+        $script:answers = New-Object 'Collections.Generic.Queue[string]'
+        $script:colors = New-Object 'Collections.Generic.List[string]'
+        function script:Read-JobsActionLine {
+            if ($script:answers.Count -eq 0) { return $null }
+            return $script:answers.Dequeue()
+        }
+        function script:Write-JobsActionLine { param($Text, $Color, [switch]$NoNewline) $script:colors.Add($Color) }
+    }
+    foreach ($mode in @('Grant','Revoke')) {
+        $confirmed = & $module {
+            param($Mode)
+            $script:colors.Clear()
+            foreach ($line in @('YES',' ','','YES')) { $script:answers.Enqueue($line) }
+            Confirm-JobsRunPermission 'fixture.txt' $Mode
+        } $mode
+        Assert ($confirmed -and (& $module { $script:answers.Count -eq 0 })) '文字与空格重等，空回车后才接受 YES'
+        Assert ((& $module { ($script:colors -join ',') -ceq 'Green,Green,Green,Green,Green,Green,Red' })) '自述和继续提示使用绿色，权限授权单独提示'
+        Assert (-not (& $module { param($Mode) Confirm-JobsRunPermission 'fixture.txt' $Mode } $mode)) '首屏 EOF 不授权'
+        foreach ($answer in @('', 'yes', ('Y' + [char]27 + 'ES'))) {
+            Assert (-not (& $module {
+                param($Mode,$Answer)
+                $script:answers.Enqueue('')
+                $script:answers.Enqueue($Answer)
+                Confirm-JobsRunPermission 'fixture.txt' $Mode
+            } $mode $answer)) '仅精确大写 YES 允许修改权限'
+        }
+    }
     & $module { function script:Get-JobsPermissionReplacement { param($Original, $Sid, $Allow); if ($Allow) { return $Original + '|Grant' }; return $Original + '|Revoke' } }
     $record = Join-Path $temporary 'fixture.json'
     $alreadyDenied = New-Fixture

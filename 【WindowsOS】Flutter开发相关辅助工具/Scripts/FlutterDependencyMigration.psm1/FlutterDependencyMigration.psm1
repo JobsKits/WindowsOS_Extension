@@ -674,7 +674,7 @@ function Format-JobsMigrationElapsed {
 }
 # 只在可交互控制台原位刷新；重定向、无色及纯文本模式使用低频完整行。
 function Test-JobsMigrationElapsedConsole {
-    return (Test-JobsMigrationPromptColor) -and $env:PLAIN_OUTPUT -ne '1'
+    return (Test-JobsEnterChoiceColor)
 }
 # 仅终止本轮启动的进程树，兼容 PowerShell 5.1 缺少 Kill(true) 的运行时。
 function Stop-JobsMigrationProcess {
@@ -786,13 +786,22 @@ function Invoke-JobsFlutterMigration {
     param([string]$Project,[ValidateSet('export-all-dependencies','import-all-dependencies')][string]$Action,[switch]$PrivateOnly)
     $script:MigrationLog = $null
     $exporting = $Action -ceq 'export-all-dependencies'
-    Write-Host 'Jobs · 一键提取 / 一键导入 Flutter 依赖' -ForegroundColor Red
-    Write-Host '🔐 私库是迁移重点：默认只提取可识别的私库候选；未知来源会列为缺口，Git/path/非公共源不等同于已确认私有。' -ForegroundColor Yellow
-    Write-Host '只读本机已有依赖，不下载、不运行依赖源码、排除已知缓存认证配置、不安装 SDK；项目及两份缓存不代表完整离线环境。'
-    Write-Host '导入先只读预检；有冲突时选择使用导入源（推荐覆盖）或保留本机（跳过）。覆盖默认先备份，可输入任意字符跳过备份，最后精确 YES 才写入。ZIP 请先解压。'
-    Write-Host '日志：系统临时目录中的 JobsFlutterMigration-*.log；按 Ctrl+C 或输入结束取消。'
-    $answer = Read-JobsMigrationLine '已了解用途与影响，直接回车继续；任意非空输入取消'
-    if ($null -eq $answer -or $answer.Length -ne 0) { return }
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
+    if ($exporting) {
+        Write-Host @introStyle '提取 Flutter 依赖'
+        Write-Host @introStyle '从本机缓存复制已解析的依赖，默认只提取私库候选。来源不明的依赖会列为缺口。'
+        Write-Host @introStyle '不下载依赖或安装 SDK。请核对输出内容和私库权限后再分享。'
+    } else {
+        Write-Host @introStyle '导入 Flutter 依赖'
+        Write-Host @introStyle '请先解压 ZIP。先预检冲突，再选择覆盖或保留本机内容。'
+        Write-Host @introStyle '覆盖前默认备份，最后输入大写 YES 才写入。'
+    }
+    Write-Host @introStyle '日志保存在系统临时目录 JobsFlutterMigration-*.log。'
+    do {
+        $introAnswer = Read-JobsMigrationLine '按回车继续，Ctrl+C 取消'
+        if ($null -eq $introAnswer) { return }
+    } until ($introAnswer.Length -eq 0)
     Assert-JobsMigrationDirectory $Project
     $dart = Get-JobsMigrationDart $Project
     $script:MigrationLog = Join-Path ([IO.Path]::GetTempPath()) ('JobsFlutterMigration-'+[guid]::NewGuid().ToString('N')+'.log')

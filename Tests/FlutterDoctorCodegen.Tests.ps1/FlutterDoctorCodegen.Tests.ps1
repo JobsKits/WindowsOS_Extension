@@ -365,6 +365,28 @@ try {
             $script:Calls = @()
         }
     }
+    # 只调用启动等待函数，不触发 SDK、pub get、生成或删除。
+    $introCases = @(
+        @('【WindowsOS】Flutter 安装依赖（pub get）', 'Read-JobsPubGetConsent'),
+        @('【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/pub-get', 'Read-JobsPubGetConsent'),
+        @('【WindowsOS】Flutter 自动化生产代码', 'Read-JobsCodegenConsent'),
+        @('【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/codegen', 'Read-JobsCodegenConsent')
+    )
+    foreach ($case in $introCases) {
+        $module = Import-Module (Join-Path $root ($case[0] + '/Scripts/Action.psm1')) -PassThru -DisableNameChecking
+        $modules += $module
+        $originalReader = [Console]::In
+        try {
+            $retry = "abc`n `n" + [char]27 + "`n"
+            [Console]::SetIn([IO.StringReader]::new($retry + "`nYES`n"))
+            Assert-Flutter (& $module { param($Name) & $Name } $case[1]) ($case[0] + ' 非空重等，空回车放行')
+            Assert-Flutter ([Console]::ReadLine() -ceq 'YES') ($case[0] + ' 不消费下一项确认')
+            [Console]::SetIn([IO.StringReader]::new($retry))
+            Assert-Flutter (-not (& $module { param($Name) & $Name } $case[1])) ($case[0] + ' 非空、空格及 Esc 后 EOF 不放行')
+        } finally {
+            [Console]::SetIn($originalReader)
+        }
+    }
     $codegenAnswers = $modules[2]
     Assert-FlutterThrows { & $codegenAnswers { ConvertFrom-JobsCodegenDeleteAnswer $null } } '冲突确认 EOF 必须停止，不继续 pub get'
     Assert-Flutter (-not (& $codegenAnswers { ConvertFrom-JobsCodegenDeleteAnswer '' })) '冲突确认回车不追加删除参数'

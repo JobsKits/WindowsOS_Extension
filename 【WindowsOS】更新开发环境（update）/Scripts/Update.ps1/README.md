@@ -30,6 +30,8 @@
 powershell.exe -NoProfile -File ".\Update.ps1"
 ```
 
+启动时先显示绿色自述，按回车开始，输入文字或空格后重问。取消、输入结束或输入被重定向时停止，保留现有工具。
+
 脚本保留显式软件源和版本锁定，不替用户接受协议，不主动提权。安装器可能触发系统授权。升级只面向已安装工具，所需依赖、缓存、安装位置和回滚能力由包管理器及安装器决定。脚本不执行 Windows Update、不更改项目依赖文件或切换项目 SDK。
 
 ## 二、<span id="scope">升级范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

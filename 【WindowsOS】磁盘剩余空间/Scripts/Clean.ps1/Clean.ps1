@@ -608,6 +608,21 @@ function Invoke-CleanHarmonyQuery {
     }
 }
 
+# 仅补充本用户安装的 Jobs 模拟器工具，缺失或路径不安全时保留通用来源。
+function Get-CleanPrivateEmulator {
+    param($Context)
+    try {
+        $tools = Join-Path $Context.Local 'Jobs/HarmonySimulator/tools'
+        if (-not [IO.Directory]::Exists($tools)) { return }
+        [void](Assert-CleanPath $tools $Context.Profile)
+        foreach ($folder in Get-ChildItem -LiteralPath $tools -Directory -Filter 'clt-*' -ErrorAction Stop) {
+            $file = Join-Path $folder.FullName 'emulator/Emulator.exe'
+            if ([IO.File]::Exists($file)) { Assert-CleanPath $file $Context.Profile }
+        }
+    } catch [Management.Automation.PipelineStoppedException] { throw }
+    catch { return }
+}
+
 function Get-CleanHarmonyEmulator {
     param($Context, [switch]$ListCompatible)
     $candidates = @()
@@ -625,11 +640,7 @@ function Get-CleanHarmonyEmulator {
                 $candidates += Join-Path $base 'Huawei/DevEco Studio/tools/emulator/Emulator.exe'
                 $candidates += Join-Path $base 'Huawei/DevEcoStudio/tools/emulator/Emulator.exe'
             }
-            $tools = Join-Path $Context.Local 'Jobs/HarmonySimulator/tools'
-            if ([IO.Directory]::Exists($tools)) {
-                [void](Assert-CleanPath $tools $Context.Profile)
-                $candidates += @(Get-ChildItem -LiteralPath $tools -Directory -Filter 'clt-*' | ForEach-Object { Join-Path $_.FullName 'emulator/Emulator.exe' })
-            }
+            $candidates += @(Get-CleanPrivateEmulator $Context) # 移植时可注释此行。
             $candidates += @(Get-Command Emulator.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })
         }
     }
@@ -1348,23 +1359,11 @@ function Show-CleanIntro {
     if ([string]::IsNullOrWhiteSpace($title) -or $title -match '[\p{Cc}\p{Zl}\p{Zp}]') {
         $title = [IO.Path]::GetFileName($PSCommandPath) + '｜Windows 当前用户清理'
     }
-    if (Test-CleanPromptAnsi) {
-        $escape = [string][char]27
-        [Console]::WriteLine($escape + '[1;31m' + $title + $escape + '[0m')
-    } else {
-        Write-Host $title
-    }
-    Write-CleanMessage '阅读自述后按回车继续，再选择扫描范围。清理前会显示准确清单，供你核对并确认。' Blue
-    Write-CleanMessage 'Android 模拟器仅清理未运行、无已保存快照的默认 AVD 缓存；鸿蒙模拟器仅清理 DevEco 确认已停止实例的专属日志。发现多个兼容 DevEco Emulator 时，首行全选、次行跳过，也可逐个勾选路径。保留设备、应用数据、快照和系统镜像。' Blue
-    Write-CleanMessage '常规缓存：仅用户 Temp 中至少7天未改动的直属项目。开发缓存、模拟器与构建输出只由前置分组处理，跳过不会在此补清。' Blue
-    Write-CleanMessage '开发 Caches 组可选 npm 下载缓存中能核实的 .JobsClean- 暂存目录。权限不足时保留并报告，不更改访问控制。' Blue
-    Write-CleanMessage '用户缓存首行全选，次行可跳过。全选行按回车或空格替换原勾选并提交全部。单项按回车仅勾选或取消，空格提交已勾选项，未勾选时取当前行。最终确认时按 ← 返回重选。' Blue
-    Write-CleanMessage '候选含工程、依赖或SDK标记、只读内容、重解析点，或安全扫描超出预算时整体保留；不按用户名或目录自定义名称判断。' Blue
-    Write-CleanMessage '可恢复项：PSReadLine历史与目标实体已缺失的开发快捷方式。' Blue
-    Write-CleanMessage '不执行 macOS 专用 Homebrew/LaunchServices/CoreSimulator；不删依赖/SDK/正常模拟器，不提权，不重启Explorer。' Blue
-    Write-CleanMessage '缓存直接删除，不能自动恢复；应用/构建可能重建缓存。请先关闭使用这些缓存或输出的应用与构建。' Yellow
-    Write-CleanMessage '确认清理后，日志写入 %LOCALAPPDATA%\Jobs\WindowsExtension\extensions\disk-space-info\logs。' Blue
-    Write-CleanMessage '开发阶段失败仍进入常规清理，最后保留未完成结果。常规失败后回车只重试失败项；已变化或无法复核的项目保留，计入未完成。非空输入或输入结束停止重试，Ctrl+C 取消。' Blue
+    Write-CleanMessage $title Green
+    Write-CleanMessage '开发清理  构建 App、APK/AAB、开发缓存及 npm 残留、失效 AVD 登记、停机的 Android 模拟器缓存和鸿蒙模拟器日志。' Green
+    Write-CleanMessage '常规清理  用户 Temp 中至少 7 天未改动的项目、PowerShell 历史和失效开发快捷方式。' Green
+    Write-CleanMessage '选定范围后另行确认。缓存直接删除，历史、快捷方式、AVD 登记及构建 App 先备份。' Green
+    Write-CleanMessage '日志  %LOCALAPPDATA%\Jobs\WindowsExtension\extensions\disk-space-info\logs' Green
 }
 # 独立开发阶段失败仍进入常规清理；取消立即传播，最后汇总两个阶段的未完成项。
 function Invoke-CleanInteractiveStages {
@@ -1426,12 +1425,11 @@ function Invoke-CleanInteractiveStages {
 function Invoke-CleanInteractive {
     param([scriptblock]$ReadAnswer = { [Console]::ReadLine() })
     Show-CleanIntro
-    Write-CleanPrompt '按回车继续，输入其他内容或按 Ctrl+C 取消。 ' -NoNewline
-    $answer = & $ReadAnswer
-    if ($answer -cne '') {
-        Write-CleanMessage '已取消本轮清理。'
-        return
-    }
+    do {
+        Write-CleanPrompt '按回车继续，Ctrl+C 取消。 ' -NoNewline
+        $answer = & $ReadAnswer
+        if ($null -eq $answer) { return }
+    } until ($answer.Length -eq 0)
     $context = Get-CleanContext
     Invoke-CleanInteractiveStages $context
 }

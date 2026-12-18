@@ -441,9 +441,27 @@ function Invoke-JobsSdkInspect {
     Write-JobsSdkMessage '查询完成，未修改任何项目文件。'
 }
 
+# 仅交互入口确认一次，后台任务和业务选择不重复等待。
+function Confirm-JobsScriptStart {
+    param([string[]]$Lines)
+    $style = @{}
+    if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected -and
+        -not (Test-Path Env:NO_COLOR) -and $env:TERM -ne 'dumb' -and $env:PLAIN_OUTPUT -ne '1' -and
+        $env:IS_SOURCETREE_RUNTIME -ne '1') { $style.ForegroundColor = 'Green' }
+    foreach ($line in $Lines) { Write-Host @style $line }
+    if ($style.Count) { $style.ForegroundColor = 'Red' }
+    do {
+        Write-Host @style '按回车继续，Ctrl+C 取消。' -NoNewline
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFeature {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Target)
+    if (-not (Confirm-JobsScriptStart @('查询 Flutter SDK 版本', '读取项目实际使用的 Flutter 与 FVM 版本。首次调用可能联网补齐 SDK 缓存。'))) { return }
     $directory = Assert-JobsSdkDirectory (Resolve-JobsTarget $Target)
     Invoke-JobsSdkInspect -Directory $directory
 }

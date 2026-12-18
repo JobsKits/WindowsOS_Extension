@@ -307,16 +307,16 @@ try {
     [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'), "dependencies:`n  flutter:`n    sdk: flutter`n")
     $original = Join-Path $root '【WindowsOS】Flutter打包/Scripts/Action.psm1'
     $bundled = Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/package/Scripts/Action.psm1'
-    $helperPattern = '(?s)function Invoke-JobsFlutterHarmonyAction \{.*?\n\}'
+    $helperPattern = '(?s)function Read-JobsPackagerIntroLine \{.*?function Invoke-JobsFlutterPackageAction \{.*?\n\}'
     $originalHelper = [regex]::Match([IO.File]::ReadAllText($original), $helperPattern).Value
     $bundledHelper = [regex]::Match([IO.File]::ReadAllText($bundled), $helperPattern).Value
-    Assert-Harmony ($originalHelper.Length -gt 0 -and $originalHelper -ceq $bundledHelper) '独立打包内核与聚合副本的双产物快捷入口保持一致'
+    Assert-Harmony ($originalHelper.Length -gt 0 -and $originalHelper -ceq $bundledHelper) '独立打包内核与聚合副本的首屏等待、快捷与通用入口保持一致'
     $worker = Import-Module $bundled -PassThru -DisableNameChecking -Force
     & $worker {
         $script:Calls = @()
-        $script:Answer = ''
+        $script:IntroInput = [IO.StringReader]::new('')
         $script:ShouldFail = $false
-        function script:Read-Host { param($Prompt) $script:Answer }
+        function script:Read-JobsPackagerIntroLine { $script:IntroInput.ReadLine() }
         function script:Select-JobsPackagerChoice { throw '快捷入口不能再弹平台/包型选择器' }
         function script:Invoke-JobsPackagerHarmonyBuild {
             param($Project, $Type, $Mode, $Flavor, $FlutterSdk)
@@ -342,19 +342,18 @@ try {
     Assert-HarmonyThrows { & $worker { param($Path) Invoke-JobsFlutterHarmonyAction $Path } $project } '缺项目 FVM 时不会使用全局或显式覆盖 SDK'
     [void][IO.Directory]::CreateDirectory((Join-Path $project '.fvm/flutter_sdk/bin'))
     [IO.File]::WriteAllText((Join-Path $project '.fvm/flutter_sdk/bin/flutter.bat'), 'fixture only')
-    & $worker { $script:Answer = 'cancel' }
+    & $worker { $script:IntroInput = [IO.StringReader]::new("cancel`n `n$([char]27)`n") }
     & $worker { param($Path) Invoke-JobsFlutterHarmonyAction $Path } $project
-    Assert-Harmony (@(& $worker { $script:Calls }).Count -eq 0) '非空输入取消，不开始构建'
-    Assert-Harmony (-not [IO.Directory]::Exists((Join-Path $env:LOCALAPPDATA 'Jobs/WindowsExtension'))) '确认前不创建业务日志'
-    & $worker { $script:Answer = $null }
-    & $worker { param($Path) Invoke-JobsFlutterHarmonyAction $Path } $project
+    Assert-Harmony ((& $worker { $script:IntroInput.Peek() }) -eq -1) '文字、空格、Esc 均需重等，直至输入结束'
     Assert-Harmony (@(& $worker { $script:Calls }).Count -eq 0) '输入结束取消，不把 EOF 当作确认'
+    Assert-Harmony (-not [IO.Directory]::Exists((Join-Path $env:LOCALAPPDATA 'Jobs/WindowsExtension'))) '确认前不创建业务日志'
     $env:BUILD_MODE = 'debug'
     $env:OHOS_BUILD_TARGET = 'hap'
     $env:FLAVOR = 'production'
     $env:FLUTTER_OHOS_SDK = 'must-not-use-global-override'
-    & $worker { $script:Answer = '' }
+    & $worker { $script:IntroInput = [IO.StringReader]::new("x`n `n`n`n") }
     & $worker { param($Path) Invoke-JobsFlutterHarmonyAction $Path } $project
+    Assert-Harmony ((& $worker { $script:IntroInput.Peek() }) -eq 10) '误输后仅消费到第一个空回车，后续输入保留'
     $calls = @(& $worker { $script:Calls })
     Assert-Harmony ($calls.Count -eq 1 -and $calls[0].Project -ceq $project -and $calls[0].Type -ceq 'all' -and $calls[0].Mode -ceq 'release' -and $calls[0].Flavor -ceq '' -and $calls[0].FlutterSdk -ceq '') '快捷入口固定 all/release/无 flavor，忽略单产物与调试环境变量'
     Assert-Harmony ($env:BUILD_MODE -ceq 'debug' -and $env:OHOS_BUILD_TARGET -ceq 'hap' -and $env:FLAVOR -ceq 'production') '固定参数不修改调用者环境变量'

@@ -292,7 +292,7 @@ function Write-UpdateMessage([string]$Message, [string]$Level = 'Info') {
         [IO.File]::AppendAllText($script:LogFile, $text + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
     }
     if ($script:Color) {
-        $sgr = @{ Info='0;34'; Title='1;31'; Warn='1;33'; Error='1;31'; Success='1;32' }[$Level]
+        $sgr = @{ Info='0;34'; Title='1;32'; Intro='0;32'; Warn='1;33'; Error='1;31'; Success='1;32' }[$Level]
         $esc = [char]27
         $text = $text -replace '(https?://[^\s]+)', ("$esc[32;4m" + '$1' + "$esc[0m$esc[$($sgr)m")
         $text = [regex]::Replace($text, '(?i)(退出码|exit[ -]?code)([ \t]*[：:=]?[ \t]*)([+-]?[0-9]+)(?![0-9]|\.[0-9]|[a-z_])', {
@@ -697,14 +697,23 @@ function Invoke-NpmUpdates([string]$Node, [string]$Cli) {
     }
 }
 
+function Confirm-EnvironmentUpdate([string]$Path) {
+    Write-UpdateMessage '更新开发环境（update）' Title
+    Write-UpdateMessage '更新清单内已安装的 WinGet 开发工具和 npm 全局命令，保留锁定版本。' Intro
+    Write-UpdateMessage '安装器可能请求授权。Ctrl+C 停止后续更新，已完成的升级不会回滚。' Intro
+    Write-UpdateMessage "日志  $Path" Intro
+    if ($Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected) {
+        throw [OperationCanceledException]::new()
+    }
+    do {
+        [Console]::Write('按回车继续，Ctrl+C 取消：')
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { throw [OperationCanceledException]::new() }
+    } while ($answer.Length -gt 0)
+}
+
 function Invoke-EnvironmentUpdate {
     $script:Failed = $script:Updated = $script:Warnings = 0
-    Write-UpdateMessage '更新开发环境（update）' Title
-    Write-UpdateMessage '1、自动更新已安装的清单内 WinGet 开发工具与 npm 全局命令。'
-    Write-UpdateMessage '2、保留版本锁定，跳过首次安装。系统或安装器可能请求授权，按 Ctrl+C 可停止。'
-    Write-UpdateMessage '3、npm 自动选源仅在中国大陆探测大陆镜像。境外或地区未知时只用官方源，保留显式配置。'
-    Write-UpdateMessage "4、本次日志  $script:LogFile"
-
     $winget = Get-UpdateExecutable 'winget.exe'
     if ($winget) {
         try { Invoke-WingetUpdates $winget }
@@ -746,7 +755,9 @@ try {
     $script:Interactive = $Host.Name -eq 'ConsoleHost' -and ![Console]::IsOutputRedirected -and
         !(Test-Path Env:NO_COLOR) -and $env:TERM -ne 'dumb' -and $env:PLAIN_OUTPUT -ne '1'
     $script:Color = $script:Interactive -and $styleState -and $Host.UI.PSObject.Properties['SupportsVirtualTerminal'] -and $Host.UI.SupportsVirtualTerminal
-    $script:LogFile = Join-Path ([IO.Path]::GetTempPath()) ('Jobs-Update-' + [Guid]::NewGuid().ToString('N') + '.log')
+    $plannedLog = Join-Path ([IO.Path]::GetTempPath()) ('Jobs-Update-' + [Guid]::NewGuid().ToString('N') + '.log')
+    Confirm-EnvironmentUpdate $plannedLog
+    $script:LogFile = $plannedLog
     [IO.File]::WriteAllText($script:LogFile, '', [Text.UTF8Encoding]::new($true))
     $resultCode = Invoke-EnvironmentUpdate
 } catch [OperationCanceledException] {

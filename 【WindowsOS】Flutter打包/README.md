@@ -65,9 +65,11 @@
 
 菜单仅对当前层 `pubspec.yaml` 明确声明 `dependencies.flutter.sdk: flutter` 的本地 Flutter 根目录插入一项。支持选中单个项目目录及其背景；普通目录、父目录、`android/` 子目录、文件、多选、网络目录和链接目录不显示。不扫描子目录、不向上寻找父工程。尚未适配 ohos 的 Flutter 工程仍显示同一“Flutter打包”入口；选 OpenHarmony 后明确报告缺失平台，不自动创建平台。
 
-统一菜单另有“📦 打包鸿蒙（HAP + APP）”快捷叶：仅已有鸿蒙工程显示，固定项目 FVM、release，一次依次构建并检查 HAP 和 APP；任一失败不报告整体完成。它与通用平台选择共用本目录保留的打包内核；`BUILD_MODE / OHOS_BUILD_TARGET / FLAVOR / FLUTTER_OHOS_SDK` 不影响快捷动作。安装开关、确认、依赖和日志见[统一包说明](../【WindowsOS】Flutter开发相关辅助工具/README.md#鸿蒙-hap--app-打包)。
+统一菜单另有“📦 打包鸿蒙（HAP + APP）”快捷入口。点击时检查鸿蒙工程，未适配会提示并停止。确认后使用项目 FVM，依次构建并验证 release 版 HAP 和 APP，两份均通过才报告完成。它与通用平台选择共用本目录保留的打包内核；`BUILD_MODE / OHOS_BUILD_TARGET / FLAVOR / FLUTTER_OHOS_SDK` 不影响快捷动作。安装开关、确认、依赖和日志见[统一包说明](../【WindowsOS】Flutter开发相关辅助工具/README.md#鸿蒙-hap--app-打包)。
 
 ## 二、<span id="build">运行、参数与产物</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+终端首屏以绿色说明打包范围，无法显示颜色时用纯文本。直接按回车继续，输入文字或空格后重新等待，输入结束或按 `Ctrl+C` 停止。通用入口随后选择平台和产物，鸿蒙快捷入口则直接开始双产物构建。
 
 选择器依赖健康的 fzf。Android 需要 [**Flutter**](https://flutter.dev/) SDK、完整 JDK 17、Android SDK 及项目 `android/gradlew.bat`。缺失或损坏的 fzf 在本次流程安装／修复并复检；平台、产物和最终构建确认逐层返回。最终选中构建项后按空格确认，取消时不会运行 pub get 或 build。优先使用 `.fvm/flutter_sdk/bin/flutter.bat`；已有 FVM 绑定但 SDK 不完整就停止，不隐式切换全局版本。
 

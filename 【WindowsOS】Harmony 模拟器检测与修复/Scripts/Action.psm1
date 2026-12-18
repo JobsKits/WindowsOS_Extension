@@ -587,10 +587,15 @@ function Invoke-JobsHarmonyRepairAction {
     param([string]$Target, [string]$EmulatorBin = $env:HARMONY_EMULATOR_BIN)
     if (-not (Test-JobsHarmonyDesktop $Target)) { throw '此入口仅适用于系统桌面空白。' }
     Remove-Variable -Name HarmonyLog -Scope Script -ErrorAction SilentlyContinue
-    Write-Host 'Jobs Harmony 模拟器检测与修复' -ForegroundColor Cyan
-    Write-Host '检测已有官方 DevEco Emulator、本地镜像与实例；可启动已停止实例，或输入 YES 后停止并冷启动正在运行的实例。'
-    Write-Host '仅操作所选本地实例；不下载 SDK 或镜像、不接受其许可、不删应用或数据、不重建实例、不改代理或持久 PATH。键盘选择器缺失才沿本次流程准备 fzf；未知状态停止，Ctrl+C 取消。'
-    if ((Read-JobsHarmonyInput '回车开始只读检测；任意非空输入取消').Length -ne 0) { throw '已取消。' }
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
+    Write-Host @introStyle 'Jobs Harmony 模拟器检测与修复'
+    Write-Host @introStyle '检测已有官方 DevEco Emulator、本地镜像与实例；可启动已停止实例，或输入 YES 后停止并冷启动正在运行的实例。'
+    Write-Host @introStyle '仅操作所选本地实例；不下载 SDK 或镜像、不接受其许可、不删应用或数据、不重建实例、不改代理或持久 PATH。键盘选择器缺失才沿本次流程准备 fzf；未知状态停止，Ctrl+C 取消。'
+    do {
+        $introAnswer = Read-JobsHarmonyInput '按回车继续，Ctrl+C 取消'
+        if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
+    } until ($introAnswer.Length -eq 0)
     $logs = Join-Path (Get-JobsInstallRoot) 'logs'
     [void][IO.Directory]::CreateDirectory($logs)
     $script:HarmonyLog = Join-Path $logs ('repair-' + (Get-Date -Format 'yyyy-MM-dd-HH-mm-ss') + '-' + [guid]::NewGuid().ToString('N') + '.log')

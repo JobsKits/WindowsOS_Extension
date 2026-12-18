@@ -470,14 +470,16 @@ try {
     }
     if (Test-JobsEnterChoiceColor) {
         $escape = [string][char]27
-        [Console]::WriteLine($escape + '[1;31m' + $title + $escape + '[0m')
+        [Console]::WriteLine($escape + '[1;32m' + $title + $escape + '[0m')
     } else {
         Write-Host $title
     }
-    Write-Host '1、只处理右键传入的精确选择，不扫描目录补齐分卷。'
-    Write-Host '2、分卷采用 完整文件名@序号of总数；大小与 SHA-256 验证后发布，已有目标不覆盖。'
-    Write-Host '3、只新增结果，始终保留源文件和分卷。失败候选保留，Ctrl+C 可停止。'
-    Write-Host '日志：当前用户 Jobs/WindowsExtension/extensions/file-volumes/logs。'
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
+    Write-Host @introStyle '1、只处理右键传入的精确选择，不扫描目录补齐分卷。'
+    Write-Host @introStyle '2、分卷采用 完整文件名@序号of总数；大小与 SHA-256 验证后发布，已有目标不覆盖。'
+    Write-Host @introStyle '3、只新增结果，始终保留源文件和分卷。失败候选保留，Ctrl+C 可停止。'
+    Write-Host @introStyle '日志：当前用户 Jobs/WindowsExtension/extensions/file-volumes/logs。'
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or $PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion -lt [version]'5.1') { throw '请在 Windows 中使用系统 PowerShell 5.1。' }
     Import-Module (Join-Path ${script:JobsLayoutInvokeRoot} 'Common.psm1') -DisableNameChecking
     $root = Get-JobsInstallRoot
@@ -485,8 +487,10 @@ try {
     if ($settings.Version -ne 2 -or $settings.Id -cne 'file-volumes' -or $settings.Enabled -ne $true) { throw '此功能已卸载，请重新打开右键菜单。' }
     . (Resolve-JobsScriptLayoutPath (Join-Path ${script:JobsLayoutInvokeRoot} 'SelectionRequest.ps1'))
     $paths = @(Read-JobsVolumeRequest -Path $Request)
-    $answer = Read-JobsEnterChoiceHost '按回车继续；Ctrl+C 取消'
-    if ($null -eq $answer) { Write-Host '输入结束，已取消。'; return }
+    do {
+        $answer = Read-JobsEnterChoiceHost '按回车继续，Ctrl+C 取消'
+        if ($null -eq $answer) { Write-Host '输入结束，已取消。'; return }
+    } until ($answer.Length -eq 0)
     $action = Import-Module (Join-Path ${script:JobsLayoutInvokeRoot} 'Action.psm1') -PassThru -DisableNameChecking
     & $action { param($Action, $Selection) Invoke-JobsFeature -Mode $Action -Paths $Selection } $Mode $paths | Out-Null
     Write-JobsLog '文件分卷操作完成或用户取消；原件保留。'

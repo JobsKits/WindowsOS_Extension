@@ -72,7 +72,7 @@
 
 Flutter 与 Dart 使用同一个 SDK 的 `bin`，不会单独搜索其它版本的 Dart。没有 FVM 声明时才使用 PATH Flutter；本功能只在确认后准备本项目已声明的精确版本，不升级、切换或重写项目绑定。路径作为独立参数和进程环境值传递，CMD 关闭延迟展开；中文、空格、`&`、`%`、`!` 不进入可执行脚本文本。
 
-确认前显示将执行 `pub get` 及各生成命令，说明可能联网、修改 `pubspec.lock`、`.dart_tool` 和项目配置指定的生成文件。真实回车才执行，任意非空输入取消，EOF 停止。build_runner 存在时额外询问是否允许追加 `--delete-conflicting-outputs`，只有精确输入大写 `YES` 才追加，回车不追加。生成器仍可能改写自己管理的产物（新版 build_runner 也会处理手改生成文件），执行前先保存项目修改；未传删除标志不代表所有冲突产物都保留。
+确认前显示将执行 `pub get` 及各生成命令，说明可能联网、修改 `pubspec.lock`、`.dart_tool` 和项目配置指定的生成文件。支持颜色的终端以绿色显示计划。直接回车继续，输入文字或空格会再次等待，Ctrl+C 或 EOF 停止。build_runner 存在时额外询问是否允许追加 `--delete-conflicting-outputs`，只有精确输入大写 `YES` 才追加，回车不追加。生成器仍可能改写自己管理的产物（新版 build_runner 也会处理手改生成文件），执行前先保存项目修改；未传删除标志不代表所有冲突产物都保留。
 
 | 生成器 | 必须同时满足的启用条件 | 命令 |
 | --- | --- | --- |
@@ -95,7 +95,8 @@ flowchart TD
     C --> P["生成计划与确认"]
     P -->|回车| S["按需准备精确SDK与生成依赖"]
     S --> D["pub get 与已配置生成器"]
-    P -->|取消| X["结束，不修改项目"]
+    P -->|输入非空| P
+    P -->|Ctrl+C 或 EOF| X["结束，不修改项目"]
     D --> E["显示结果 / 日志；失败停止"]
 ```
 
@@ -112,7 +113,7 @@ powershell.exe `
 
 运行文件、状态、日志及安装备份保存在当前用户本地应用数据的 `Jobs\WindowsExtension\extensions\flutter-codegen` 下；日志位于 `logs/`，项目路径不会成为日志路径片段。脚本结构和维护入口见 [Scripts/README.md](./Scripts/README.md)。
 
-隔离回归为 [FlutterDoctorCodegen.Tests.ps1](../Tests/FlutterDoctorCodegen.Tests.ps1/FlutterDoctorCodegen.Tests.ps1)，覆盖两包严格根目录识别、FVM 停止、同源 SDK、七类生成计划、确认取消、冲突标志、失败停止、特殊路径传参和独立部署计划。macOS 的 PowerShell 7 逻辑回归不替代 Windows PowerShell 5.1 / MSVC 编译、真实资源管理器菜单与终端显示验收。未执行真实注册、pub get、clean 或项目生成。
+隔离回归为 [FlutterDoctorCodegen.Tests.ps1](../Tests/FlutterDoctorCodegen.Tests.ps1/FlutterDoctorCodegen.Tests.ps1)，覆盖两包严格根目录识别、FVM 停止、同源 SDK、七类生成计划、首屏等待与 EOF、冲突标志、失败停止、特殊路径传参和独立部署计划。macOS 的 PowerShell 7 逻辑回归不替代 Windows PowerShell 5.1 / MSVC 编译、真实资源管理器菜单与终端显示验收。未执行真实注册、pub get、clean 或项目生成。
 
 管理安装 / 卸载时双击 `Manage.cmd`，它只通过 WScript 唤起 GUI，随后立即结束本次脚本；不在 CMD 中编译、安装或等待输入。也可直接双击 `Manage.vbs/Manage.vbs` 进入同一面板。每个选项显示等待、执行中、完成或失败，底部实时滚动标准输出和错误，可选中复制或点击“复制全部日志”；无可靠百分比时显示执行中，总体显示完成项数。运行期间等当前事务结束后关闭，完整管理日志位于系统临时目录 `JobsExtensionManager-<运行编号>.log`。
 

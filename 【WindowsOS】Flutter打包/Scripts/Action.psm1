@@ -1059,11 +1059,26 @@ function Invoke-JobsPackagerHarmonyBuild {
     }
 }
 
+# 使用原始行区分空回车和 EOF，不把空白或控制字符当作确认。
+function Read-JobsPackagerIntroLine {
+    Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消：' -NoNewline -Question
+    return [Console]::ReadLine()
+}
+function Wait-JobsPackagerIntro {
+    do {
+        $answer = Read-JobsPackagerIntroLine
+        if ($null -eq $answer -or $answer.Contains([char]3)) {
+            Write-JobsEnterChoiceText '已取消，没有开始打包。'
+            return $false
+        }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFlutterHarmonyAction {
     param([string]$Target)
-    Write-Host '打包鸿蒙 HAP + APP：只处理所选 Flutter 根目录，固定 release，使用项目 FVM 适配 SDK。'
-    Write-Host '会运行 pub get、build hap --release、build app --release 并写入工程；签名沿用工程配置，不安装或切换 SDK。'
-    Write-Host '不读取 BUILD_MODE / OHOS_BUILD_TARGET / FLAVOR；Ctrl+C 或任意非空输入取消。'
+    Write-JobsEnterChoiceText '打包鸿蒙 HAP + APP · 使用项目 FVM 和现有签名配置。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '回车后获取依赖，依次构建并验证两份 release 产物，写入所选工程。' -ForegroundColor Green
     Assert-JobsFlutterProject $Target
     try {
         [void](Assert-JobsPackagerDirectory (Join-Path $Target 'lib'))
@@ -1078,8 +1093,7 @@ function Invoke-JobsFlutterHarmonyAction {
         -not [IO.File]::Exists((Join-Path $Target '.fvm/flutter_sdk/bin/flutter.exe'))) {
         throw '项目 FVM SDK 缺失；快捷打包不会使用全局或临时覆盖的 Flutter。'
     }
-    $confirmation = Read-JobsEnterChoiceHost '回车开始打包鸿蒙 HAP + APP，任意非空输入取消'
-    if ($null -eq $confirmation -or $confirmation -ne '') { Write-Host '已取消，没有开始打包。'; return }
+    if (-not (Wait-JobsPackagerIntro)) { return }
     $logDirectory = Join-Path (Get-JobsInstallRoot) 'logs'
     [void][IO.Directory]::CreateDirectory($logDirectory)
     $script:PackagerLog = Join-Path $logDirectory ('harmony-' + (Get-Date -Format 'yyyy-MM-dd-HH-mm-ss') + '-' + [guid]::NewGuid().ToString('N') + '.log')
@@ -1090,9 +1104,10 @@ function Invoke-JobsFlutterHarmonyAction {
 # 逐级选择平台与产物，最终须用空格确认构建并可返回上一级。
 function Invoke-JobsFlutterPackageAction {
     param([string]$Target)
-    Write-JobsEnterChoiceText 'Flutter打包：所选工程使用键盘选择平台和产物；缺失 fzf 才在当前流程准备，许可仍由本人确认。'
-    Write-JobsEnterChoiceText '构建会执行 pub get/build 并写入工程。选中构建项后按空格确认。模式默认 release，BUILD_MODE 和 FLAVOR 保留。'
+    Write-JobsEnterChoiceText 'Flutter 打包 · 选择 Android 或 OpenHarmony 产物，Windows 无法构建 iOS。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '按需安装或修复 fzf。最后按空格确认后获取依赖并写入工程，默认构建 release。' -ForegroundColor Green
     Assert-JobsFlutterProject $Target
+    if (-not (Wait-JobsPackagerIntro)) { return }
     $logDirectory = Join-Path (Get-JobsInstallRoot) 'logs'
     [void][IO.Directory]::CreateDirectory($logDirectory)
     $script:PackagerLog = Join-Path $logDirectory ('package-' + (Get-Date -Format 'yyyy-MM-dd-HH-mm-ss') + '-' + [guid]::NewGuid().ToString('N') + '.log')

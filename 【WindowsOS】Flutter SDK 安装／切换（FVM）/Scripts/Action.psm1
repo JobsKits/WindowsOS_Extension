@@ -1429,9 +1429,22 @@ function Invoke-JobsFlutterVersionAction {
     }
 }
 
+# 仅交互入口确认一次，后台任务和业务选择不重复等待。
+function Confirm-JobsScriptStart {
+    param([string[]]$Lines)
+    foreach ($line in $Lines) { Write-JobsEnterChoiceText $line -ForegroundColor Green }
+    do {
+        Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFeature {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Target)
+    if (-not (Confirm-JobsScriptStart @('安装或切换 Flutter SDK', '选择并绑定当前项目的 FVM 版本。可能下载工具与 SDK，安装或切换前另行确认。'))) { return }
     $directory = Assert-JobsFvmDirectory (Resolve-JobsTarget $Target)
     Invoke-JobsFlutterVersionAction $directory
 }

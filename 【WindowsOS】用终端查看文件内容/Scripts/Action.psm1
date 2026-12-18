@@ -37,6 +37,23 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'FileViewer.ps1'))
 
+# 仅交互入口确认一次，后台任务和业务选择不重复等待。
+function Confirm-JobsScriptStart {
+    param([string[]]$Lines)
+    $style = @{}
+    if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected -and
+        -not (Test-Path Env:NO_COLOR) -and $env:TERM -ne 'dumb' -and $env:PLAIN_OUTPUT -ne '1' -and
+        $env:IS_SOURCETREE_RUNTIME -ne '1') { $style.ForegroundColor = 'Green' }
+    foreach ($line in $Lines) { Write-Host @style $line }
+    if ($style.Count) { $style.ForegroundColor = 'Red' }
+    do {
+        Write-Host @style '按回车继续，Ctrl+C 取消。' -NoNewline
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFeature {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Target)
@@ -45,6 +62,9 @@ function Invoke-JobsFeature {
     try {
         # Windows PowerShell 5.1 的默认控制台代码页可能无法表示中文。
         [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+        $title = $env:JOBS_CONTEXT_MENU_TITLE
+        if ([string]::IsNullOrWhiteSpace($title) -or $title -match '[\p{Cc}\p{Zl}\p{Zp}]') { $title = '用终端查看文件内容' }
+        if (-not (Confirm-JobsScriptStart @($title, '只读显示，不运行文件或保存正文日志。大文件和疑似二进制文件需另行输入大写 YES。'))) { return }
         Invoke-JobsFileContentViewer -Target (Resolve-JobsTarget -Target $Target)
     } finally {
         [Console]::OutputEncoding = $previousEncoding

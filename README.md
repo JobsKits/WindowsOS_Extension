@@ -36,6 +36,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+**交互脚本**　先用绿色简述用途、影响和风险，按空回车继续。输入文字或空格会重新等待，`Ctrl+C` 或输入结束时停止。首屏不代替后续的范围选择、覆盖或删除确认。禁色和重定向输出使用纯文本。
+
 > Flutter 菜单由 [【WindowsOS】Flutter开发相关辅助工具](【WindowsOS】Flutter开发相关辅助工具/README.md)：固定顺序的“Flutter开发相关辅助工具”和“Flutter项目修复”，开发组内直属“拉取Flutter项目工程相关依赖”“升级 Flutter 项目依赖”“提取Flutter项目工程依赖”“导入Flutter项目工程依赖”“安装/切换Flutter运行环境”“Flutter 资源与构建依赖”，资源组内包含“准备原生库与构建依赖（组合操作）”；另有“打包鸿蒙（HAP + APP）”、原生/Harmony 双层体检、清理维护及三项修复。OpenHarmony 版从 CPF-Flutter tag 选择、锁定 commit，并通过独立缓存绑定当前项目 FVM；支持“安装/切换Java SDK”、“下载Gradled分发与构建插件”和“一键配置 Flutter 项目”；[环境配置说明](./【WindowsOS】Flutter开发相关辅助工具/README.md#一键配置与-gradle-插件下载)。旧 Flutter 单项安装入口转到统一包；常规业务使用项目 FVM，环境配置支持用户明确选择系统 SDK。详细菜单、显示条件与执行边界见功能说明。提取 / 导入子菜单首项提供[一键依赖迁移](./【WindowsOS】Flutter开发相关辅助工具/README.md#一键迁移依赖)：默认只提取私库候选，明确非空输入才全提取；支持按内容识别改名的 Pub / Gradle 原始缓存，并预检后融合到本机环境。
 
 “安装/切换Flutter运行环境”分为 Flutter SDK、Flutter@OpenHarmony SDK 和 Java SDK 三项；“Flutter 资源与构建依赖”分为“下载Gradled分发与构建插件”“下载Flutter平台资源”“准备原生库与构建依赖（组合操作）”。“查看当前Flutter项目工程的SDK版本”归入“Flutter项目体检”。资源内容和组合流程见 [Flutter FAQ](./【WindowsOS】Flutter开发相关辅助工具/README.md#dependency-faq)。
@@ -163,7 +165,7 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 | [【WindowsOS】磁盘剩余空间](./【WindowsOS】磁盘剩余空间/README.md) | 💽 磁盘空间与终端清理入口。实时汇总去重后的总余量、总容量和两位小数百分比。点击打开独立清理终端，支持 Android 模拟器缓存与鸿蒙模拟器日志，逐组选择并确认范围后才清理。 |
 | [【WindowsOS】Flutter开发相关辅助工具](./【WindowsOS】Flutter开发相关辅助工具/README.md) | 现行统一 Flutter 开发辅助入口；下列八个旧 Flutter 包保留源码，安装入口转交本包，旧动作由统一子菜单承接。 |
 | [【WindowsOS】前端开发相关辅助工具](./【WindowsOS】前端开发相关辅助工具/README.md) | 选中单个前端工程根目录后显示对应开发工具子菜单。RN 工程可在同层一键配置，鸿蒙工程可打开 DevEco Studio。 |
-| [【WindowsOS】打开 Git 远程地址](<./【WindowsOS】打开 Git 远程地址/README.md>) | 打开 Git 远程地址；文件、文件夹及背景目录，一个 remote 直接打开，多个 remote 在可见 PowerShell 中用 fzf 选择后打开网页。 |
+| [【WindowsOS】打开 Git 远程地址](<./【WindowsOS】打开 Git 远程地址/README.md>) | 打开 Git 远程地址；文件、文件夹及背景目录，一个 remote 直接打开，多个 remote 在可见 PowerShell 中按空回车后用 fzf 选择后打开网页。 |
 | [【WindowsOS】复制 Git 远程地址](<./【WindowsOS】复制 Git 远程地址/README.md>) | 复制 Git 远程地址；复制原始 remote，包括 SSH 协议与 `.git` 后缀，不把复制结果改成网页地址。 |
 | [【WindowsOS】复制绝对路径](./【WindowsOS】复制绝对路径/README.md) | 复制绝对路径；单个文件、文件夹、磁盘根目录或当前背景目录。 |
 | [【WindowsOS】显示 ／ 隐藏文件](<./【WindowsOS】显示 ／ 隐藏文件/README.md>) | 仅系统桌面空白显示“👁️ 显示文件”或“🙈 隐藏文件”；按当前用户 `Hidden` 状态显示下一动作，点击按标题固定的 Show / Hide 目标幂等写入并通知刷新，读取失败显示状态不可用并置灰。 |
@@ -362,7 +364,7 @@ powershell.exe `
 
 - **路径传递：** 使用注册表参数和原生进程参数传递路径，菜单仅启动对应包的 `Invoke.ps1`；不把项目路径拼成可执行的 PowerShell 表达式。目录背景、盘符根目录、中文、空格及 `&` / `%` 等特殊字符均按路径数据处理。
   - Flutter、CodeGraph 和 Git 写操作要求目标及父目录均为普通目录；符号链接、目录联接和其他重解析目录会被拒绝，避免操作落到另一个位置。
-- **Git 远程：** 通过 Git 自身解析工作树与子模块，兼容 `.git` 文件、linked worktree 和上级工作树。打开时一个 remote 直接打开，多个 remote 在可见 PowerShell 中用 fzf 选择，不自动采用分支关联或 `origin`；列表显示远端名和脱敏网页地址，↑/↓ 或 Tab 选择、回车确认，取消行 / ← / Esc / Ctrl+C / 空选及失败不打开浏览器。单 remote 无需 fzf，多 remote 缺少或损坏 fzf 时显示修复提示并停止。复制功能仍优先当前分支关联 remote，再选 `origin`，最后只接受唯一 remote，保留原地址；浏览器转换移除凭据，拒绝本地路径和非网络协议。
+- **Git 远程：** 通过 Git 自身解析工作树与子模块，兼容 `.git` 文件、linked worktree 和上级工作树。打开时一个 remote 直接打开，多个 remote 在可见 PowerShell 中按空回车后用 fzf 选择，不自动采用分支关联或 `origin`；列表显示远端名和脱敏网页地址，↑/↓ 或 Tab 选择、回车确认，取消行 / ← / Esc / Ctrl+C / 空选及失败不打开浏览器。单 remote 无需 fzf，多 remote 缺少或损坏 fzf 时显示修复提示并停止。复制功能仍优先当前分支关联 remote，再选 `origin`，最后只接受唯一 remote，保留原地址；浏览器转换移除凭据，拒绝本地路径和非网络协议。
 - **IDE：** 查询常规安装位置、PATH，以及 Visual Studio 的 `vswhere.exe`。非标准安装可把真实 IDE 可执行文件目录加入用户 PATH；Android Studio 也支持 `ANDROID_STUDIO_HOME`。缺失时提示并打开官方安装页后结束，不继续打开项目。
 - **Flutter 依赖获取：** 复用项目已有 `.fvm/flutter_sdk` 或 PATH 中健康的 SDK，验证项目后确认执行 `flutter pub get`；不自动下载 SDK，不递归寻找其他工程。
 - **Flutter 项目体检：** 只读检查根项目与同源 SDK，运行 --version 和 doctor -v；Flutter 自身可能检查网络及更新 SDK 缓存。

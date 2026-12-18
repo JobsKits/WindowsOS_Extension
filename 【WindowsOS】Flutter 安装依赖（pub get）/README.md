@@ -37,7 +37,7 @@
 
 | 操作 | 结果 |
 | --- | --- |
-| 右键包含 `pubspec.yaml` 与 `lib/` 的 Flutter 工程 → Flutter 安装依赖（pub get） | 校验 SDK 与工程后，在独立终端会话确认并获取当前工程依赖。 |
+| 右键包含 `pubspec.yaml` 与 `lib/` 的 Flutter 工程 → Flutter 安装依赖（pub get） | 校验工程后显示计划，回车后检查 SDK 并获取当前工程依赖。 |
 | 运行包内 `Manage.cmd` | 转交同级 JobsFlutterTools 安装统一菜单；旧目录不能单独新装。 |
 | 在 `Manage.cmd` 选择“卸载” | 仅移除本包菜单，保留其他包。 |
 
@@ -92,7 +92,8 @@
 
 - 目标同层必须有 `pubspec.yaml`、`lib/` 和 Flutter SDK 声明；不递归寻找其他工程。
 - 目标及父目录必须为普通目录；拒绝符号链接、目录联接和其他重解析目录，避免写入另一处。
-- 确认后才执行依赖获取；可能访问网络并更新当前工程依赖记录。失败时停止，窗口保留到回车关闭。
+- 支持颜色的终端以绿色显示计划。直接回车继续，输入文字或空格会再次等待，Ctrl+C 或 EOF 停止。
+- 回车后验证 Flutter 版本并执行 `flutter pub get`，可能联网并更新 `pubspec.lock` 和 `.dart_tool`。失败时停止，窗口保留到回车关闭。
 
 ## <span id="jobs-toc-heading-7" data-jobs-toc="v2">四、目录与状态 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

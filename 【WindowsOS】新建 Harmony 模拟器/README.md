@@ -94,7 +94,7 @@ powershell.exe `
   -NoStart
 ```
 
-进入终端后，直接回车继续、任意非空输入取消；选择器复用健康的 [**fzf**](https://github.com/junegunn/fzf)，缺失或损坏才沿本流程准备；列表可按 Esc／Ctrl+C 取消，取消或 EOF 停止。选择器临时隔离用户 execute 配置并使用 UTF-8，退出后恢复。工具会查询镜像元数据，可能访问华为服务；缺少工具时安装 SDL 镜像依赖；缺镜像时通过官方 CLI 下载所选项；不配置代理或持久 PATH，仅当前流程刷新工具搜索路径。
+进入终端后，空回车继续，非空输入重等；选择器复用健康的 [**fzf**](https://github.com/junegunn/fzf)，缺失或损坏才沿本流程准备；列表可按 Esc／Ctrl+C 取消，取消或 EOF 停止。选择器临时隔离用户 execute 配置并使用 UTF-8，退出后恢复。工具会查询镜像元数据，可能访问华为服务；缺少工具时安装 SDL 镜像依赖；缺镜像时通过官方 CLI 下载所选项；不配置代理或持久 PATH，仅当前流程刷新工具搜索路径。
 
 ## 三、<span id="workflow">创建、验证与许可</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

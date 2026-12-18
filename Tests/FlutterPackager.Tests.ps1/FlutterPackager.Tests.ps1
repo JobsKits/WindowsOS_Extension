@@ -419,6 +419,8 @@ try {
     Assert-PackagerThrows { & $action { param($Path) Get-JobsPackagerArtifacts -Project $Path -Type 'apk' -Mode 'profile' -Flavor 'demo' -StartedUtc ([DateTime]::UtcNow) } $project } '空产物不能成功'
     & $action {
         $script:Calls = @()
+        $script:IntroInput = [IO.StringReader]::new("x`n `n$([char]27)`n")
+        function script:Read-JobsPackagerIntroLine { $script:IntroInput.ReadLine() }
         $script:PlatformSelection = @{ Action = 'selected'; Items = @('iOS') }
         function script:Select-JobsFzfItems {
             param($Title, $Items, $State)
@@ -426,6 +428,9 @@ try {
             return $script:PlatformSelection
         }
     }
+    & $action { param($Path) Invoke-JobsFlutterPackageAction $Path } $project
+    Assert-Packager ((& $action { $script:IntroInput.Peek() }) -eq -1) '文字、空格和 Esc 重等，输入结束时不进入平台选择'
+    & $action { $script:IntroInput = [IO.StringReader]::new("x`n `n`n`n`n") }
     Assert-PackagerThrows { & $action { param($Path) Invoke-JobsFlutterPackageAction $Path } $project } '实际平台流程的 iOS 选择停止' 'Windows 无法构建 iOS'
     Assert-Packager (@(& $action { $script:Calls }).Count -eq 0) 'iOS 不触发 pub get 或 build'
     & $action { $script:PlatformSelection = @{ Action = 'selected'; Items = @('injected') } }
@@ -718,6 +723,7 @@ class HarmonyTool {
         Assert-Packager ($env:DEVECO_SDK_HOME -ceq $env:HOS_SDK_HOME) '兼容 HOS_SDK_HOME，配置只作用当前进程'
         # 用真实平台分支检查第三选项、HAP 默认及取消；不触发真实工具。
         & $harmony {
+            function script:Read-JobsPackagerIntroLine { return '' }
             $script:MenuCalls = @()
             $script:MenuBuild = ''
             $script:CancelProduct = $false

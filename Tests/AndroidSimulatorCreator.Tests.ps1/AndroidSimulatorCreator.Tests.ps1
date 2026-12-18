@@ -326,8 +326,15 @@ system-images;android-36;android-tv;x86_64 | 1 | not phone
     & $module { $script:Answer = '' }
     & $module { Show-JobsAndroidIntro 'sdk-fixture' }
     Assert-Android $true '首屏自述回车继续自动补齐'
-    & $module { $script:Answer = 'cancel' }
-    Assert-AndroidThrows { & $module { Show-JobsAndroidIntro 'sdk-fixture' } } '首屏非空输入在补齐前取消'
+    & $module {
+        $answers = [Collections.Queue]::new()
+        foreach ($item in @('cancel', ' ', '')) { $answers.Enqueue($item) }
+        function Read-JobsAndroidInput { param($Prompt) $answers.Dequeue() }
+        Show-JobsAndroidIntro 'sdk-fixture'
+        if ($answers.Count) { throw '首屏必须等待空回车' }
+    }
+    & $module { $script:Answer = $null }
+    Assert-AndroidThrows { & $module { Show-JobsAndroidIntro 'sdk-fixture' } } '首屏 EOF 在补齐前取消'
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
         $result = & $module { Invoke-JobsAndroidTool /bin/echo "SDK 中文 & 100% '" sdkmanager @('--sdk_root=SDK 中文 & 100%', '--version') }
         Assert-Android ($result -match 'toolsdir=SDK 中文 & 100% '' -classpath' -and $result -match 'SdkManagerCli --sdk_root=SDK 中文 & 100% --version') 'Java argv 保留特殊路径且参数彼此独立'

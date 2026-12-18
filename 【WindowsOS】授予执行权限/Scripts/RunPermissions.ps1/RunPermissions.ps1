@@ -364,18 +364,34 @@ function Write-JobsActionLine {
     Write-Host $Text -NoNewline:$NoNewline -ForegroundColor $Color
 }
 
+# 输入结束或重定向都不代表用户确认，空格也算输入。
+function Read-JobsActionLine {
+    if ([Console]::IsInputRedirected) { return $null }
+    return [Console]::ReadLine()
+}
+
+# 首屏只确认继续阅读，实际修改仍要求精确输入 YES。
+function Confirm-JobsRunPermission {
+    param([string]$Target, [ValidateSet('Grant', 'Revoke')][string]$Mode)
+    $title = if ($Mode -ceq 'Grant') { '授予执行权限' } else { '移除执行权限' }
+    Write-JobsActionLine ($title + ' · ' + $Target) Green
+    Write-JobsActionLine '只改当前用户对该文件的 ExecuteFile 权限，不运行文件。解释器仍可读取脚本。' Green
+    Write-JobsActionLine '权限快照保存在 %LOCALAPPDATA%/Jobs/WindowsExtension/run-permissions。' Green
+    do {
+        Write-JobsActionLine '按回车继续，Ctrl+C 取消：' Green -NoNewline
+        $answer = Read-JobsActionLine
+        if ($null -eq $answer) { return $false }
+    } while ($answer.Length -gt 0)
+    Write-JobsActionLine ('确认' + $title + '请输入全大写 YES，其它输入取消：') Red -NoNewline
+    $answer = Read-JobsActionLine
+    return [string]::Equals($answer, 'YES', [StringComparison]::Ordinal)
+}
+
 # Both independently installed packages use the same per-user file identity records, not each other's code.
 function Invoke-JobsRunPermissionAction {
     param([string]$Target, [ValidateSet('Grant', 'Revoke')][string]$Mode)
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw '运行权限菜单只支持 Windows。' }
-    Write-Host ('Jobs ' + $(if ($Mode -ceq 'Grant') { '授予执行权限' } else { '移除执行权限' })) -ForegroundColor Cyan
-    Write-Host ('目标：' + $Target)
-    Write-Host '只修改这个普通 NTFS 文件对当前用户的 ExecuteFile ACL；解除会添加精确拒绝执行项，重新授权会撤回本工具拒绝并添加允许项。'
-    Write-Host '其它 ACL 和继承设置保持原样；不会执行文件、改 ExecutionPolicy、移除来源标记或修改管理员权限。脚本仍可被有读取权限的解释器读取，此操作不是全面防执行隔离。'
-    Write-Host '精确快照保存在当前用户 LOCALAPPDATA/Jobs/WindowsExtension/run-permissions。文件身份或外部 ACL 变化时停止；正常编辑内容后仍可切换；Ctrl+C 取消。'
-    Write-JobsActionLine '输入全大写 YES 并回车执行，其它输入或输入结束取消：' Red -NoNewline
-    $answer = [Console]::ReadLine()
-    if ($null -eq $answer -or $answer -cne 'YES') { throw '已取消，没有修改文件权限。' }
+    if (-not (Confirm-JobsRunPermission $Target $Mode)) { throw '已取消，没有修改文件权限。' }
     if (-not ('Jobs.RunPermissionFile' -as [type])) { Add-Type -Path (Join-Path ${script:JobsLayoutRunPermissionsRoot} 'RunPermissionFile.cs') }
     $path = Assert-JobsPermissionPath $Target
     $file = $null

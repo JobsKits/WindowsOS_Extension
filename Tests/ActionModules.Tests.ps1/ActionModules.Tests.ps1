@@ -399,6 +399,19 @@ try {
         try {
             Assert-True ($null -ne (Get-Command Get-JobsInstallRoot -ErrorAction SilentlyContinue)) ($package.Name + ' Action 导入保留入口 Common 命令')
             Assert-True ($module.ExportedCommands.Count -eq 1 -and $module.ExportedCommands.ContainsKey('Invoke-JobsFeature')) ($package.Name + ' 只暴露统一功能入口')
+            if (& $module { Test-Path Function:Confirm-JobsScriptStart }) {
+                $originalInput = [Console]::In
+                try {
+                    $reader = New-Object IO.StringReader("skip`n `n" + [char]27 + "`n`nnext`n")
+                    [Console]::SetIn($reader)
+                    Assert-True (& $module { Confirm-JobsScriptStart @('入口检查') }) ($package.Name + ' 空回车放行')
+                    Assert-True ([Console]::ReadLine() -ceq 'next') ($package.Name + ' 文字、空格或 Esc 均重等，保留后续输入')
+                    Assert-True (-not (& $module { Confirm-JobsScriptStart @('输入结束检查') })) ($package.Name + ' EOF 不放行')
+                } finally {
+                    [Console]::SetIn($originalInput)
+                    $reader.Dispose()
+                }
+            }
             $installRoot = if ($standaloneAction) { & $entryCommon { Get-JobsInstallRoot } } else { & $module { Get-JobsInstallRoot } }
             $expectedRoot = Join-Path (Join-Path $testRoot 'Jobs/WindowsExtension/extensions') $manifest.Id
             Assert-True ($installRoot -eq $expectedRoot) ($package.Name + ' 安装数据归当前功能')
@@ -516,6 +529,7 @@ try {
                 function script:Get-JobsAndroidStudio { return 'studio.exe' }
                 function script:Get-JobsVisualStudio { return 'devenv.exe' }
                 function script:Select-JobsSolution { param($Path) return 'solution.sln' }
+                function script:Confirm-JobsScriptStart { return $true }
                 function script:Invoke-JobsSdkInspect { param($Directory) $script:Captured = $Directory }
                 function script:Invoke-JobsFlutterDependencyAction { param($Directory) $script:Captured = $Directory }
                 function script:Invoke-JobsFlutterVersionAction { param($Directory) $script:Captured = $Directory }

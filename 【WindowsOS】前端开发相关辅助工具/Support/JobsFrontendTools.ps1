@@ -248,24 +248,25 @@ function Show-Intro {
         catch { $projectPath = $Project }
         $headings += Get-RunProjectHeading $projectPath
     }
-    foreach ($heading in $headings) { Write-JobsActionLine $heading Red }
-    Write-Host "Jobs 前端开发辅助工具 | $Kind / $Action"
-    Write-Host "工程：$Project"
-    Write-Host '按工程声明使用本机工具。运行、打包、依赖和自动化会执行这个工程的代码，仅对受信工程继续。'
-    Write-Host 'Ctrl+C 可中止。导入、升级与清理会在显示具体目标后另行确认。'
-    if ($Plan -or $Action -in 'doctor', 'open-deveco') { return }
+    foreach ($heading in $headings) { Write-JobsActionLine $heading Green }
+    Write-JobsActionLine "Jobs 前端开发辅助工具 | $Kind / $Action" Green
+    Write-JobsActionLine "工程：$Project" Green
+    Write-JobsActionLine '按工程声明使用本机工具。运行、打包、依赖和自动化会执行这个工程的代码，仅对受信工程继续。' Green
+    Write-JobsActionLine 'Ctrl+C 可中止。导入、升级与清理会在显示具体目标后另行确认。' Green
+    if ($Plan -or $Action -eq 'open-deveco' -or ($Action -eq 'doctor' -and [Console]::IsInputRedirected)) { return }
     if ([Console]::IsInputRedirected -or $Host.Name -ne 'ConsoleHost') {
         throw '需要交互终端以确认操作。-Plan 可无副作用预览。'
     }
     if ($script:SetupEvents) {
-        Write-Host '本次按锁文件安装公共 JS 依赖，按窗口勾选准备 Android、Windows、Web 或鸿蒙。只配置，不构建或运行应用。'
-        Write-Host 'Web 会补齐缺少的适配依赖，可能更新清单和锁文件。鸿蒙安装版本另行确认。'
-        Write-Host "本轮日志：$script:LogFile"
+        Write-JobsActionLine '本次按锁文件安装公共 JS 依赖，按窗口勾选准备 Android、Windows、Web 或鸿蒙。只配置，不构建或运行应用。' Green
+        Write-JobsActionLine 'Web 会补齐缺少的适配依赖，可能更新清单和锁文件。鸿蒙安装版本另行确认。' Green
+        Write-JobsActionLine "本轮日志：$script:LogFile" Green
         Write-JobsRNSetupEvent waiting
     }
-    if ((Read-JobsFrontendPrompt '按回车继续，输入其它内容取消') -cne '') {
-        throw [OperationCanceledException]::new('已取消。')
-    }
+    do {
+        $introAnswer = Read-JobsFrontendPrompt '按回车继续，Ctrl+C 取消'
+        if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
+    } until ($introAnswer.Length -eq 0)
 }
 # 解析目标、复核类型，只在实际执行时初始化独立日志。
 function Initialize-Project {

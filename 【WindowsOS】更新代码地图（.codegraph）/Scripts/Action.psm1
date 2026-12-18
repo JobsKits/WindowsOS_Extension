@@ -711,9 +711,22 @@ function Invoke-JobsCodeGraphAction {
     Write-JobsWorkerMessage "代码地图更新完成：${graph}（索引已完成，待处理变更和引用均为 0）"
 }
 
+# 仅交互入口确认一次，后台任务和业务选择不重复等待。
+function Confirm-JobsScriptStart {
+    param([string[]]$Lines)
+    foreach ($line in $Lines) { Write-JobsEnterChoiceText $line -ForegroundColor Green }
+    do {
+        Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
+        $answer = [Console]::ReadLine()
+        if ($null -eq $answer) { return $false }
+    } until ($answer.Length -eq 0)
+    return $true
+}
+
 function Invoke-JobsFeature {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Target)
+    if (-not (Confirm-JobsScriptStart @('更新代码地图', '仅维护当前文件夹的 .codegraph。按需新建、同步或重建索引，安装缺少的组件前单独确认。'))) { return }
 
     $directory = Assert-JobsOrdinaryDirectory -Path (Resolve-JobsTarget -Target $Target)
     Invoke-JobsCodeGraphAction -Directory $directory

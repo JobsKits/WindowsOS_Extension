@@ -340,12 +340,12 @@ try{
  Assert (($query -join ',') -ceq 'Green,fixture') '鸿蒙查询绿色，保留输入值'
  $cancelled=& $module {
     function Test-JobsSetupInteractive { $true }
-    function Read-JobsEnterChoiceHost { param($Prompt) 'cancel' }
+    function Read-JobsEnterChoiceHost { param($Prompt) return $null }
     try { Invoke-JobsProjectSetupAction $env:JOBS_SETUP_SESSION 'project-setup' -LiveSelection 6>$null }
     catch { return $_.Exception.Message }
  }
  $firstPrompt=@([IO.File]::ReadAllLines((Join-Path $temp 'events.jsonl')) | Select-Object -Last 2 | ForEach-Object { $_|ConvertFrom-Json })
- Assert ($cancelled -ceq '已取消，未配置环境。' -and ($firstPrompt.state -join ',') -ceq 'waiting,running' -and
+ Assert ($cancelled -ceq '输入已结束，未执行。' -and ($firstPrompt.state -join ',') -ceq 'waiting,running' -and
     @($firstPrompt | Where-Object { $_.node -ceq 'overall' -and $_.userInput }).Count -eq 2) '自述的回车确认同样发出等待和恢复事件，取消后不进入任务'
  $menuTest=&$module {
     $keys=[Collections.Queue]::new()
@@ -581,7 +581,7 @@ try{
  & $refreshDetails
  Assert $stationCaptions[0].Parent.Visible '等待输入仍有独立状态行'
  Assert ($dashboard.Contains('$colors.running = if ($dark) { [Drawing.Color]::LightGreen }') -and $dashboard.Contains('$colors.done = if ($dark) { [Drawing.Color]::SkyBlue }') -and $dashboard.Contains('$projectLabel.ForeColor=if ($script:highContrast)')) '进行中绿色，已完成和项目入口蓝色，尊重系统高对比主题'
- Assert ($dashboard.Contains('$g.FillPolygon($triangle') -and $dashboard.Contains('$edge.LineJoin=') -and $dashboard.Contains('$g.FillEllipse($brush,$badge)') -and $dashboard.Contains('$powerHost.Add_Paint(')) '实心圆角三角、独立徽标和圆键阴影'
+ Assert (-not $dashboard.Contains('$triangle') -and $dashboard.Contains('$g.FillEllipse($brush,$badge)') -and $dashboard.Contains('[string]$button.Tag,$button.Font,$badge') -and $dashboard.Contains('$powerHost.Add_Paint(')) '平台按钮只绘制已选数量徽标，保留圆键阴影'
  $refreshAst=$dashboardAst.Find({param($node)$node-is[Management.Automation.Language.AssignmentStatementAst]-and$node.Left.Extent.Text-ceq'$refreshGroupHeads'},$true)
  $refreshGroupHeads=$refreshAst.Right.Find({param($node)$node-is[Management.Automation.Language.ScriptBlockExpressionAst]},$true).ScriptBlock.GetScriptBlock()
  & $stop
@@ -591,7 +591,7 @@ try{
  Assert ($dashboard.Contains('TerminateJobObject') -and $dashboard.Contains('/PID $script:worker.Id /T /F') -and -not $dashboard.Contains('YesNoCancel')) '只终止本轮作业与控制台进程树'
  Assert ($dashboard.Contains('$bounds=$console.DisplayRectangle') -and $dashboard.Contains('$console.Padding=New-Object Windows.Forms.Padding(0,0,0,8)')) '嵌入与调整尺寸都为原生终端和回退日志预留末行空间'
  foreach ($lang in @('zh-Hans','zh-Hant','bo','en','ja','fr','es','de','ru','ko')) {
-    foreach ($key in @('title','platforms','start','pause','resume','paused','hideTerminal','showTerminal','terminalWait','runAll','runPartial','runIncomplete','runCancelled','showName','showPath','background','stopAndClose','waiting','elapsed','running','failed','group3','platform.select','run.doctor','external','glass','reason','nextStep','clockStopped')) {
+    foreach ($key in @('title','platforms','selectAllPlatforms','deselectAllPlatforms','start','pause','resume','paused','hideTerminal','showTerminal','terminalWait','runAll','runPartial','runIncomplete','runCancelled','showName','showPath','background','stopAndClose','waiting','elapsed','running','failed','group3','platform.select','run.doctor','external','glass','reason','nextStep','clockStopped')) {
         Assert (-not [string]::IsNullOrWhiteSpace((Get-JobsSetupText $key $lang))) ($lang + '：' + $key)
     }
  }
@@ -611,6 +611,7 @@ try{
         Web=[pscustomobject]@{Checked=$true;Enabled=$true;Tag='Web'}
         Windows=[pscustomobject]@{Checked=$false;Enabled=$true;Tag='Windows'}
         Ohos=[pscustomobject]@{Checked=$false;Enabled=$true;Tag='Ohos'}
+        iOS=[pscustomobject]@{Checked=$false;Enabled=$false;Tag='iOS'}
     }
     $progressRows=[ordered]@{}
     foreach ($id in @('Common','Android','Web','Windows','Ohos')) {
@@ -648,17 +649,34 @@ try{
     $receiveProgress=& $readBlock '$receiveProgress'
     $changedAst=$dashboardAst.Find({param($n)$n -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $n.Expression.Extent.Text -ceq '$check' -and $n.Member.Value -ceq 'Add_CheckedChanged'},$true)
     $selectionChanged=$changedAst.Arguments[0].ScriptBlock.GetScriptBlock()
-    $updateSelector={}
+    $selectorClickAst=$dashboardAst.Find({param($n)$n -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $n.Expression.Extent.Text -ceq '$selectorHead' -and $n.Member.Value -ceq 'Add_Click'},$true)
+    $toggleAll=$selectorClickAst.Arguments[0].ScriptBlock.GetScriptBlock()
+    $enabledAst=$dashboardAst.Find({param($n)$n -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $n.Expression.Extent.Text -ceq '$check' -and $n.Member.Value -ceq 'Add_EnabledChanged'},$true)
+    $enabledChanged=$enabledAst.Arguments[0].ScriptBlock.GetScriptBlock()
+    $getSelectorState=& $readBlock '$getSelectorState'
+    $updateSelector=& $readBlock '$updateSelector'
+    $script:changingTargets=$false
+    $selectorHead=[pscustomobject]@{Text=(Get-JobsSetupText platforms zh-Hans);Tag=-1;Enabled=$false;AccessibleName='';AccessibleDescription=''}
+    $selectorHead | Add-Member ScriptMethod Invalidate {}
     & $selectionChanged
+    Assert ($selectorHead.Tag -eq 1 -and $selectorHead.AccessibleName -ceq '选择需要配置的平台（多选） (1)' -and $selectorHead.AccessibleDescription -ceq '全选可选平台') '单项勾选同步数量和下一步操作'
     Assert ($progressRows.Common.Table.Visible -and $progressRows.Web.Table.Visible -and -not $progressRows.Android.Table.Visible) '启动前勾选即预览公共行和已选 Web 行'
     & $updateRowSummary $progressRows.Web ([DateTimeOffset]::Now)
     Assert ($progressRows.Web.Title.ForeColor -eq 'ink' -and $progressRows.Web.Elapsed.Text -ceq '耗时：—') '预览时平台名保留主题颜色，不提前计时'
     $targetChecks.Android.Checked=$true
     & $selectionChanged
     Assert ($progressRows.Web.Table.Visible -and $progressRows.Android.Table.Visible -and -not $script:runStarted -and -not $targetStarts.Count -and -not $targetStates.Count) '启动前可追加平台，不启动工作进程或计时'
-    $targetChecks.Android.Checked=$targetChecks.Web.Checked=$false
-    & $selectionChanged
+    & $toggleAll
+    Assert ($selectorHead.Tag -eq 4 -and -not $targetChecks.iOS.Checked -and $progressRows.Windows.Table.Visible -and $progressRows.Ohos.Table.Visible -and $selectorHead.AccessibleDescription -ceq '取消所有可选平台的勾选') '部分已选时补齐可用项，跳过不可用平台并预览新增行'
+    & $toggleAll
+    Assert ($selectorHead.Tag -eq 0 -and $selectorHead.Enabled -and -not $progressRows.Windows.Table.Visible -and -not $progressRows.Ohos.Table.Visible) '再次点击后数量归零，撤下新增行'
     Assert (-not $progressRows.Web.Table.Visible -and -not $progressRows.Android.Table.Visible -and -not $progressRows.Common.Table.Visible) '启动前取消全部勾选撤下预览'
+    $script:language='en'
+    & $toggleAll
+    Assert ($selectorHead.Tag -eq 4 -and $selectorHead.AccessibleDescription -ceq 'Deselect all available platforms' -and -not $script:runStarted) '空选时点标题选中全部可用平台，不启动任务'
+    & $toggleAll
+    Assert ($selectorHead.Tag -eq 0 -and $selectorHead.AccessibleDescription -ceq 'Select all available platforms') '重置后英文提示随选择更新'
+    $script:language='zh-Hans'
     $split.Panel2Collapsed=$true
     & $showSelectedRows
     Assert ($progressRows.Common.Table.Visible) '收起终端后空选可预览公共 SDK'
@@ -678,6 +696,9 @@ try{
     & $sendEvent targets.web running 3
     $targetChecks.Web.Enabled=$false
     & $sendEvent platform.tools running 4
+    & $toggleAll
+    & $toggleAll
+    Assert ($selectorHead.Tag -eq 1 -and $targetChecks.Web.Checked -and -not $targetChecks.Android.Checked -and $progressRows.Web.Table.Visible -and $progressRows.Web.Running -eq 1) '执行中全选再取消，只保留已锁定的 Web，运行状态和计数不丢失'
     $targetChecks.Android.Checked=$true
     & $selectionChanged
     Assert ($progressRows.Android.Table.Visible -and $progressRows.Web.Table.Visible -and $progressRows.Web.Running -eq 1) '运行时追加 Android 立即新增一行，Web 继续执行'
@@ -724,6 +745,9 @@ try{
     $updatePower=& $readBlock '$updatePower'
     $script:language='zh-Hans'
     & $updatePower
+    & $enabledChanged
+    & $toggleAll
+    Assert (-not $selectorHead.Enabled -and $selectorHead.Tag -eq 2 -and $selectorHead.AccessibleDescription -ceq '') '全部锁定后按钮不可操作，已选数量保持不变'
     Assert ($powerHost.Visible -and -not $startButton.Enabled -and $startButton.AccessibleName -ceq '部分完成 1:05' -and $powerLabel.Text -ceq '') '圆键结算后保留冻结时长和状态，不能再暂停'
     $script:language='en'
     & $updatePower
@@ -856,7 +880,6 @@ try{
  $updatePower={}
  & {
     $targetChecks=[ordered]@{Web=[pscustomobject]@{Checked=$false;Enabled=$true;Tag='Web'}}
-    $setSelectorExpanded={}
     $showSelectedRows={}
     $receiveProgress={param($evt,$stamp)$states[$evt.node]=$evt.state}
     $top=@{Visible=$false}
@@ -994,7 +1017,7 @@ try{
     Assert ($null -eq (Get-JobsSetupComet 1 @flags)) '未开始、暂停、结束与减少动态效果均不绘制彗星'
  }
  Assert ($dashboard.Contains('$animate=($script:motionAllowed -and $script:runStarted') -and $dashboard.Contains('$tail.Color=[Drawing.Color]::FromArgb')) '输入等待期间仍然运转且尾迹渐隐'
- Assert ($dashboard.Contains('& $setSelectorExpanded $true') -and $dashboard.Contains('$selectorHead.Add_Click({ & $setSelectorExpanded (-not $script:expanded) })')) '开跑时展开一次，仍可手动折叠'
+ Assert ($dashboard -notmatch '\$setSelectorExpanded|\$script:expanded|\$check\.Visible\s*=') '启动和批量勾选均不折叠平台列表'
  Assert ($dashboard.Contains(('$status.Text=if ($event.state -in @('+"'waiting','attention','failed'))"))) '底部只保留等待输入、需要处理和出错的步骤提示'
  $connector=Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/SetupConnector.psm1'
  Import-Module $connector -DisableNameChecking
@@ -1081,7 +1104,7 @@ try{
         }
     }
  }
- Assert ($dashboard -notmatch '\$(?:platformTitle|platformDot|platformRow|platformTime)\b' -and $dashboard.Contains('$check.Text=$symbol+') -and $dashboard.Contains('$selectorHead.Add_Paint(')) '平台和时间在左侧同步保留，箭头独立绘制'
+ Assert ($dashboard -notmatch '\$(?:platformTitle|platformDot|platformRow|platformTime)\b' -and $dashboard.Contains('$check.Text=$symbol+') -and $dashboard.Contains('$selectorHead.Add_Paint(')) '平台和时间在左侧同步保留，徽标独立绘制'
  Assert ($dashboard.Contains('[Drawing.Brushes]::Firebrick') -and $dashboard.Contains('$button.Font,$bounds,[Drawing.Color]::White') -and $dashboard.Contains('$helpCard.Padding=New-Object Windows.Forms.Padding(20,16,20,16)')) '红底白问号和指引卡留白'
  Assert ($dashboard.Contains('DwmSetWindowAttribute(hwnd,38') -and $dashboard.Contains('[Windows.Forms.SystemInformation]::HighContrast') -and $dashboard.Contains("'EnableTransparency',1") -and $dashboard.Contains('if ($control -eq $console) { continue }')) '玻璃材质尊重系统透明度和高对比，终端独立'
  $session=Join-Path $temp '本次运行'

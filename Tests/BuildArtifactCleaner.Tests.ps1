@@ -36,7 +36,14 @@ try {
     $package = Join-Path $temporary 'JobsBuildArtifactCleaner'
     Copy-Item -LiteralPath (Join-Path $repository '【WindowsOS】清理构建产物') -Destination $package -Recurse
     $action = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
-    & $action { function script:Read-Host { param($Prompt) 'CLEAN' } }
+    & $action {
+        $script:answers = New-Object 'Collections.Generic.Queue[string]'
+        function script:Read-JobsActionLine {
+            if ($script:answers.Count -eq 0) { return $null }
+            return $script:answers.Dequeue()
+        }
+        function script:Read-Host { throw '首屏未通过时不得要求 CLEAN 授权。' }
+    }
     $flutter = Join-Path $temporary 'Flutter project'
     New-CleanFlutter $flutter
     New-CleanAndroid (Join-Path $flutter 'android')
@@ -50,6 +57,21 @@ try {
     $trailing = & $action { param($Path) Get-JobsBuildCleanPlan $Path } ($flutter + [IO.Path]::DirectorySeparatorChar)
     Assert-Clean ($trailing.Root -ceq $plan.Root -and ($trailing.Paths -join ';') -ceq ($plan.Paths -join ';')) '末尾路径分隔符归一化，不扩大或阻止清理'
     foreach ($path in $outputs) { Assert-Clean (Test-Path -LiteralPath (Join-Path $flutter ($path + '/artifact'))) '预览不删除文件' }
+    & $action {
+        param($Path)
+        $script:answers.Enqueue('CLEAN')
+        $script:answers.Enqueue(' ')
+        Invoke-JobsFeature $Path
+    } $flutter
+    Assert-Clean (& $action { $script:answers.Count -eq 0 }) '首屏文字与空格重等，输入结束不确认'
+    Assert-Clean (Test-Path -LiteralPath (Join-Path $flutter 'build/windows/artifact')) '首屏 EOF 保留产物'
+    & $action {
+        function script:Read-JobsActionLine { return '' }
+        function script:Read-Host { return 'CL' + [char]27 + 'EAN' }
+        Invoke-JobsFeature $args[0]
+    } $flutter
+    Assert-Clean (Test-Path -LiteralPath (Join-Path $flutter 'build/windows/artifact')) '带控制字符的 CLEAN 不可授权'
+    & $action { function script:Read-Host { param($Prompt) 'CLEAN' } }
     & $action { param($Path) Invoke-JobsFeature $Path } $flutter
     foreach ($path in $outputs) { Assert-Clean (-not (Test-Path -LiteralPath (Join-Path $flutter $path))) ('Flutter 产物已清理：' + $path) }
     foreach ($path in $preserved) { Assert-Clean (Test-Path -LiteralPath (Join-Path $flutter $path)) ('保留源码/锁文件及 Apple 平台：' + $path) }

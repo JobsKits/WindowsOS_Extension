@@ -418,16 +418,23 @@ try {
     $start.FileName = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
     $start.Arguments = ((@('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $harness, '-Target', $file) | ForEach-Object { Quote-JobsArgument $_ }) -join ' ')
     $start.UseShellExecute = $false
+    $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
     $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false, $true)
     $process = [Diagnostics.Process]::Start($start)
     try {
+        $process.StandardInput.WriteLine('skip')
+        $process.StandardInput.WriteLine(' ')
+        $process.StandardInput.WriteLine('')
+        $process.StandardInput.Close()
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
         if (-not $process.WaitForExit(15000)) { $process.Kill(); throw '真实编码输出夹具超时。' }
         Assert-Viewer ($process.ExitCode -eq 0) ('真实 Action 子进程成功：' + $stderr.GetAwaiter().GetResult())
-        Assert-Viewer ($stdout.GetAwaiter().GetResult().Contains(('a' * 4095 + '🙂中文'))) '真实UTF8字节输出保留中文和跨块emoji'
+        $output = $stdout.GetAwaiter().GetResult()
+        Assert-Viewer ([regex]::Matches($output, '按回车继续').Count -eq 3) '文字与空格重新等待，空回车后才输出'
+        Assert-Viewer ($output.Contains(('a' * 4095 + '🙂中文'))) '真实UTF8字节输出保留中文和跨块emoji'
     } finally { $process.Dispose() }
     [Console]::WriteLine(('PASS: FileContentViewer.Tests.ps1 ({0} assertions)' -f $script:assertions))
 } finally {

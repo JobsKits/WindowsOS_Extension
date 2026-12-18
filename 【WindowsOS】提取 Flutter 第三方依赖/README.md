@@ -65,7 +65,7 @@
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、提取流程与范围</span><!-- jobs-toc:heading-end -->
 
-1、右键项目本身，阅读终端内置自述；按回车继续，任意非空输入取消，`Ctrl+C` 随时中止。
+1、右键项目本身，阅读终端绿色自述后按空回车继续，非空输入重等，`Ctrl+C` 随时中止。
 
 2、校验该目录自身的 `pubspec.yaml`，必须明确声明 `dependencies.flutter.sdk: flutter`。根目录和配置不能是链接或目录联接；不把描述文字、注释或只有 `flutter_test` 的项目当作 Flutter 项目。YAML 别名、标签和多行 flow 等无法可靠解析的结构请先改成常见 block 写法。
 

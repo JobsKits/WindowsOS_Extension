@@ -618,16 +618,21 @@ function Invoke-JobsProjectDependencyArchiveAction {
     Assert-JobsSetupDirectory $project
     $identity = Import-Module (Join-Path ${script:JobsLayoutProjectDependencyArchiveRoot} 'Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
     & $identity { param($p) Assert-JobsFlutterProject $p } $project
+    $introStyle = @{}
+    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
     if ($Check) {
-        Write-Host ('只读归档计划：'+$operation+' / '+$kind+'；工程：'+$project)
-        Write-Host '实际运行会选择缓存根和快照目录，核对宿主/目标/工具版本/锁指纹及全部校验；当前未运行工具、联网、复制或写文件。'
+        Write-Host @introStyle ('只读归档计划：'+$operation+' / '+$kind+'；工程：'+$project)
+        Write-Host @introStyle '实际运行会选择缓存根和快照目录，核对宿主/目标/工具版本/锁指纹及全部校验；当前未运行工具、联网、复制或写文件。'
         return
     }
-    Write-Host ('原生依赖归档：'+$operation+' / '+$kind) -ForegroundColor Red
-    Write-Host '只复制所选层；Gradle modules-2 可能含其它工程的共享包，OHPM/Hvigor分开，native是本机目标构建缓存，precache仅含平台资源白名单及配对stamp，不含SDK源码/Dart/tools，JS不执行归档脚本。'
-    Write-Host '仅相同宿主、目标、工具版本与工程锁指纹允许导入；同名不同内容拒绝，导入前精确YES。不保证跨系统或完全离线；分享前检查缓存中的私有内容。'
+    Write-Host @introStyle ('原生依赖归档：'+$operation+' / '+$kind)
+    Write-Host @introStyle '只复制所选层；Gradle modules-2 可能含其它工程的共享包，OHPM/Hvigor分开，native是本机目标构建缓存，precache仅含平台资源白名单及配对stamp，不含SDK源码/Dart/tools，JS不执行归档脚本。'
+    Write-Host @introStyle '仅相同宿主、目标、工具版本与工程锁指纹允许导入；同名不同内容拒绝，导入前精确YES。不保证跨系统或完全离线；分享前检查缓存中的私有内容。'
     if (-not (Test-JobsSetupInteractive)) { throw '需要真实交互终端。' }
-    if ((Read-JobsEnterChoiceHost '回车继续；任意非空输入取消') -ne '') { throw '已取消，未复制归档。' }
+    do {
+        $introAnswer = Read-JobsEnterChoiceHost '按回车继续，Ctrl+C 取消'
+        if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
+    } until ($introAnswer.Length -eq 0)
     if ($operation -ceq 'export') {
         Write-JobsEnterChoiceText '🔐 当前原生缓存层不能按来源可靠区分私库；直接回车改用一键私库提取，非空才完整提取本层。' -ForegroundColor Yellow
         $scopeAnswer = Read-JobsEnterChoiceHost '直接回车 = 一键私库提取；任意字符（含空格）再回车 = 完整提取本层'

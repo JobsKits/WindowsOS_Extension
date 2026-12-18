@@ -29,6 +29,8 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。首次调用 SDK 可能补齐本地缓存。
+
 **最低支持系统：Windows 10 64 位（x64）。** 这是当前最低支持目标；具体最低 build 尚未锁定，完整实机兼容性仍待验证。最低基线不等于所有功能已经实测通过。
 
 **右键功能：查看当前 Flutter SDK 版本。** 在经过校验的 [**Flutter**](https://flutter.dev/) 工程目录上查询当前实际使用的 Flutter SDK 版本：项目由 [**FVM**](https://fvm.app) 管理且已链接 SDK 时显示 FVM 版本；没有 FVM 或 SDK 未链接时显示系统 SDK 环境。结果与 `environment` 约束逐项核对，全程日志输出在 CMD 窗口。

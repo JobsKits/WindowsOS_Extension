@@ -257,11 +257,12 @@ function Stop-JobsTerminalStyle {
 # END JOBS_TERMINAL_STYLE_V1
 
 function Show-ExporterIntro {
-    Write-Host "${red}【WindowsOS】导出 Mermaid 图${reset}"
-    Write-Host "${blue}1、从 Markdown 完整导出 SVG、PNG 或 PDF，在本机渲染，源文件保持不变。${reset}"
-    Write-Host "${blue}2、选中文档直接使用，也可输入或拖入文件或目录。来源留空或路径无效会重问。输出目录回车默认桌面。${reset}"
-    Write-Host "${blue}3、单个文件直接保存，多个文件放入新建的「Mermaid 导出」文件夹，重名自动编号。${reset}"
-    Write-Host "${blue}4、首次缺少 Node.js、fzf 或渲染依赖时联网下载到个人缓存。启动日志在系统临时目录。${reset}"
+    $green = if ($red) { [char]27 + '[0;32m' } else { '' }
+    Write-Host "${green}【WindowsOS】导出 Mermaid 图${reset}"
+    Write-Host "${green}1、从 Markdown 完整导出 SVG、PNG 或 PDF，在本机渲染，源文件保持不变。${reset}"
+    Write-Host "${green}2、选中文档直接使用，也可输入或拖入文件或目录。来源留空或路径无效会重问。输出目录回车默认桌面。${reset}"
+    Write-Host "${green}3、单个文件直接保存，多个文件放入新建的「Mermaid 导出」文件夹，重名自动编号。${reset}"
+    Write-Host "${green}4、首次缺少 Node.js、fzf 或渲染依赖时联网下载到个人缓存。启动日志在系统临时目录。${reset}"
 }
 
 function Get-ExporterOptions([string[]]$Values) {
@@ -493,9 +494,11 @@ function Invoke-Exporter([string[]]$Values) {
         if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or $Host.Name -ne 'ConsoleHost') {
             throw '请在交互终端中启动，或用 -Yes 指定文件或目录。'
         }
-        Write-Host -NoNewline "${red}按回车继续，输入其他内容取消，Ctrl+C 停止。${reset} "
-        $answer = [Console]::ReadLine()
-        if ($null -eq $answer -or $answer -ne '') { return 130 }
+        do {
+            Write-Host -NoNewline "${red}按回车继续，Ctrl+C 取消。${reset} "
+            $answer = [Console]::ReadLine()
+            if ($null -eq $answer) { return 130 }
+        } until ($answer.Length -eq 0)
     }
     $entry = Join-Path $PSScriptRoot 'export.cjs'
     if (![IO.File]::Exists($entry)) { throw "缺少随包文件 $entry" }

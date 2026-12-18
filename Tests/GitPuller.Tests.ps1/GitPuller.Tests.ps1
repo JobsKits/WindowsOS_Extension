@@ -343,6 +343,7 @@ function Invoke-PullFixture {
         foreach ($item in $Items) { $script:Answers.Enqueue($item) }
         $script:Prompts = @()
         $script:Messages = @()
+        function script:Confirm-JobsScriptStart { return $true }
         function script:Read-JobsPullInput { param($Prompt) $script:Prompts += $Prompt; if ($script:Answers.Count -eq 0) { throw ('Unexpected prompt: ' + $Prompt) }; $answer = $script:Answers.Dequeue(); if ($answer -is [scriptblock]) { return & $answer $Prompt }; return $answer }
         function script:Write-JobsPullMessage { param($Message) $script:Messages += $Message }
         function script:Write-JobsLog { param($Message) }

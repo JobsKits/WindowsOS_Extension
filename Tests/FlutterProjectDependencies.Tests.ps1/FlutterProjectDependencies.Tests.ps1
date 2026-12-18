@@ -334,7 +334,7 @@ try {
         function script:Find-JobsExecutable { param($Name,$Candidates) 'tool-'+$Name }
         function script:Get-JobsInstallRoot { $script:fixture }
         function script:Test-JobsSetupInteractive { $true }
-        function script:Read-Host { param($Prompt) if($script:cancel){'cancel'}else{''} }
+        function script:Read-Host { param($Prompt) if($script:cancel){$null}else{''} }
         function script:Read-JobsSetupInput { param($Prompt,$Node) Read-Host $Prompt }
         function script:Get-JobsSetupFzf { param($p) $script:calls.Add('fzf'); 'fixture-fzf' }
         function script:Get-JobsDependencyFlutter { param($p,$f) $script:calls.Add('flutter-health'); [pscustomobject]@{Mode='fvm';Flutter='flutter.bat';Dart='dart.exe';Root='fixture-sdk'} }

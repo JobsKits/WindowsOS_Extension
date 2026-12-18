@@ -372,7 +372,7 @@ try {
         function script:Test-JobsAndroidDesktop { param($Target) return $true }
         function script:Get-JobsAndroidArchitecture { return 'x86_64' }
         function script:Get-JobsAndroidSdk { return $script:IntroSdk }
-        function script:Read-JobsAndroidInput { param($Prompt) return 'cancel' }
+        function script:Read-JobsAndroidInput { param($Prompt) return $null }
         function script:Get-JobsAndroidJavaRoot { return 'user-java-fixture' }
         function script:Get-JobsAndroidJava { $script:InstallCount++; throw 'must not install' }
     } $uncreated

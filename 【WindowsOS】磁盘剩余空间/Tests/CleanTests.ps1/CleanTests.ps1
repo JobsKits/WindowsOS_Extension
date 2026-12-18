@@ -37,32 +37,30 @@ try {
         $calls = New-Object 'Collections.Generic.List[string]'
         function Write-Host {
             param([string]$Object, [switch]$NoNewline, [ConsoleColor]$ForegroundColor)
+            if (-not $NoNewline) { Assert-CleanTest ($ForegroundColor -eq 'Green') '首屏标题与清理范围使用绿色' }
             $output.Add($Object)
         }
         function Test-CleanPromptAnsi { return $true }
         function Get-CleanContext { $calls.Add('context') }
         function Invoke-CleanInteractiveStages { param($Context) $calls.Add('stages') }
-        $startPrompt = [string][char]27 + '[1;31m按回车继续，输入其他内容或按 Ctrl+C 取消。 ' + [string][char]27 + '[0m'
-        $introTitle = [string][char]27 + '[1;31mClean.ps1｜Windows 当前用户清理' + [string][char]27 + '[0m'
-        $originalOut = [Console]::Out
-        foreach ($answer in @($null, 'skip', ' ', '')) {
+        $startPrompt = [string][char]27 + '[1;31m按回车继续，Ctrl+C 取消。 ' + [string][char]27 + '[0m'
+        foreach ($last in @($null, '')) {
             $output.Clear()
             $calls.Clear()
-            $console = New-Object IO.StringWriter
-            try {
-                [Console]::SetOut($console)
-                Invoke-CleanInteractive -ReadAnswer {
-                    Assert-CleanTest ($console.ToString().Trim() -ceq $introTitle -and $output[$output.Count - 1] -ceq $startPrompt -and $calls.Count -eq 0) '自述及红色加粗回车提示先于任何目录检查或扫描阶段'
-                    return $answer
-                }
-            } finally {
-                [Console]::SetOut($originalOut)
-                $console.Dispose()
+            $answers = New-Object Collections.Queue
+            $answers.Enqueue('skip')
+            $answers.Enqueue(' ')
+            $answers.Enqueue([string][char]27)
+            $answers.Enqueue($last)
+            Invoke-CleanInteractive -ReadAnswer {
+                Assert-CleanTest ($output[0] -ceq 'Clean.ps1｜Windows 当前用户清理' -and $output[$output.Count - 1] -ceq $startPrompt -and $calls.Count -eq 0) '自述及回车提示先于任何目录检查或扫描阶段'
+                return $answers.Dequeue()
             }
-            if ($answer -ceq '') {
+            Assert-CleanTest ($answers.Count -eq 0) '普通文字、空格与 Esc 只重等回车'
+            if ($last -ceq '') {
                 Assert-CleanTest (($calls -join ',') -ceq 'context,stages') '直接回车后才读取清理目录并进入阶段编排'
             } else {
-                Assert-CleanTest ($calls.Count -eq 0 -and $null -eq $script:CleanLog) '启动 EOF、非空或空格输入均不初始化清理目录或日志'
+                Assert-CleanTest ($calls.Count -eq 0 -and $null -eq $script:CleanLog) '启动 EOF 不初始化清理目录或日志'
             }
         }
     }

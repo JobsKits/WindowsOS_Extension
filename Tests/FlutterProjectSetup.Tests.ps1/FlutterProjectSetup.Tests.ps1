@@ -315,9 +315,15 @@ try {
     Assert-Throws { & $module { param($p) Get-JobsSetupGradleSpec $p } $project } '拒绝坏摘要'
     [IO.File]::WriteAllText($props,"distributionUrl=https://example.com/gradle-8.14-bin.zip`ndistributionUrl=https://example.com/gradle-8.5-bin.zip`n")
     Assert-Throws { & $module { param($p) Get-JobsSetupGradleSpec $p } $project } '重复 Wrapper URL 拒绝'
-    Assert (& $module { Test-JobsSetupNetworkFailure 'Could not GET Connection reset' }) '临时网络故障允许重试'
-    foreach ($errorText in @('Could not GET 401 Unauthorized','Could not GET 403 Forbidden','Could not GET PKIX certificate','Could not GET Authentication failed','Compilation failed')) {
-        Assert (-not (& $module { param($t) Test-JobsSetupNetworkFailure $t } $errorText)) '认证/证书/代码失败不重试'
+    $publicGet = "Could not GET 'https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/compiler/2.3.20/compiler-2.3.20.pom'."
+    foreach ($reason in @('Connection reset','javax.net.ssl.SSLHandshakeException: Remote host terminated the handshake','Read timed out','Received status code 503 from server')) {
+        Assert (& $module { param($text) Test-JobsSetupNetworkFailure $text } "$publicGet`n$reason") "公共 Maven 临时断连可重试 $reason"
+    }
+    foreach ($reason in @('401 Unauthorized','403 Forbidden','PKIX certificate','Authentication failed','Compilation failed','Received status code 404 from server','Could not find version 1.2','No space left on device','Build cancelled','permission denied','Unsupported class file major version')) {
+        Assert (-not (& $module { param($text) Test-JobsSetupNetworkFailure $text } "$publicGet`nConnection reset`n$reason")) "确定阻断优先停止 $reason"
+    }
+    foreach ($failure in @($publicGet,'Remote host terminated the handshake','Could not GET https://private.invalid/maven2/arch.jar Connection reset','Could not GET https://repo.maven.apache.org.invalid/maven2/fake Connection reset','Could not GET https://example@repo.maven.apache.org/maven2/file.jar Connection reset')) {
+        Assert (-not (& $module { param($text) Test-JobsSetupNetworkFailure $text } $failure)) '缺公网瞬时失败证据或来源为私库，不启动重试'
     }
     $start = & $module { New-JobsSetupBatchStart 'cmd.exe' 'C:\SDK 百分%\flutter.bat' @('pub','get') 'C:\工程 空格' }
     Assert ($start.Arguments -ceq '/d /v:off /s /c ""%JOBS_SETUP_TOOL%" "%JOBS_SETUP_ARGUMENT_0%" "%JOBS_SETUP_ARGUMENT_1%""') 'BAT 原生双层引号保持，无 Win32 反斜杠污染'
@@ -474,7 +480,92 @@ try {
         } $jdkOriginalFunctions
     }
     $init = & $module { param($d) New-JobsSetupMirrorInit $d } $temp
-    Assert ([IO.File]::ReadAllText($init).Contains('beforeSettings') -and [IO.File]::ReadAllText($init).Contains('maven.aliyun.com')) '可选插件镜像仅产生本次 init script'
+    $mirrorText = [IO.File]::ReadAllText($init)
+    Assert ($mirrorText.Contains('beforeSettings') -and $mirrorText.Contains('pluginManagement.repositories') -and $mirrorText.Contains('buildscript.repositories') -and $mirrorText.Contains('https://maven.aliyun.com/')) '插件镜像在 settings 和 buildscript 解析前加入'
+    Assert ($mirrorText.Contains('whenObjectAdded') -and $mirrorText.Contains('flutter_tools') -and $mirrorText.Contains('dependencyResolutionManagement.repositories') -and $mirrorText.Contains('includeGroup') -and $mirrorText -notmatch 'credentials|\.clear\(|\bp\.repositories') 'Flutter included build 只在设置中增加匿名公共工具链源，保留原有私库'
+    # 运行真实预热、退出码分类和后续 Maven 派发，仅替换外部进程、地区探测及退避等待。
+    $probeCase = {
+        param($root,$mode,$regions,$failures,$stop='',[switch]$Standalone)
+        $script:SetupMavenMode=$mode
+        $trace=@{Steps=@();Delays=@();Queries=0;Help=0;Files=@();Stopped=$false}
+        function Import-JobsSdkDownloadRoute {}
+        function Get-JobsSdkRouteEnvironment { @{HTTPS_PROXY=''} }
+        function Get-JobsSdkRegion {
+            param($environment,$proxy)
+            if ($script:SetupMavenMode -cne 'auto' -or $proxy.Mode -cne 'explicit') { throw '手选不应查出口，自动不改显式代理' }
+            $trace.Queries++
+            return $regions[[Math]::Min($trace.Queries-1,$regions.Count-1)]
+        }
+        function Start-Sleep {
+            param($Seconds)
+            $trace.Delays+=$Seconds
+            if ($stop -ceq 'sleep') { throw [OperationCanceledException]::new('cancel') }
+        }
+        function Set-JobsSetupJavaProcess {}
+        function Install-JobsSetupGradle { $script:SetupMavenMirror=$false; 'gradle' }
+        function Set-JobsSetupProgress {}
+        function Write-JobsSetupMessage {}
+        function Invoke-JobsSetupProcess {
+            param($file,$arguments,$directory)
+            $step=$arguments[0]
+            $mirror=@($arguments | Where-Object { $_ -like '*jobs-gradle-mirrors-*' }).Count -gt 0
+            $trace.Steps+=if ($mirror) { "$step+mirror" } else { $step }
+            foreach ($path in @($arguments | Where-Object { $_ -like '*.gradle' })) {
+                if (-not [IO.File]::Exists($path)) { throw 'init script 不存在' }
+                $trace.Files+=$path
+            }
+            $fixture=[pscustomobject]@{ExitCode=0;StdOut='JOBS_ARTIFACTS_RESOLVED|1';StdErr=''}
+            if ($step -ceq 'help') {
+                $trace.Help++
+                if ($trace.Help -gt 9) { throw '没有停止错误重试' }
+                if ($trace.Help -le $failures) {
+                    $fixture.ExitCode=if ($stop -ceq 'exit') { 130 } else { 1 }
+                    $fixture.StdErr="Could not GET 'https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle-settings-api/9.3.1/gradle-settings-api-9.3.1.pom'.`nRemote host terminated the handshake"
+                    if ($stop -ceq 'auth') { $fixture.StdErr+="`n401 Unauthorized" }
+                }
+            }
+            function Invoke-JobsProcess { $fixture }
+            function Invoke-JobsSetupLiveProcess { $fixture }
+            Invoke-JobsSetupProcessOnce 'fixture.exe' $arguments $directory
+        }
+        $sdk=[pscustomobject]@{Flutter='flutter';Root=$root}
+        try {
+            if ($Standalone) {
+                Invoke-JobsDependencyAndroid $root $sdk $null ''
+            } else {
+                Invoke-JobsSetupDependencies $root $sdk 'gradle' ''
+                Invoke-JobsDependencyAndroid $root $sdk $null '' 'gradle'
+            }
+        } catch {
+            if (-not $stop -or ($stop -eq 'auth' -and $_.Exception.Message -notmatch '工具失败') -or
+                ($stop -in @('exit','sleep') -and $_.Exception -isnot [OperationCanceledException])) { throw }
+            $trace.Stopped=$true
+        }
+        return $trace
+    }
+    $run = & $module $probeCase $project auto @('CN') 6
+    Assert (($run.Steps -join ',') -ceq 'pub,help+mirror,help,help+mirror,help,help+mirror,help,help+mirror,jobsResolveDependencyArtifacts+mirror') '大陆镜像优先，逐次切换，Pub 和最终解析只执行一次，复用成功路线'
+    Assert (($run.Delays -join ',') -ceq '2,4,8,16,30,30' -and $run.Queries -eq 8) '超过旧上限仍重试，等待封顶且逐次核对出口'
+    Assert (-not @($run.Files | Where-Object { [IO.File]::Exists($_) }).Count) '成功后清理本轮 init script'
+    foreach ($region in @('JP','HK','unknown')) {
+        $run = & $module $probeCase $project auto @($region) 2
+        Assert (($run.Steps -join ',') -ceq 'pub,help,help,help,jobsResolveDependencyArtifacts') "非大陆及未知出口全程不加入镜像 $region"
+    }
+    $run = & $module $probeCase $project auto @('CN','unknown') 0
+    Assert (($run.Steps -join ',') -ceq 'pub,help+mirror,jobsResolveDependencyArtifacts') '出口变化后实际解析不沿用大陆路线'
+    $run = & $module $probeCase $project official @('CN') 2
+    Assert (($run.Steps -join ',') -ceq 'pub,help,help,help,jobsResolveDependencyArtifacts' -and -not $run.Queries) '显式官方只重试工程原有来源'
+    $run = & $module $probeCase $project fallback @('unknown') 1
+    Assert (($run.Steps -join ',') -ceq 'pub,help,help+mirror,jobsResolveDependencyArtifacts+mirror' -and -not $run.Queries) '手选镜像回退从官方开始'
+    foreach ($case in @(@('auto','CN',$true),@('auto','JP',$false),@('auto','unknown',$false),@('official','CN',$false),@('fallback','unknown',$true))) {
+        $run = & $module $probeCase $project $case[0] @($case[1]) 0 -Standalone
+        $expected = if ($case[2]) { 'jobsResolveDependencyArtifacts+mirror' } else { 'jobsResolveDependencyArtifacts' }
+        Assert (($run.Steps -join ',') -ceq $expected -and $run.Queries -eq [int]($case[0] -ceq 'auto')) "独立 Android 依赖仅解析一次，不重复 Pub 或插件预热 $($case[0]) $($case[1])"
+    }
+    foreach ($stop in @('exit','sleep','auth')) {
+        $run = & $module $probeCase $project auto @('CN') 2 $stop
+        Assert ($run.Stopped -and ($run.Steps -join ',') -ceq 'pub,help+mirror' -and -not @($run.Files | Where-Object { [IO.File]::Exists($_) }).Count) "中断后停止并回收临时脚本 $stop"
+    }
     $hash = & $module { Get-JobsSetupWrapperHash 'https://services.gradle.org/distributions/gradle-8.14-all.zip' }
     Assert ($hash -ceq 'c2qonpi39x1mddn7hk5gh9iqj') 'Gradle PathAssembler MD5 unsigned base36 兼容固定向量'
     $savedUserHome = [Environment]::GetEnvironmentVariable('GRADLE_USER_HOME','Process')
@@ -514,6 +605,7 @@ try {
             function script:Invoke-JobsSetupProcess { param($f,$a,$d,$t) [pscustomobject]@{ExitCode=0;StdOut="Gradle 8.14`n";StdErr=''} }
         } $temp $archive
         $selectedGradle = & $module { param($p) Install-JobsSetupGradle $p ([pscustomobject]@{Major=17}) 'fake-fzf' } $project
+        Assert ((& $module { $script:SetupMavenMode }) -ceq 'auto') '自动分发选择传递给插件预热'
         Assert ($selectedGradle -ceq (Join-Path $project 'android/gradlew.bat')) '最终执行工程 Wrapper，不依赖临时私有分发'
         Assert ((& $module { @($script:downloadUrls).Count }) -eq 2) '官方 URL 与官方备用是独立数组项，避免 PowerShell +/逗号优先级拼接'
         Assert ((& $module { $script:downloads }) -eq 1) '首次请求一次下载，SHA通过才发布'
@@ -557,8 +649,8 @@ try {
     Assert-Throws { & $module { param($p) Invoke-JobsProjectSetupAction -Target $p -Action project-setup } $project } '依赖失败传播'
     Assert ((& $module { $script:events -join ',' }) -notmatch 'readiness') '依赖失败不继续运行检查/报成功'
     Assert ([Environment]::GetEnvironmentVariable('JAVA_HOME','Process') -ceq $savedJava -and [Environment]::GetEnvironmentVariable('GRADLE_OPTS','Process') -ceq $savedOpts) '失败后环境精确恢复'
-    & $module { function script:Read-Host { param($Prompt) 'cancel' }; $script:events.Clear() }
-    Assert-Throws { & $module { param($p) Invoke-JobsProjectSetupAction -Target $p -Action project-setup } $project } '初始取消阻断'
+    & $module { function script:Read-Host { param($Prompt) $null }; $script:events.Clear() }
+    Assert-Throws { & $module { param($p) Invoke-JobsProjectSetupAction -Target $p -Action project-setup } $project } '初始输入结束时阻断下载'
     Assert ((& $module { $script:events.Count }) -eq 0) '取消不进入 SDK/下载/写配置'
     $previousTargets = $env:JOBS_SETUP_TARGETS
     try {
