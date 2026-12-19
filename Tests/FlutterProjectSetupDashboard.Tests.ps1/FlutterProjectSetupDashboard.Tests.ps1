@@ -606,12 +606,23 @@ try{
     $targetStates=@{}
     $targetStarts=@{}
     $targetEnds=@{}
-    $targetChecks=[ordered]@{
-        Android=[pscustomobject]@{Checked=$false;Enabled=$true;Tag='Android'}
-        Web=[pscustomobject]@{Checked=$true;Enabled=$true;Tag='Web'}
-        Windows=[pscustomobject]@{Checked=$false;Enabled=$true;Tag='Windows'}
-        Ohos=[pscustomobject]@{Checked=$false;Enabled=$true;Tag='Ohos'}
-        iOS=[pscustomobject]@{Checked=$false;Enabled=$false;Tag='iOS'}
+    $checkedAst=$dashboardAst.Find({param($n)$n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -ceq '$check.Checked' -and $n.Right.Extent.Text.Contains('$targetId')},$true)
+    $isDefault=[scriptblock]::Create($checkedAst.Right.Extent.Text)
+    $Preview=$false
+    foreach ($expected in @('','Web','Android','Android,Web')) {
+        $Target=Join-Path $temp ('默认平台-'+$expected)
+        [void][IO.Directory]::CreateDirectory($Target)
+        foreach ($id in $expected.Split(',') | Where-Object { $_ }) {
+            [void][IO.Directory]::CreateDirectory((Join-Path $Target $id.ToLowerInvariant()))
+        }
+        $targetChecks=[ordered]@{}
+        foreach ($targetId in @('Android','iOS','Web','Windows','macOS','Linux','Ohos')) {
+            $check=[pscustomobject]@{Checked=$false;Enabled=(& $canSelect);Tag=$targetId}
+            $check.Checked=& $isDefault
+            $targetChecks[$targetId]=$check
+        }
+        $selected=@($targetChecks.Values | Where-Object Checked | ForEach-Object Tag)
+        Assert (($selected -join ',') -ceq $expected) "只预选当前工程已有的 Android 和 Web 目录 [$expected]"
     }
     $progressRows=[ordered]@{}
     foreach ($id in @('Common','Android','Web','Windows','Ohos')) {
@@ -658,6 +669,14 @@ try{
     $script:changingTargets=$false
     $selectorHead=[pscustomobject]@{Text=(Get-JobsSetupText platforms zh-Hans);Tag=-1;Enabled=$false;AccessibleName='';AccessibleDescription=''}
     $selectorHead | Add-Member ScriptMethod Invalidate {}
+    $shownAst=$dashboardAst.Find({param($n)$n -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $n.Expression.Extent.Text -ceq '$form' -and $n.Member.Value -ceq 'Add_Shown'},$true)
+    $applyStyle=$updateSelector
+    $placeControls=$resizeTop={}
+    $clockTimer=[pscustomobject]@{}
+    $clockTimer | Add-Member ScriptMethod Start {}
+    & $shownAst.Arguments[0].ScriptBlock.GetScriptBlock()
+    Assert ($selectorHead.Tag -eq 2 -and $progressRows.Common.Table.Visible -and $progressRows.Android.Table.Visible -and $progressRows.Web.Table.Visible -and -not $script:runStarted) '打开窗口即显示两项计数和预览，任务尚未启动'
+    $targetChecks.Android.Checked=$false
     & $selectionChanged
     Assert ($selectorHead.Tag -eq 1 -and $selectorHead.AccessibleName -ceq '选择需要配置的平台（多选） (1)' -and $selectorHead.AccessibleDescription -ceq '全选可选平台') '单项勾选同步数量和下一步操作'
     Assert ($progressRows.Common.Table.Visible -and $progressRows.Web.Table.Visible -and -not $progressRows.Android.Table.Visible) '启动前勾选即预览公共行和已选 Web 行'

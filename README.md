@@ -91,7 +91,7 @@ RN、Android、鸿蒙、Web 和 uni-app 共用独立的 [前端开发辅助工�
 | 管理面板选择卸载并勾选某一已安装功能 | 调用该包自己的卸载逻辑；未勾选功能保留，空选不执行。 |
 | 只复制 `JobsPathCopier` 并运行包内 `Manage.cmd` | 只部署复制路径包，不需要总目录或其他功能包。 |
 | 右键 Flutter 根目录 → 从终端运行 Flutter 项目 | CMD 选择设备并显示日志。新建 Android / 鸿蒙模拟器可输入名称或回车用默认名，提交后直接创建并启动。关闭 CMD 后保持后台运行；再次右键重连，`r` / `R` / `s` 热重载 / 热重启 / 停止。 |
-| 右键 Flutter 根目录 → 一键配置 Flutter 项目 / 下载Gradled分发与构建插件 | fzf 选择 FVM / 系统 Flutter、jEnv / 系统 Java；标题栏仅显示功能名。左侧选择平台，单击中央蓝色项目名切换绝对路径。右侧圆键负责启动、暂停与继续，关窗时可选择后台运行或结束本轮。仪表盘与真实 CMD 准备所选平台工具链，校验固定 Gradle、Pub 和平台依赖。完成配置检查后结束，不编译、安装或启动应用。Web 无需浏览器。[流程与边界](./【WindowsOS】Flutter开发相关辅助工具/README.md#一键配置与-gradle-插件下载)。 |
+| 右键 Flutter 根目录 → 一键配置 Flutter 项目 / 下载Gradled分发与构建插件 | fzf 选择 FVM / 系统 Flutter、jEnv / 系统 Java；标题栏仅显示功能名。一键配置默认勾选工程中已有的 Android 和 Web，可在左侧改选或清空。单击中央蓝色项目名切换绝对路径。右侧圆键负责启动、暂停与继续，关窗时可选择后台运行或结束本轮。仪表盘与真实 CMD 准备所选平台工具链，校验固定 Gradle、Pub 和平台依赖。完成配置检查后结束，不编译、安装或启动应用。Web 无需浏览器。[流程与边界](./【WindowsOS】Flutter开发相关辅助工具/README.md#一键配置与-gradle-插件下载)。 |
 | 右键 Flutter 根目录 → 拉取Flutter项目工程相关依赖 | Pub、Android 原生、OpenHarmony 和 Web JS 依赖分别独立勾选；资源与原生库组合操作位于各自入口；Windows 不提供 CocoaPods / Swift Package 入口。原生库准备会编译但不安装 / 启动 App；下载Flutter平台资源不等于 Android SDK / NDK / CMake 等系统工具。 |
 | 右键 Flutter 根目录 → [升级 Flutter 项目依赖](./【WindowsOS】Flutter开发相关辅助工具/README.md#dependency-upgrade) | CMD 支持全部或按组升级，显示计划、分组日志与汇总。 |
 | 右键 Flutter 根目录 → 提取Flutter项目工程依赖 / 导入Flutter项目工程依赖 | Pub 两项和平台依赖十个配对动作分别独立启用；Gradle 分发 / modules-2、OHPM / Hvigor 组件分别选择，导入校验宿主 / 工具 / 锁指纹和完整 hash 后精确 YES，冲突不覆盖。不包含认证、全局配置、SDK 源码或 Dart，也不自动执行归档脚本。 |

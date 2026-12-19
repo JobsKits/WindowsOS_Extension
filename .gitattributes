@@ -3,9 +3,9 @@
 *.cmd text eol=crlf
 *.vbs text eol=crlf
 *.md text eol=lf
-/README.md filter=jobs-markdown-toc
 
 # jobs-markdown-toc:start
+/README.md filter=jobs-markdown-toc
 "/.jobs-markdown-toc/README.md" filter=jobs-markdown-toc
 "/Infrastructure/Invoke.ps1/README.md" filter=jobs-markdown-toc
 "/Infrastructure/Manage.ps1/README.md" filter=jobs-markdown-toc
@@ -360,7 +360,6 @@
 "/\343\200\220WindowsOS\343\200\221\347\224\250 Visual Studio \346\211\223\345\274\200\351\241\271\347\233\256/Scripts/Manage.ps1/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\347\224\250 Visual Studio \346\211\223\345\274\200\351\241\271\347\233\256/Scripts/ManagementWorker.ps1/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\347\224\250 Visual Studio \346\211\223\345\274\200\351\241\271\347\233\256/Scripts/README.md" filter=jobs-markdown-toc
-"/README.md" filter=jobs-markdown-toc
 "/Scripts/Manage.ps1/README.md" filter=jobs-markdown-toc
 "/Scripts/ManagementWorker.ps1/README.md" filter=jobs-markdown-toc
 "/Scripts/README.md" filter=jobs-markdown-toc
@@ -445,28 +444,6 @@
 "/\343\200\220WindowsOS\343\200\221\346\211\223\345\274\200 README.md/Scripts/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\346\211\223\345\274\200 README.md/Tests/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\346\211\223\345\274\200 README.md/Tests/ReadmeTargetTests.cpp/README.md" filter=jobs-markdown-toc
-# jobs-markdown-toc:end
-"/\343\200\220WindowsOS\343\200\221\344\273\216\347\273\210\347\253\257\350\277\220\350\241\214 Flutter \351\241\271\347\233\256/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221\344\273\216\347\273\210\347\253\257\350\277\220\350\241\214 Flutter \351\241\271\347\233\256/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/Core/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221\344\273\216\347\273\210\347\253\257\350\277\220\350\241\214 Flutter \351\241\271\347\233\256/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/Core/Actions/sdk-manage/Scripts/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221Flutter\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/Scripts/Actions/run/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221Flutter\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/Scripts/Actions/run/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/Core/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221Flutter\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/Scripts/Actions/run/Scripts/RunPreflight.ps1/PrepareHarmonyRun.ps1/Core/Actions/sdk-manage/Scripts/README.md" filter=jobs-markdown-toc
-"/Tests/HarmonyRunPrepare.Tests.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221\344\273\216\347\273\210\347\253\257\350\277\220\350\241\214 Flutter \351\241\271\347\233\256/Scripts/RunPreflight.ps1/StartVirtualDevice.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221Flutter\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/Scripts/Actions/run/Scripts/RunPreflight.ps1/StartVirtualDevice.ps1/README.md" filter=jobs-markdown-toc
-"/Tests/FlutterRunnerVirtualStart.Tests.ps1/README.md" filter=jobs-markdown-toc
-"/Tests/NativeBuild.Tests.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221\344\273\216\347\273\210\347\253\257\350\277\220\350\241\214 Flutter \351\241\271\347\233\256/Scripts/RunPreflight.ps1/StartVirtualDevice.ps1/OfficialHarmonyTools.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221Flutter\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/Scripts/Actions/run/Scripts/RunPreflight.ps1/StartVirtualDevice.ps1/OfficialHarmonyTools.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221\344\273\216\347\273\210\347\253\257\350\277\220\350\241\214 Flutter \351\241\271\347\233\256/Scripts/RunPreflight.ps1/RepairRunEnvironment.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221\344\273\216\347\273\210\347\253\257\350\277\220\350\241\214 Flutter \351\241\271\347\233\256/Scripts/RunPreflight.ps1/RunDisplay.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221Flutter\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/Scripts/Actions/run/Scripts/RunPreflight.ps1/RepairRunEnvironment.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221Flutter\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/Scripts/Actions/run/Scripts/RunPreflight.ps1/RunDisplay.ps1/README.md" filter=jobs-markdown-toc
-"/\343\200\220WindowsOS\343\200\221\347\243\201\347\233\230\345\211\251\344\275\231\347\251\272\351\227\264/README.md" filter=jobs-markdown-toc
-"/Tests/PanelLog.Tests.ps1/README.md" filter=jobs-markdown-toc
-"/Tests/PanelTray.Tests.ps1/README.md" filter=jobs-markdown-toc
-"/Tests/PanelRowSelection.Tests.ps1/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\351\232\220\350\227\217 \357\274\217 \346\230\276\347\244\272\346\211\200\351\200\211\351\241\271\347\233\256/Manage.vbs/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\351\232\220\350\227\217 \357\274\217 \346\230\276\347\244\272\346\211\200\351\200\211\351\241\271\347\233\256/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\351\232\220\350\227\217 \357\274\217 \346\230\276\347\244\272\346\211\200\351\200\211\351\241\271\347\233\256/Scripts/Build.ps1/README.md" filter=jobs-markdown-toc
@@ -477,3 +454,24 @@
 "/\343\200\220WindowsOS\343\200\221\351\232\220\350\227\217 \357\274\217 \346\230\276\347\244\272\346\211\200\351\200\211\351\241\271\347\233\256/Tests/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\351\232\220\350\227\217 \357\274\217 \346\230\276\347\244\272\346\211\200\351\200\211\351\241\271\347\233\256/Tests/VisibilityCoreTests.cpp/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\351\232\220\350\227\217 \357\274\217 \346\230\276\347\244\272\346\211\200\351\200\211\351\241\271\347\233\256/Tests/VisibilityPackageTests.ps1/README.md" filter=jobs-markdown-toc
+"/Tests/FlutterDartTargetTests.cpp/README.md" filter=jobs-markdown-toc
+"/Tests/FlutterRunnerDeviceGroups.Tests.ps1/README.md" filter=jobs-markdown-toc
+"/Tests/MarkdownToc.Tests.mjs/README.md" filter=jobs-markdown-toc
+"/Tests/ShortcutTargetNativeTests.cpp/README.md" filter=jobs-markdown-toc
+"/Tests/UninstallResults.Tests.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221Flutter\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221Flutter\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/Scripts/Actions/run/Scripts/SimulatorCreators/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\344\273\216\347\273\210\347\253\257\350\277\220\350\241\214 Flutter \351\241\271\347\233\256/Scripts/SimulatorCreators/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\345\211\215\347\253\257\345\274\200\345\217\221\347\233\270\345\205\263\350\276\205\345\212\251\345\267\245\345\205\267/Support/ResolveRNOH.cjs/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/Manage.vbs/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/Scripts/Build.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/Scripts/Invoke.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/Scripts/Manage.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/Scripts/ManagementWorker.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/Scripts/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/Tests/PermanentDeleteCoreTests.cpp/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/Tests/PermanentDeletePackageTests.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\260\270\344\271\205\345\210\240\351\231\244\357\274\210\344\270\215\350\277\233\345\233\236\346\224\266\347\253\231\357\274\211/Tests/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\346\270\205\347\220\206\346\236\204\345\273\272\344\272\247\347\211\251/README.md" filter=jobs-markdown-toc
+# jobs-markdown-toc:end

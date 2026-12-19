@@ -4,7 +4,17 @@
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
-[toc]
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [安装与使用](#jobs-toc-heading-1)
+- [识别与范围](#jobs-toc-heading-2)
+- [验证](#jobs-toc-heading-3)
+
+</details>
+<!-- jobs-toc:end -->
 
 **最低支持系统：Windows 10 64 位（x64）。** 这是当前最低支持目标；具体最低 build 尚未锁定，完整实机兼容性仍待验证。最低基线不等于所有功能已经实测通过。
 
@@ -29,13 +39,13 @@
 
 **停止安装：** 安装进行中原按钮变为“停止安装”。点击只写停止请求，等待当前包事务完整结束，再把后续包标记为“未执行”；不强杀安装器、编译进程或资源管理器，未执行项不计失败或完成百分比。完成后可在同一面板继续清理、重试或关闭。
 
-## 安装与使用
+## <span id="jobs-toc-heading-1" data-jobs-toc="v2">安装与使用</span><!-- jobs-toc:heading-end -->
 
 运行本目录 `Manage.cmd`，或在仓库总安装面板中勾选“清理构建产物”。单包可整体复制到其它位置独立安装，不需要其它功能包。使用 Windows PowerShell 5.1，无需管理员权限、Flutter SDK 或 Gradle。`Manage.cmd` 仅移除本功能菜单。
 
 在资源管理器右键工程文件夹，或工程文件夹内空白处（Windows 11 的“显示更多选项”）。终端先显示绿色自述，空回车后识别工程，列出类型、路径和现有产物。首屏输入文字或空格时重问，`Ctrl+C`、输入结束或重定向输入时停止。请先停止构建，核对清单后精确输入 `CLEAN` 才会删除，其它输入取消。未知目录 / iOS 工程会停止且不删除任何文件。静态菜单不在菜单展开时猜测项目类型。
 
-## 识别与范围
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">识别与范围</span><!-- jobs-toc:heading-end -->
 
 仅识别传入目录，不向父级寻找工程；Flutter 优先于其 Android 子工程。
 
@@ -48,7 +58,7 @@
 
 清理前整份计划验证，确认后重新识别；清理目标或其父目录是链接 / 联接时停止。产物内部的重解析项只删除链接本身，不递归到外部位置。读写或删除失败会明确报错；已经删除的产物不会回滚，需要重新构建。
 
-## 验证
+## <span id="jobs-toc-heading-3" data-jobs-toc="v2">验证</span><!-- jobs-toc:heading-end -->
 
 从仓库根运行 `pwsh -NoProfile -File Tests/BuildArtifactCleaner.Tests.ps1`，只使用临时夹具。配合 `Tests/Architecture.Tests.ps1`、`Tests/ActionModules.Tests.ps1`、`Tests/Catalog.Tests.ps1` 与 `Scripts/Sync-PackageInfrastructure.ps1` 检查单包部署、目录菜单计划、组合面板和共享机制一致性。Windows PowerShell 5.1 / Explorer 的真实交互需在 Windows 验收。
 

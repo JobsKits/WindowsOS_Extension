@@ -449,6 +449,26 @@
     "【WindowsOS】打开 README.md/Scripts/ManagementWorker.ps1/README.md",
     "【WindowsOS】打开 README.md/Scripts/README.md",
     "【WindowsOS】打开 README.md/Tests/README.md",
-    "【WindowsOS】打开 README.md/Tests/ReadmeTargetTests.cpp/README.md"
+    "【WindowsOS】打开 README.md/Tests/ReadmeTargetTests.cpp/README.md",
+    "Tests/FlutterDartTargetTests.cpp/README.md",
+    "Tests/FlutterRunnerDeviceGroups.Tests.ps1/README.md",
+    "Tests/MarkdownToc.Tests.mjs/README.md",
+    "Tests/ShortcutTargetNativeTests.cpp/README.md",
+    "Tests/UninstallResults.Tests.ps1/README.md",
+    "【WindowsOS】Flutter开发相关辅助工具/README.md",
+    "【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/run/Scripts/SimulatorCreators/README.md",
+    "【WindowsOS】从终端运行 Flutter 项目/Scripts/SimulatorCreators/README.md",
+    "【WindowsOS】前端开发相关辅助工具/Support/ResolveRNOH.cjs/README.md",
+    "【WindowsOS】永久删除（不进回收站）/Manage.vbs/README.md",
+    "【WindowsOS】永久删除（不进回收站）/README.md",
+    "【WindowsOS】永久删除（不进回收站）/Scripts/Build.ps1/README.md",
+    "【WindowsOS】永久删除（不进回收站）/Scripts/Invoke.ps1/README.md",
+    "【WindowsOS】永久删除（不进回收站）/Scripts/Manage.ps1/README.md",
+    "【WindowsOS】永久删除（不进回收站）/Scripts/ManagementWorker.ps1/README.md",
+    "【WindowsOS】永久删除（不进回收站）/Scripts/README.md",
+    "【WindowsOS】永久删除（不进回收站）/Tests/PermanentDeleteCoreTests.cpp/README.md",
+    "【WindowsOS】永久删除（不进回收站）/Tests/PermanentDeletePackageTests.ps1/README.md",
+    "【WindowsOS】永久删除（不进回收站）/Tests/README.md",
+    "【WindowsOS】清理构建产物/README.md"
   ]
 }

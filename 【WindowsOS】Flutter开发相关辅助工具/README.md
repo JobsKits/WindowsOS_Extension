@@ -4,7 +4,29 @@
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
-[toc]
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [一键迁移依赖](#jobs-toc-heading-1)
+- [一键配置与 Gradle 插件下载](#jobs-toc-heading-2)
+  - [平台工具准备](#jobs-toc-heading-3)
+  - [原生仪表盘与完整日志](#jobs-toc-heading-4)
+- [分层依赖准备](#jobs-toc-heading-5)
+- [原生依赖的配对提取与导入](#jobs-toc-heading-6)
+- [私库便捷迁移](#jobs-toc-heading-7)
+- [固定菜单结构](#jobs-toc-heading-8)
+- [鸿蒙 HAP + APP 打包](#jobs-toc-heading-9)
+- [依赖导入](#jobs-toc-heading-10)
+- [FVM 与体检](#jobs-toc-heading-11)
+- [修复范围与备份](#jobs-toc-heading-12)
+- [清理维护](#jobs-toc-heading-13)
+- [迁移](#jobs-toc-heading-14)
+- [Windows 安装与验证](#jobs-toc-heading-15)
+
+</details>
+<!-- jobs-toc:end -->
 
 **体检与维护**　终端先用绿色列出本次操作和影响，空回车继续，非空输入重等，输入结束或中断时停止。缺少 Dart 时先说明要准备的运行环境，转入体检后不重复等待。只读预览保留原调用方式。升级、修复和删除继续使用各自的确认步骤。
 
@@ -20,7 +42,7 @@
 
 “从终端运行 Flutter Demo”沿用现有原生菜单的固定中文文案；管理面板继续提供十语与三态主题切换，面板语言不会改变 Explorer 菜单或 Flutter 原始日志。
 
-## 一键迁移依赖
+## <span id="jobs-toc-heading-1" data-jobs-toc="v2">一键迁移依赖</span><!-- jobs-toc:heading-end -->
 
 一键导入识别已由工具导入且实体有效的 vendor 覆盖，保留当前版本、源码和原路径，计划显示当前与快照版本；只新增未覆盖的快照包及缺失缓存。全部本地包已具备时不新建 vendor 目录、不改覆盖文件。自定义覆盖、失效路径和未完成导入仍停止；缓存普通文件内容冲突按本轮选择处理。保留既有包不代表修复包内损坏文件。
 
@@ -54,11 +76,11 @@
 
 **停止安装：** 安装进行中原按钮变为“停止安装”。点击只写停止请求，等待当前包事务完整结束，再把后续包标记为“未执行”；不强杀安装器、编译进程或资源管理器，未执行项不计失败或完成百分比。完成后可在同一面板继续清理、重试或关闭。
 
-## 一键配置与 Gradle 插件下载
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一键配置与 Gradle 插件下载</span><!-- jobs-toc:heading-end -->
 
 “🚀 一键配置 Flutter 项目”（`project-setup`）、“📚 下载Gradled分发与构建插件”（`gradle-download`）及“☕ 安装/切换Java SDK”（`java-manage`）由 [ProjectSetup.psm1](./Scripts/ProjectSetup.psm1) 实现，都是本包可独立勾选的叶动作。源码更新后通过本包 `Manage.cmd` 或总管理面板安装 / 更新并选中；新增原生动作需要重启 Explorer 或注销后载入新 DLL。只改源码不会更新已安装菜单。
 
-右键 Flutter 工程文件夹，在 Flutter 开发相关辅助工具中打开“🚀 一键配置 Flutter 项目”。原生仪表盘先显示纵向平台复选框，默认空选，可直接启动。未选平台时只准备公共 Dart/Flutter SDK 并保存工程环境，不执行 `pub get` 或平台检查。可勾选已有 Android、Web 工程以及 [**WindowsOS**](https://docs.flutter.dev/platform-integration/windows/setup)、HarmonyOS。Apple 和 Linux 目标在本宿主禁用。勾选 HarmonyOS 可生成缺少的 `ohos/`。启动后，在终端确认及配置期间仍可增删尚未开始的平台。进入某个平台的专属步骤时锁定该项，按界面顺序逐个配置。Android、Web 和 Windows 复用同一次公共 SDK 选择，只有 Android 需要选择 Java 并核验工程固定的 Gradle Wrapper。单选鸿蒙使用独立适配流程，之后追加其他平台时再准备公共 SDK。每个平台单独记录结果，取消时停止余下平台。配置检查完成后直接结束。
+右键 Flutter 工程文件夹，在 Flutter 开发相关辅助工具中打开“🚀 一键配置 Flutter 项目”。每次打开窗口，左侧默认勾选工程中已有的 Android（`android/`）和 Web（`web/`），同时显示已选数量和进度预览。可手动加选 [**WindowsOS**](https://docs.flutter.dev/platform-integration/windows/setup) 和 HarmonyOS。清空选择后仍可启动，只准备公共 Dart/Flutter SDK 并保存工程环境，不执行 `pub get` 或平台检查。Apple 和 Linux 目标在本宿主禁用。勾选 HarmonyOS 可生成缺少的 `ohos/`。启动后，在终端确认及配置期间仍可增删尚未开始的平台。进入某个平台的专属步骤时锁定该项，按界面顺序逐个配置。Android、Web 和 Windows 复用同一次公共 SDK 选择，只有 Android 需要选择 Java 并核验工程固定的 Gradle Wrapper。单选鸿蒙使用独立适配流程，之后追加其他平台时再准备公共 SDK。每个平台单独记录结果，取消时停止余下平台。配置检查完成后直接结束。
 
 - **Flutter 选择**：主线平台首项推荐 [FVM](https://fvm.app/)，复用当前工程 SDK 或进入已有安装 / 切换流程；该流程结束后输入 `CONTINUE` 才继续使用实际项目 SDK，取消不会默默进入下游。系统模式复用 PATH 中的普通 Flutter、手动指定 SDK 根目录，或从 [Flutter 官方归档](https://docs.flutter.dev/install/archive) 选择 Stable 版并校验官方元数据 SHA-256、解压到当前用户缓存。系统模式只绑定本工具本次流程及工程配置，不改计算机全局 PATH、不删除原 `.fvmrc`。两个模式均检查 Flutter 与同源 Dart。
 - **Java 选择**：仅 Android / 独立 Gradle 和 Java 管理动作需要该选择。纯 Web / Windows 桌面跳过 JDK；OpenHarmony 使用实际匹配 DevEco 的 Java 并显示检测版本。首项推荐原生 [JEnv-for-Windows](https://github.com/FelixSelter/JEnv-for-Windows)，它与 macOS 的 [jenv.be](https://www.jenv.be/) 为不同实现。也可复用系统 JDK、手动指定目录，或选择 [Temurin](https://adoptium.net/) 主版本 17 / 21 / 25 / 27 / 26 / 11 / 8，按本机 x64 / ARM64 获取官方 API 元数据与 ZIP 并校验 SHA-256。系统中只有 JRE、java/javac 主版本不一致，或选择与工程 Gradle/AGP 不兼容时停止，不擅自升级工程版本。
@@ -77,7 +99,7 @@ fzf 中 Enter 选定、Esc / Ctrl+C 取消；子层 `←` 返回真正上一选�
 
 **一键配置只处理环境与依赖。** 不选择设备、启动参数或应用入口，不创建或启动模拟器，也不调用 Flutter 构建、安装或启动应用。需实际运行时使用独立运行菜单。需要通过 debug 构建准备延迟下载的原生库时，使用「准备原生库与构建依赖」。
 
-### 平台工具准备
+### <span id="jobs-toc-heading-3" data-jobs-toc="v2">平台工具准备</span><!-- jobs-toc:heading-end -->
 
 - Android 复用随包 `Actions/android-support` 的 Google 官方下载、健康检查与修复核心，确定工程 compileSdk、选择或遵循 build-tools，补齐 platform-tools 与所声明的 NDK / CMake，安装后检查关键文件。最新命令行工具需要 Java21+ 时使用独立工具 JDK，Gradle 仍绑定所选项目 JDK。SDK 许可证直接在下方控制台由本人阅读接受，不自动回答 yes。 在受支持的 x64 宿主上，核对 Flutter 可找到的 `avdmanager.bat`、Pixel 设备定义、Emulator 和完整的 Google Play 整数 API 镜像。同架构镜像优先复用，缺项从 Google 稳定目录安装，组件保存在本机 Android SDK。VS Code 可用这些组件创建 AVD。ARM64 宿主继续准备真机工具。
 - **WindowsOS** 可在应用缺少 `windows/` 时勾选。该平台开始配置后，用选定的 SDK 在临时目录执行 `flutter create --platforms=windows --no-pub --project-name <包名> .`。检查模板后仅移入 `windows/`，保留原有 `lib/`、`pubspec.yaml` 和其他平台。已有目录直接复用，缺少 `windows/CMakeLists.txt` 时停止并提示手动修复。插件和模块不自动生成应用目录。参见[**Flutter 桌面工程**](https://docs.flutter.dev/platform-integration/desktop)。
@@ -88,7 +110,7 @@ fzf 中 Enter 选定、Esc / Ctrl+C 取消；子层 `←` 返回真正上一选�
 - 安装后自动复检 Flutter、Dart、HAP 命令与工程要求。若仍有版本差距，面板提示「鸿蒙 SDK 已就绪，工程待适配」，保留 SDK 缓存及原工程声明、主线绑定，继续其余所选平台。复检匹配后才继续准备 DevEco／CLT、补齐缺失的 `ohos/`、核对已有目录声明，检查 Hvigor、OHPM、Java、HDC 等，并按项目保存本机工具路径。
 - 各平台执行对应 `flutter precache`，不擅自生成其它平台工程。
 
-### 原生仪表盘与完整日志
+### <span id="jobs-toc-heading-4" data-jobs-toc="v2">原生仪表盘与完整日志</span><!-- jobs-toc:heading-end -->
 
 系统标题栏与面板标题只显示功能名。点击左上角的「选择需要配置的平台（多选）」可全选当前可选的平台。部分选中时点击补齐全选，全部选中时点击清空。已锁定的平台保持勾选。标题后的数字实时显示已选总数，包含已锁定项。平台列表始终可见，显示各平台的勾选、状态和用时。单击左右控件之间的蓝色项目名显示绝对路径，再次单击恢复项目名。悬停可看完整路径。重开窗口默认显示项目名。调整平台选择或切换主题时，右侧圆键、主题框与语言框的尺寸和位置保持不变。
 
@@ -112,7 +134,7 @@ Windows 版分为环境、平台工具链、依赖和配置检查四个阶段。
 
 首次业务需要联网，离线仅复用完整缓存；没有 Windows 原生 PowerShell 5.1 / WinForms / conhost、真实 SDK 下载或设备运行结果时，只能说明源码与隔离回归通过，不能宣称已完成 Explorer 点击、控制台嵌入或真实项目运行验收。
 
-## 分层依赖准备
+## <span id="jobs-toc-heading-5" data-jobs-toc="v2">分层依赖准备</span><!-- jobs-toc:heading-end -->
 
 “📥 拉取 Flutter Pub 依赖”（`pub-get`）只执行 Pub 依赖解析。已有健康项目 FVM 或本机明确保存的系统 SDK 直接复用；未绑定、缺失或损坏时进入现有 SDK 安装/切换，完成并通过 Flutter / 同源 Dart 复检后继续；选版或最终确认取消就停止。不会借用父工程或未经选择的 PATH Flutter。
 
@@ -159,7 +181,7 @@ Windows 此资源菜单只提供本机支持的已有 Android / Windows / Web / 
 
 重叠来自共享前置、平台包和资源阶段；已有健康缓存会复用，需要限定范围时选择单类菜单。成功只覆盖本次目标与配置，不保证未来所有 flavor / 架构完全离线。一键配置不进入组合操作的实际构建步骤。
 
-## 原生依赖的配对提取与导入
+## <span id="jobs-toc-heading-6" data-jobs-toc="v2">原生依赖的配对提取与导入</span><!-- jobs-toc:heading-end -->
 
 “提取Flutter项目工程依赖”中的“🧩 提取 Flutter Pub 依赖”与“导入Flutter项目工程依赖”中的“📤 导入 Flutter Pub 依赖”保留 Pub 已解析源码格式。Pub 及私库提取完成后可验证 ZIP，并再次选择是否删除本次提取目录。FVM Dart 优先，缺失时复用其他已通过健康探测的原生 Dart。另有五类平台缓存的十个配对动作，分别在两组逐项启用，动作名为 `export-<类型>-dependencies` / `import-<类型>-dependencies`；不能把原生缓存快照当作 Pub 源码快照，也不能把缓存目录作为另一类型导入。
 
@@ -177,7 +199,7 @@ Windows 此资源菜单只提供本机支持的已有 Android / Windows / Web / 
 
 可使用 `Scripts/Invoke.ps1/Invoke.ps1 -Target "<工程绝对路径>" -Action export-native-dependencies -Check` 查看不运行工具、不复制、不写日志的计划；将类型及 `export` / `import` 替换为对应动作。所有快照仅用于兼容环境中的缓存恢复，不保证跨系统、跨 ABI、全部平台或完全离线；分享前检查共享缓存中可能包含的私有包。Windows 真实拖入、SDK 工具版本探测与缓存恢复仍需目标机验证，Shell 隔离测试和 Dart 数据校验测试分别记录。
 
-## 私库便捷迁移
+## <span id="jobs-toc-heading-7" data-jobs-toc="v2">私库便捷迁移</span><!-- jobs-toc:heading-end -->
 
 源工程右键 → **🧩 提取Flutter项目工程依赖 → 🔐 提取Flutter项目工程私库依赖**（`export-private-dependencies`）。选择输出父目录，生成 `FlutterPrivateDependencies-<项目名>-<时间>-<随机值>/`；把整个目录随工程带到另一台机器。
 
@@ -192,7 +214,7 @@ Windows 此资源菜单只提供本机支持的已有 Android / Windows / Web / 
 
 `flutter@aito_ie` 蓝本验证：5 个 Git 包（`eeasy_camera_plugin`、`flutter_im_plugin`、`flutter_nb_net`、`seres_flutter_plugin`、`seres_flutter_unionpay_plugin`）和 1 个本地包（`tigertally_flutter_plugin`）可提取，公共包不进入快照。
 
-## 固定菜单结构
+## <span id="jobs-toc-heading-8" data-jobs-toc="v2">固定菜单结构</span><!-- jobs-toc:heading-end -->
 
 ```text
 🦋 Flutter开发相关辅助工具
@@ -278,7 +300,7 @@ Pub 使用工程当前 Flutter SDK，在 `pubspec.yaml` 约束内更新 `pubspec
 | Flutter项目体检 / 3 | `sdk-version`、`native-doctor`、`harmony-doctor` |
 | 项目修复 / 3 | `repair-android`、`repair-imports`、`repair-namespace` |
 
-## 鸿蒙 HAP + APP 打包
+## <span id="jobs-toc-heading-9" data-jobs-toc="v2">鸿蒙 HAP + APP 打包</span><!-- jobs-toc:heading-end -->
 
 在总管理面板或本包 `Manage.cmd` 中勾选“📦 打包鸿蒙（HAP + APP）”，对应独立叶开关 `flutter-build-harmony`。合法 Flutter 根目录始终显示该已选入口，尚无 `ohos/` 也能看到；子目录、单文件及多选不显示。点击后仍要求普通非链接的 `lib/`、`ohos/`、`ohos/build-profile.json5` 和 `ohos/oh-package.json5`；缺少或无效时提示先完成鸿蒙平台适配，本次不启动构建。直接调用 PowerShell 分发器也保留同一门禁，不自动生成平台或切换 SDK。
 
@@ -286,7 +308,7 @@ Pub 使用工程当前 Flutter SDK，在 `pubspec.yaml` 约束内更新 `pubspec
 
 需要现有 DevEco Studio / command-line-tools、HarmonyOS SDK、Node、npm、ohpm、hvigorw 和 Java；沿用打包内核的进程级环境检查与恢复，并核对项目 FVM 同时支持 `build hap` 和 `build app`。缺任一命令、依赖获取失败、任一步构建失败、缺失或空产物都停止；仅两种非空产物均验证后报告整体完成；APP 构建结束还会复核本轮已验证路径仍同时存在，不重新挑选其它旧包替代。产物目录及其祖先中的链接不参与采集。产物从工程 `build/ohos/`、`ohos/build/outputs/` 及各模块 `build/**/outputs/` 查找，保留工程签名配置，未签名产物明确提示；缓存产物会标明需核对。日志在当前用户本地应用数据中的 `Jobs/WindowsExtension/extensions/flutter-tools/logs/harmony-*.log`，实际路径在 CMD 显示。源码中的快捷动作和原生菜单需通过管理入口安装 / 更新后生效；加入新动作后需重启 Explorer 或注销再登录以加载新 DLL，安装器不主动重启 Explorer。
 
-## 依赖导入
+## <span id="jobs-toc-heading-10" data-jobs-toc="v2">依赖导入</span><!-- jobs-toc:heading-end -->
 
 源码更新后，先通过本包 `Manage.cmd` 或总管理面板执行安装 / 更新并勾选导入项，才能出现在已安装菜单；仅修改仓库文件不会改变 Explorer 当前产物。原生动作表发生变化时还需按下文重载 Explorer。
 
@@ -294,7 +316,7 @@ Pub 使用工程当前 Flutter SDK，在 `pubspec.yaml` 约束内更新 `pubspec
 
 源码原样复制到项目 `vendor/flutter_dependencies/<唯一运行目录>/packages/`，增量合并 `pubspec_overrides.yaml` 的本地 path 覆盖；目标 pubspec 原始覆盖区与快照完整原文一致时允许恢复；其它同名覆盖冲突拒绝，既有配置先备份到该运行目录。保留项目原声明、锁文件与导出来源，不自动 pub get、不改全局缓存或 SDK；完成后按需手动获取依赖。当前仅支持独立 Flutter 项目，Pub workspace 根和成员均暂不支持；不保证 SDK / 原生依赖齐全或完全离线构建。交互、只读 CLI、产物与恢复边界见[导入核心说明](./Scripts/Actions/import-dependencies/Scripts/README.md)。日志在本包 `logs/import-*.log`，运行时显示精确位置。
 
-## FVM 与体检
+## <span id="jobs-toc-heading-11" data-jobs-toc="v2">FVM 与体检</span><!-- jobs-toc:heading-end -->
 
 常规运行、打包、体检、修复及维护入口要求项目 `.fvmrc`（或旧 `.fvm/fvm_config.json`）及 `.fvm/flutter_sdk`。缺失时提示先安装/切换项目版本，不会调用全局 Flutter。原生 SDK 安装/切换沿用 FVM 管理流程；不执行 `fvm global`、不把 Flutter 写入全局 PATH 或 Shell 配置。检查、修复及维护引擎使用该 SDK 内的 Dart 3+，无需额外安装 Dart 包。
 
@@ -324,7 +346,7 @@ SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 Dev
 
 需要切回原生 SDK 时，使用相邻的“安装/切换Flutter SDK”。仅当当前绑定符合本工具的 CPF 来源、`custom_jobs_ohos_<commit>` 与隔离 `harmony` 缓存约定时，进入专用反向流程：在影子项目选择官方 Flutter 版本，明确使用 `https://github.com/flutter/flutter.git` 和同级独立 `official` 缓存，安装、实际版本及来源核验通过后再发布真实项目绑定。失败或取消保留原 OpenHarmony SDK 与配置；SDK 缓存保留，可再次从 OpenHarmony 菜单切回。未知 fork 不自动迁移，也不会用官方发布清单从未知来源下载安装。
 
-## 修复范围与备份
+## <span id="jobs-toc-heading-12" data-jobs-toc="v2">修复范围与备份</span><!-- jobs-toc:heading-end -->
 
 - **Android SDK / platforms**：优先使用项目已有 `sdk.dir`，再参考本机 SDK 环境。按工程 `compileSdk`（或 FVM SDK 的默认值）补齐 platform；优先遵循显式 `buildToolsVersion`，否则选稳定 build-tools。补齐所需 Java/官方命令行工具，校验组件，再备份并更新当前项目 `android/local.properties`。不会安装模拟器镜像，不写 `flutter config`，SDK 许可证仍由本人阅读接受。
 - **中文路径**：修复 Dart `import` / `export` / `part` URI 中合法的中文 UTF-8 百分号编码。保留 URI 分隔符、注释和普通字符串；跳过构建及缓存目录。此功能不重命名项目文件夹、不升级依赖。
@@ -334,11 +356,11 @@ SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 Dev
 
 这些能力基于用户指定的 `JobsCommand@Flutter/小工具/` 中 Android SDK 修复、中文路径修复、namespace 修复和清理维护工具的用途接入；重用了本仓库的 SDK 引导，并收紧了全局安装、缓存扫描及备份范围。源工具是 `.command` 目录，namespace 工具目录名还包含一个字面双引号；安装后不依赖这些外部绝对路径。
 
-## 清理维护
+## <span id="jobs-toc-heading-13" data-jobs-toc="v2">清理维护</span><!-- jobs-toc:heading-end -->
 
 维护工具放在开发辅助组末尾。回车取消，不默认清理。依赖刷新、项目 `clean + pub get`、主动升级依赖和 Pub 缓存修复分别选择；只执行选中的操作，失败立即停止。共享 Pub、Gradle 或当前 FVM SDK 缓存清理会显示路径并要求 `CLEAN`；不会删除 Pub 可执行文件、Gradle 配置/凭据或项目锁文件。共享缓存会影响共用它的项目，重建可能重新下载。请先关闭相关构建进程；Windows 正在使用的 SDK 文件可能被系统锁定，失败会如实报告，保留尚未删除的文件。macOS 另提供当前项目 iOS 生成缓存清理，不删除 `ios/Flutter` 源文件或全局 DerivedData。
 
-## 迁移
+## <span id="jobs-toc-heading-14" data-jobs-toc="v2">迁移</span><!-- jobs-toc:heading-end -->
 
 安装本包后停用旧 Flutter 独立菜单，包括 Terminal 的旧 pub-get 项。其余菜单保留。旧 Flutter 安装入口会转到本包；旧源代码、运行数据及卸载入口保留供兼容和排查。卸载统一组不会重新启用已停用的旧菜单。
 
@@ -348,7 +370,7 @@ SDK 安装/切换完成后使用“OpenHarmony Flutter 环境体检”核对 Dev
 
 现有运行、依赖提取、SDK 查询/管理、打包和代码生成流程复用本仓库对应工具；常规工具及附带 worker 约束到项目 FVM；一键配置、Java 与 Gradle 准备入口支持明确选择的系统 SDK。更新这些工具时应同步本包资源并运行回归测试。Mac / Windows 共用的 `FlutterProjectTools.dart` 必须保持逐字节一致。
 
-## Windows 安装与验证
+## <span id="jobs-toc-heading-15" data-jobs-toc="v2">Windows 安装与验证</span><!-- jobs-toc:heading-end -->
 
 运行唯一 `Manage.cmd` 打开本包安装 / 更新与卸载面板，无需父目录。面板展开上方菜单的全部 **45 项叶功能**（依据 `FeatureActions.psm1` 与 `FlutterToolsMenu.h` 按可执行动作去重），按日常开发、联网拉取、依赖升级、本地提取、本地导入、运行环境、资源、体检和修复分组，每组和底部均有全选 / 全不选，短屏只滚动内容区。至少勾选一个功能才能安装；所有选中项仍由同一个包构建注册一次。安装 / 更新 Flutter 组时，将本次勾选合并到已启用动作；未选的兄弟动作保留。卸载面板可仅移除某些叶功能，剩余动作继续保留。未启用任何子项的归档、体检或修复组自动隐藏。
 

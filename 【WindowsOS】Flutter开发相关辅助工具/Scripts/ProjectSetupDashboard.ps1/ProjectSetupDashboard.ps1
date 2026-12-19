@@ -769,6 +769,7 @@ foreach ($targetId in @('Android','iOS','Web','Windows','macOS','Linux','Ohos'))
     $check.Text = Get-JobsSetupPlatformLabel $targetId
     $check.Enabled = $targetId -cin @('Ohos','Windows') -or ($targetId -cin @('Android','Web') -and
         ($Preview -or ($Target -and [IO.Directory]::Exists((Join-Path $Target $targetId.ToLowerInvariant())))))
+    $check.Checked = $check.Enabled -and $targetId -cin @('Android','Web')
     $selector.Controls.Add($check)
     $targetChecks[$targetId] = $check
 }
@@ -1834,7 +1835,7 @@ $form.Add_Shown({
  & $applyStyle
  & $placeControls
  & $resizeTop
- & $fitMilestones
+ & $showSelectedRows
  $clockTimer.Start()
 })
 $setPaused={
