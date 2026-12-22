@@ -1,6 +1,11 @@
 // GitPusherMenuTests.cpp | portable metadata gate tests
 // Created by Jobs on 2026年12月21日，星期一.
 #include "../../【WindowsOS】仅push/Scripts/GitPushTarget.h"
+// 两份独立包都携带元数据解析器，隔开测试命名空间以便同进程对比。
+#define JobsGit JobsGitOperationMetadata
+#include "../../【WindowsOS】仅add/Scripts/GitPushTarget.h"
+#undef JobsGit
+#include <algorithm>
 #include <map>
 #include <iostream>
 #include <stdexcept>
@@ -52,8 +57,21 @@ static int CheckGitGroup() {
     if (!InsertPush(&root, 0, 74, title) || root.rows.size() != 1 || group->rows.at(1).text != title ||
         group->rows.at(0).command != 80 || group->rows.at(2).command != 81)
         throw std::runtime_error("push directly follows pull");
+    const std::wstring entries[] = {L"➕ 仅add", L"📝 add+commit", L"🚀 add+commit+push", L"📤 commit+push", title};
+    std::vector<unsigned> order = {0,1,2,3,4};
+    int cases = 5;
+    do {
+        group->rows = {{L"⏪ Git 提交回退", nullptr, 81}};
+        for (const auto i : order) {
+            if (!InsertPush(&root, 0, 100 + i, entries[i])) throw std::runtime_error("append Git operation");
+        }
+        for (unsigned i = 0; i < 5; ++i) {
+            if (group->rows.at(i).command != 100 + i) throw std::runtime_error("unexpected Git order");
+        }
+        ++cases;
+    } while (std::next_permutation(order.begin(), order.end()));
     DestroyMenu(group);
-    return 5;
+    return cases;
 }
 
 struct Fixture {
@@ -102,25 +120,38 @@ int main() {
     f.assertions += CheckGitGroup();
     f.Directory(L"C:\\"); f.Directory(L"C:\\ordinary");
     f.Check(L"C:\\ordinary",false,"ordinary hidden");
+    const auto operation = [&f](const std::wstring& path, const std::wstring& expected) {
+        auto files = f.Files();
+        const auto target = JobsGitAdder::Candidate(path, [](const std::wstring& root) {
+            return JobsGitAdder::Target{root,1,42};
+        }, {files.kind,files.read,files.absolute});
+        if (target.path != expected) throw std::runtime_error("nearest repository");
+        ++f.assertions;
+    };
     f.Repository(L"C:\\repo");
     f.Check(L"C:\\repo",true,"root shown");
     f.Directory(L"C:\\repo\\src");
     f.Check(L"C:\\repo\\src",false,"internal directory hidden");
+    operation(L"C:\\repo\\src", L"C:\\repo");
     f.Directory(L"C:\\repo\\module");
     f.Metadata(L"C:\\repo\\.git\\modules\\module");
     f.File(L"C:\\repo\\module\\.git", L"gitdir: ../.git/modules/module\n");
     f.Check(L"C:\\repo\\module",true,"submodule root inside parent repository");
     f.Directory(L"C:\\repo\\module\\child");
     f.Check(L"C:\\repo\\module\\child",false,"submodule child must not inherit either repository");
+    operation(L"C:\\repo\\module\\child", L"C:\\repo\\module");
     f.File(L"C:\\repo\\module\\.git", L"gitdir: ../.git/modules/missing\n");
     f.Check(L"C:\\repo\\module",false,"broken submodule does not fall back to parent");
+    operation(L"C:\\repo\\module\\child", L"");
     f.Check(L"C:\\repo\\.git",false,"metadata hidden");
     f.Check(L"C:\\repo\\.git\\objects",false,"metadata internals hidden");
+    operation(L"C:\\repo\\.git\\objects", L"");
     f.File(L"C:\\repo\\src\\.git",L"malformed");
     f.Check(L"C:\\repo\\src",false,"malformed inner gitfile blocks parent");
     f.types.erase(L"C:\\repo\\src\\.git");
     f.Repository(L"C:\\repo\\src");
     f.Check(L"C:\\repo\\src",true,"independent inner repository shown");
+    operation(L"C:\\repo\\src", L"C:\\repo\\src");
     f.File(L"C:\\repo\\src\\.git\\HEAD",L"invalid");
     f.Check(L"C:\\repo\\src",false,"malformed inner gitdir blocks parent");
     f.types[L"C:\\repo\\src\\.git"] = 2;

@@ -447,12 +447,6 @@ try {
     $actionModule = Import-Module (Join-Path ${script:JobsLayoutInvokeRoot} 'Action.psm1') -DisableNameChecking -PassThru
     if ($SelectRemote) {
         Write-JobsEnterChoiceText '打开 Git 远程地址' -ForegroundColor Green
-        Write-JobsEnterChoiceText '选择一个远端后在默认浏览器打开，不修改 Git 配置。' -ForegroundColor Green
-        do {
-            Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消。' -NoNewline -Question
-            $answer = [Console]::ReadLine()
-            if ($null -eq $answer) { return }
-        } until ($answer.Length -eq 0)
     }
     & $actionModule { param($Path, $Interactive) Invoke-JobsFeature -Target $Path -Interactive:$Interactive } $path $SelectRemote
 } catch {

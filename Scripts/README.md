@@ -22,7 +22,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：107（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：109（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本目录保留组合入口转发、通用模板同步，以及 [**Markdown**](https://markdown.cn) 目录过滤器的兼容入口。首次使用先看[仓库总说明](../README.md)，安装菜单优先运行 [JobsExplorerManager.exe](../管理面板/JobsExplorerManager.exe)，也可使用根目录的 `.cmd` 轻量入口，唤起同一 GUI 后立即结束启动脚本；各项右键功能的业务实现位于对应包的 `Scripts/Action.psm1`。
 
@@ -41,7 +41,7 @@
 
 安装、卸载、清理都按当前清单精确核对动作 ID。未知子项、大小写不符或已退役的 ID 会被拒绝。八个旧 Flutter 入口安装时转到统一包，并保留原有选择。旧包的卸载和清理保持独立。
 
-总清单位于 [Extensions.json](../Extensions.json)，登记 38 个现行安装包，面板展开为 194 项可选功能，其中 Flutter 55 项、大前端 52 项、编程语言 52 项（依据 [Get-JobsSelectableFeatures](../管理面板/Scripts/Catalog.psm1)，2026-12-21）；磁盘保留的八个旧 Flutter 包不再各占一项面板入口；[Flutter SDK 安装/切换包](<../【WindowsOS】Flutter SDK 安装／切换（FVM）/README.md>) 同样只由面板编排，其工具链体检、fzf 选版与项目绑定在本包终端内进行。包内的 `Extension.json` 声明功能身份与菜单信息；`PackageInstaller.psm1` 承担本包部署、注册、备份和回滚；`Invoke.ps1` 是已安装菜单的运行入口。[Git 拉取包](<../【WindowsOS】拉取 Git 到最新/README.md>) 同样独立处理上游拉取、改动快照与冲突恢复。[Flutter 第三方依赖提取包](<../【WindowsOS】提取 Flutter 第三方依赖/README.md>) 通过本包健康 Dart 读取锁文件与解析记录，输出父目录空行默认系统桌面，不安装工具或自动获取依赖。[Flutter打包 包](../【WindowsOS】Flutter打包/README.md) 也独立编译 Flutter 根目录专属菜单，在 CMD 用 fzf 选择 Android / iOS / HarmonyOS 及 APK / AAB / HAP / APP；OpenHarmony 核对已有 ohos 平台、适配 SDK 和 DevEco 工具链，不自动安装或创建平台，Windows 选择 iOS 时提前停止。统一包另外提供[打包鸿蒙（HAP + APP）](../【WindowsOS】Flutter开发相关辅助工具/README.md#鸿蒙-hap--app-打包)独立叶，点击后检查鸿蒙适配，固定项目 FVM 与 release，一次生成并验证两种非空产物。组合面板保持打开，隐藏后台按清单逐包执行，底部实时追加标准输出 / 错误并支持复制；日志区上沿的分隔条可上下拖动，调节结果在当前窗口保留；上下限为功能行、操作按钮和日志工具栏留出空间。日志正文右键可“复制”或“全选”，也支持 Ctrl+A / Ctrl+C；全选仅针对当前可见缓冲区，完整输出使用“复制全部日志”。单包失败后继续其它所选包；已完成的包保持结果，失败包由自己的安装器回滚。
+总清单位于 [Extensions.json](../Extensions.json)，登记 41 个现行安装包，面板展开为 197 项可选功能，其中 Flutter 55 项、大前端 52 项、编程语言 52 项（依据 [Get-JobsSelectableFeatures](../管理面板/Scripts/Catalog.psm1)，2026-12-22）；磁盘保留的八个旧 Flutter 包不再各占一项面板入口；[Flutter SDK 安装/切换包](<../【WindowsOS】Flutter SDK 安装／切换（FVM）/README.md>) 同样只由面板编排，其工具链体检、fzf 选版与项目绑定在本包终端内进行。包内的 `Extension.json` 声明功能身份与菜单信息；`PackageInstaller.psm1` 承担本包部署、注册、备份和回滚；`Invoke.ps1` 是已安装菜单的运行入口。[Git 拉取包](<../【WindowsOS】拉取 Git 到最新/README.md>) 同样独立处理上游拉取、改动快照与冲突恢复。[Flutter 第三方依赖提取包](<../【WindowsOS】提取 Flutter 第三方依赖/README.md>) 通过本包健康 Dart 读取锁文件与解析记录，输出父目录空行默认系统桌面，不安装工具或自动获取依赖。[Flutter打包 包](../【WindowsOS】Flutter打包/README.md) 也独立编译 Flutter 根目录专属菜单，在 CMD 用 fzf 选择 Android / iOS / HarmonyOS 及 APK / AAB / HAP / APP；OpenHarmony 核对已有 ohos 平台、适配 SDK 和 DevEco 工具链，不自动安装或创建平台，Windows 选择 iOS 时提前停止。统一包另外提供[打包鸿蒙（HAP + APP）](../【WindowsOS】Flutter开发相关辅助工具/README.md#鸿蒙-hap--app-打包)独立叶，点击后检查鸿蒙适配，固定项目 FVM 与 release，一次生成并验证两种非空产物。组合面板保持打开，隐藏后台按清单逐包执行，底部实时追加标准输出 / 错误并支持复制；日志区上沿的分隔条可上下拖动，调节结果在当前窗口保留；上下限为功能行、操作按钮和日志工具栏留出空间。日志正文右键可“复制”或“全选”，也支持 Ctrl+A / Ctrl+C；全选仅针对当前可见缓冲区，完整输出使用“复制全部日志”。单包失败后继续其它所选包；已完成的包保持结果，失败包由自己的安装器回滚。
 
 清单中的 `Folder` 保存一级中文目录名，`Id` 和 `Name` 继续标识安装身份。移动完整仓库时保留目录结构，重命名单个功能目录时同步核对清单、入口、测试和工作流。
 
@@ -53,7 +53,11 @@
 
 [仅push](<../【WindowsOS】仅push/README.md>) 以 `git-push` 独立注册目录和快捷方式菜单。本层有效工作树根才显示，查询和推送在单独的终端执行。
 
-`git-init`、`github-init-push` 和 `git-push` 由各自的 `Action.psm1` 处理[推送后的打开确认](../README.md#git-open-after-push)。仅推送成功且实际推送地址能安全转换为唯一仓库网页时，另按一次回车才打开默认浏览器。此选择只对本次有效。三个包在[同步清单](./Sync-PackageInfrastructure.ps1/README.md)中保留各自的 `Invoke.ps1`，回答这一提示后不再重复等待回车。
+[仅add](../【WindowsOS】仅add/README.md)、[add+commit](../【WindowsOS】add+commit/README.md) 和 [add+commit+push](../【WindowsOS】add+commit+push/README.md) 都从所选目录最近的工作树根执行 `git add -A -- .`。[commit+push](../【WindowsOS】commit+push/README.md) 保留原安装标识 `git-empty-commit-push`，仅提交当前暂存区。提交说明直接回车可留空，无暂存变更时允许空提交。两个提交并推送的操作会先检查目标，提交后另按回车才推送。优先使用上游，无上游时关联 `origin` 的同名分支。失败后回车仅重试推送。
+
+[打开 Git 远程地址](<../【WindowsOS】打开 Git 远程地址/README.md>) 和 [复制 Git 远程地址](<../【WindowsOS】复制 Git 远程地址/README.md>) 遇到没有远端的工作树时会打开终端。粘贴地址可写入 `origin`。留空再按回车确认后，可通过已登录的 `gh` 创建公开空仓，默认仓库名取工作树根的目录名。核对创建回执并写入地址后继续原操作，不执行提交或推送。
+
+`git-init`、`github-init-push`、`git-push`、`git-add-commit-push` 和 `git-empty-commit-push` 由各自的 `Action.psm1` 处理[推送后的打开确认](../README.md#git-open-after-push)。仅推送成功且实际推送地址能安全转换为唯一仓库网页时，另按一次回车才打开默认浏览器。此选择只对本次有效。五个包在[同步清单](./Sync-PackageInfrastructure.ps1/README.md)中保留各自的 `Invoke.ps1`，回答这一提示后不再重复等待回车。
 
 [打开 README.md](<../【WindowsOS】打开 README.md/README.md>) 用原生处理器核对文件夹直属的文档。清单标识为 `open-readme`，本包安装器和面板词库随包保留。
 
@@ -155,7 +159,7 @@ powershell.exe `
   -Write
 ```
 
-`-Write` 会覆盖上述六类中未声明合法白名单的副本，执行前先保存包内需要保留的修改。[Git 远程地址包](<../【WindowsOS】打开 Git 远程地址/README.md>)仅将 `Invoke.ps1` 登记为专用入口，保留 `-SelectRemote` 的多远端选择；同步器同时核对包 ID、名称及精确覆盖名单，其它模板仍须一致。同步完成后运行[仓库回归](../README.md#verification)，检查模板一致性及各包行为。
+`-Write` 会覆盖上述六类中未声明合法白名单的副本，执行前先保存包内需要保留的修改。打开和复制 Git 远程地址两个包只将 `Invoke.ps1` 登记为专用入口，通过 `-SelectRemote` 处理无远端时的终端引导，打开操作也保留多远端选择；同步器同时核对包 ID、名称及精确覆盖名单，其它模板仍须一致。同步完成后运行[仓库回归](../README.md#verification)，检查模板一致性及各包行为。
 
 ## 四、<span id="toc-maintenance">本地动态目录与远端折叠目录</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

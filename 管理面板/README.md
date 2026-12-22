@@ -19,7 +19,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：34（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：35（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+本次「🌿 Git操作」支持分别管理[➕ 仅add](../【WindowsOS】仅add/README.md)（`git-add`）、[📝 add+commit](../【WindowsOS】add+commit/README.md)（`git-add-commit`）、[🚀 add+commit+push](../【WindowsOS】add+commit+push/README.md)（`git-add-commit-push`）、[📤 commit+push](../【WindowsOS】commit+push/README.md)（`git-empty-commit-push`）。其中 `commit+push` 沿用旧标识。打开和复制 Git 远程地址支持在终端补齐 `origin` 或确认新建公开仓库。安装或卸载本身不执行 Git 操作。
 
 在 Windows 10 / 11 x64 上完整解压 `WindowsOS@Extension`，双击 [**JobsExplorerManager.exe**](./JobsExplorerManager.exe)。
 
@@ -31,7 +33,7 @@
 
 默认空选，确认后才执行勾选项。只预览请在本目录的 PowerShell 运行 `.\JobsExplorerManager.exe -Preview`。原有根目录 [.cmd](../【Windows】🧩管理资源管理器扩展.cmd) 和 [.vbs](../【Windows】🧩管理资源管理器扩展.vbs/【Windows】🧩管理资源管理器扩展.vbs) 在默认或仅预览时优先使用 EXE，缺少 EXE 或传入 `-Mode` 时保留原脚本入口。
 
-**双端管理面板**　点击截图查看原图。Windows 图为新版面板实拍，194 个安装项均已显示图标。
+**双端管理面板**　点击截图查看原图。Windows 图为新版面板实拍，197 个安装项均已显示图标。
 
 | 操作 | **macOS · Finder** | **Windows · 资源管理器** |
 | --- | --- | --- |
@@ -74,8 +76,8 @@ dotnet build -c Release --no-restore
 
 [启动与后台测试](../Tests/ManagementExecution.Tests.ps1/ManagementExecution.Tests.ps1) 使用隔离脚本验证 PE 图形子系统、进程内调用、预览和旧入口转发。[排序测试](../Tests/LanguageManagement.Tests.ps1/LanguageManagement.Tests.ps1) 包含七组按钮与顺序回归。已在 macOS 完成交叉构建和非原生测试。
 
-**新版面板复拍**　上方两张 Windows 图取自 Windows 11 ARM64 上的 Windows PowerShell 5.1 预览窗口。实测 194 个安装项均显示图标。1,240 × 900 时排成两列，760 × 740 时切换为一列。
+**新版面板复拍**　上方两张 Windows 图取自 Windows 11 ARM64 上的 Windows PowerShell 5.1 预览窗口。实测 197 个安装项均显示图标。1,240 × 900 时排成两列，760 × 740 时切换为一列。
 
-**Windows 实测**　使用新版脚本运行 `JobsExplorerManager.exe -Preview`，勾选「配置 Git 过滤器」并进入编辑后，漏斗图标仍在功能名称前。选择「完全退出」后，进程退出码为 0。偏好测试和选择面板测试分别通过 19,511 和 15,964 条断言。两次拍摄的三幅客户区图片逐字节一致。跨屏缩放、拖放持久化、托盘和注册表操作另行验证。
+**Windows 实测**　VMware Windows 11 ARM64 的 197 项版本通过 19,820 条面板偏好及截图断言、16,273 条安装选择断言。未注册资源管理器菜单。此前使用 194 项版本运行 `JobsExplorerManager.exe -Preview`，勾选「配置 Git 过滤器」并进入编辑后，漏斗图标仍在功能名称前。选择「完全退出」后，进程退出码为 0。当时两次拍摄的三幅客户区图片逐字节一致。跨屏缩放、拖放持久化、托盘和注册表操作另行验证。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

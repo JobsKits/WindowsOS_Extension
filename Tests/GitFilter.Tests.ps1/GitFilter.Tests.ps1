@@ -4,7 +4,7 @@
 # 只在临时目录运行发布副本，不安装菜单，不访问网络。
 
 [CmdletBinding()]
-param()
+param([string]$LegacyTool)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 # JOBS_SOURCE_LAYOUT_ROOT_V1：支持同名源码包及平铺的测试目录。
@@ -123,9 +123,32 @@ try {
     $local = [IO.File]::ReadAllText($doc)
     Assert-Filter ($local.Contains('[toc]') -and -not $local.Contains('<details>')) '检出还原本地目录'
     $tool = Join-Path $target '.jobs-markdown-toc/MarkdownToc.mjs'
-    [IO.File]::WriteAllText($tool, 'throw Error("unknown")')
-    Invoke-Configure $target -InputLine "`nYES`n" -Failure '现有转换工具|工具.*不同|版本不同'
-    Assert-Filter ([IO.File]::ReadAllText($tool) -ceq 'throw Error("unknown")') '保留未知工具'
+    $bundled = Join-Path $release 'Scripts/MarkdownToc/MarkdownToc.mjs'
+    $expected = (Get-FileHash -LiteralPath $bundled).Hash
+    $samples = @($bundled)
+    if ($LegacyTool) {
+        $legacy = (Get-Item -LiteralPath $LegacyTool).FullName
+        Assert-Filter ([IO.File]::ReadAllText($legacy).Replace("`r`n", "`n") -cne [IO.File]::ReadAllText($bundled).Replace("`r`n", "`n")) '请传入与随包版不同的已知旧版样本'
+        $samples += $legacy
+    }
+    $staged = @(Invoke-FixtureGit $target @('ls-files','--stage')) -join "`n"
+    foreach ($sample in $samples) {
+        $lf = [IO.File]::ReadAllText($sample).Replace("`r`n", "`n")
+        foreach ($eol in @("`n", "`r`n")) {
+            [IO.File]::WriteAllText($tool, $lf.Replace("`n", $eol))
+            Invoke-Configure $target -InputLine "`nYES`n"
+            Assert-Filter ((Get-FileHash -LiteralPath $tool).Hash -ceq $expected) 'LF 和 CRLF 的已知工具均更新为随包版本'
+            Assert-Filter (((Invoke-FixtureGit $target @('ls-files','--stage')) -join "`n") -ceq $staged) '升级不改变已暂存的 Markdown 及无关文件'
+        }
+    }
+    # 给已知脚本附加可观测的副作用，验证版本检查发生在执行之前。
+    $unknown = "import { writeFileSync } from 'node:fs'`nwriteFileSync('executed', 'yes')`n" + $lf
+    [IO.File]::WriteAllText($tool, $unknown)
+    $protected = $files + @($tool)
+    $snapshot = (Get-FileHash -LiteralPath $protected).Hash -join ','
+    Invoke-Configure $target -InputLine "`nYES`n" -Failure '无法识别现有转换工具.*SHA-256.*[0-9a-f]{64}'
+    Assert-Filter (-not [IO.File]::Exists((Join-Path $target 'executed'))) '不执行未知工具'
+    Assert-Filter (((Get-FileHash -LiteralPath $protected).Hash -join ',') -ceq $snapshot) '拒绝未知版本时保留工具、配置、清单、文档和索引'
     Write-Host "PASS GitFilter.Tests.ps1 ($checks assertions)"
 } finally {
     if ($module) { Remove-Module $module }

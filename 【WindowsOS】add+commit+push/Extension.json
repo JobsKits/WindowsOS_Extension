@@ -1,0 +1,13 @@
+{
+  "Id": "git-add-commit-push",
+  "Name": "JobsGitAddCommitPusher",
+  "Label": "🚀 add+commit+push",
+  "Description": "暂存整个工作树、提交并推送当前分支。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "Invoke.ps1",
+    "SelectionPanel.psm1"
+  ]
+}

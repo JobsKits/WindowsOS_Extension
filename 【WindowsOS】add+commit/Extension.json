@@ -1,0 +1,13 @@
+{
+  "Id": "git-add-commit",
+  "Name": "JobsGitAddCommitter",
+  "Label": "📝 add+commit",
+  "Description": "暂存整个工作树，输入提交说明后提交。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "Invoke.ps1",
+    "SelectionPanel.psm1"
+  ]
+}

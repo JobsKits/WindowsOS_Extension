@@ -523,7 +523,10 @@ Start-Sleep -Seconds 30
     Assert-Throws { Get-JobsGitRemote -Directory $repository } '多个远端无 origin 且无分支配置时停止'
     [void](Invoke-TestGit @('-C', $repository, 'remote', 'remove', 'upstream'))
     [void](Invoke-TestGit @('-C', $repository, 'remote', 'remove', 'another'))
-    Assert-Throws { Get-JobsGitRemote -Directory $repository } '无远端时停止'
+    function Start-JobsGitRemoteSelector { param($Directory) $script:missingTarget=$Directory }
+    $script:missingTarget = $null
+    [void](Get-JobsGitRemote -Directory $repository)
+    Assert-Equal $script:missingTarget $repository '无远端时转入终端补齐 origin'
     Assert-Throws { Get-JobsGitRemote -Directory $testRoot } '非 Git 工作树时停止'
     $bare = Join-Path $testRoot 'bare.git'
     [void](Invoke-TestGit @('init', '--bare', '-q', $bare))
@@ -538,6 +541,7 @@ Start-Sleep -Seconds 30
             $script:Selection = 'alpha'
             $script:SelectionCalls = 0
             function script:Start-Process { param($FilePath) $script:OpenedUrl = $FilePath }
+            function script:Confirm-JobsScriptStart { param($Lines) return $true }
             function script:Start-JobsGitRemoteSelector { param($Directory) $script:DispatchedDirectory = $Directory }
             function script:Select-JobsGitRemoteName { param($Git, $Directory, $Remotes) $script:SelectionCalls++; return $script:Selection }
         }
@@ -562,7 +566,8 @@ Start-Sleep -Seconds 30
         Assert-Equal ([IO.File]::ReadAllText((Join-Path $repository '.git/config'))) $configurationBefore '打开和取消均不改仓库配置'
         [void](Invoke-TestGit @('-C', $repository, 'remote', 'remove', 'alpha'))
         [void](Invoke-TestGit @('-C', $repository, 'remote', 'remove', 'origin'))
-        Assert-Throws { & $openerModule { param($Path) Invoke-JobsFeature -Target $Path } $repository } '打开功能无远端时停止'
+        & $openerModule { param($Path) $script:DispatchedDirectory = $null; Invoke-JobsFeature -Target $Path } $repository
+        Assert-Equal (& $openerModule { $script:DispatchedDirectory }) $repository '打开功能无远端时转交控制台'
     }
     finally { Remove-Module $openerModule }
 

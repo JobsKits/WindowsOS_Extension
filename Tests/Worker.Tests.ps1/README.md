@@ -19,7 +19,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：16（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[commit+push](../../【WindowsOS】commit+push/README.md) 允许提交暂存区。校验推送映射与重试目标，完整业务由 [Git 操作隔离回归](../GitOperations.Tests.ps1/README.md) 验证。
 
 Worker.Tests.ps1 WindowsOS@Extension
 

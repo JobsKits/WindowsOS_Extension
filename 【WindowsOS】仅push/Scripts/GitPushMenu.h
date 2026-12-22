@@ -5,6 +5,16 @@
 
 namespace JobsGitPusher {
 // 与提交回退处理器共用原生父菜单。两包可能以任意顺序收到 Explorer 回调。
+// 相邻处理器的加载顺序由 Explorer 决定，故按已显示子项排序。
+inline int GitOrder(const std::wstring& text) {
+    if (text.find(L"⬇") == 0) return 0;
+    if (text.find(L"➕") == 0) return 1;
+    if (text.find(L"📝") == 0) return 2;
+    if (text.find(L"🚀") == 0) return 3;
+    if (text.find(L"📤") == 0) return 4;
+    if (text.find(L"⏫") == 0) return 5;
+    return 6;
+}
 inline bool InsertPush(HMENU root, UINT position, UINT command, const std::wstring& title) {
     constexpr auto groupTitle = L"🌿 Git操作";
     const int count = GetMenuItemCount(root);
@@ -39,7 +49,7 @@ inline bool InsertPush(HMENU root, UINT position, UINT command, const std::wstri
             item.dwTypeData = caption;
             item.cch = 128;
             if (!GetMenuItemInfoW(group, index, TRUE, &item) || title == caption) return false;
-            if (std::wstring(caption) == L"⬇️ 拉取 Git 到最新") insertAt = static_cast<UINT>(index + 1);
+            if (GitOrder(caption) < GitOrder(title)) insertAt = static_cast<UINT>(index + 1);
         }
     }
     if (!InsertMenuW(group, insertAt, MF_BYPOSITION | MF_STRING, command, title.c_str()) ||

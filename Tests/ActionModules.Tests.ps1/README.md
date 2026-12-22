@@ -19,7 +19,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：16（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+Git 操作使用单包执行替身，核对目标转交及命名，读取和配置工具均不接触用户仓库。完整流程参见 [Git 操作测试](../GitOperations.Tests.ps1/README.md)。
 
 ActionModules.Tests.ps1 WindowsOS@Extension
 

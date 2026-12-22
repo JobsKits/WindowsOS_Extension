@@ -354,7 +354,7 @@ try {
     $packages = @(Get-JobsFeaturePackages -Root $root)
     $features = @(Get-JobsSelectableFeatures -Packages $packages)
     # 以可勾选的叶子项为准。新增项自动纳入，漏载整包不能缩减检查范围。
-    Assert-Panel ($features.Count -ge 194) ("安装项不应少于 194，实际 " + $features.Count)
+    Assert-Panel ($features.Count -ge 197) ("安装项不应少于 197，实际 " + $features.Count)
     $iconKinds = @{}
     foreach ($feature in $features) {
         $id = [string]$feature.Id
@@ -571,19 +571,29 @@ try {
     $readme = Join-Path $root '【WindowsOS】打开 README.md/Scripts/SelectionPanel.psm1'
     $mermaid = Join-Path $root '【WindowsOS】导出 Mermaid 图/Scripts/SelectionPanel.psm1'
     $copies = @((Join-Path $root '管理面板/Scripts/SelectionPanel.psm1'), $common) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { Test-Path -LiteralPath $_ })
+    # 同字节的面板只解析一次，避免小内存虚拟机在创建 WinForms 控件时耗尽内存。
+    $syntax = @{}
     foreach ($copy in $copies) {
         $source = if ($copy -in @($languageTools, $frontend, $mermaid, $readme, $gitInit, $ghCreate, $ghSync, $gitFilter, $gitPush)) { $main } else { $common }
-        Assert-Panel ((Get-FileHash -LiteralPath $copy).Hash -ceq (Get-FileHash -LiteralPath $source).Hash) '面板副本与对应的面板源码同字节'
+        $hash = (Get-FileHash -LiteralPath $copy).Hash
+        Assert-Panel ($hash -ceq (Get-FileHash -LiteralPath $source).Hash) '面板副本与对应的面板源码同字节'
         $bytes = [IO.File]::ReadAllBytes($copy)
         Assert-Panel ($bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) 'PowerShell5.1中文保留UTF8 BOM'
-        $errors = $null
-        $panelAst = [Management.Automation.Language.Parser]::ParseFile($copy, [ref]$null, [ref]$errors)
-        $controls = $panelAst.Find({
-            param($node)
-            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Initialize-JobsPanelSearchControls'
-        }, $true)
-        Assert-Panel ($null -ne $controls -and $controls.Extent.Text -match "-ReferencedAssemblies\s+@\([^)]*'Accessibility\.dll'") ("PowerShell 5.1 编译 ButtonBaseAccessibleObject 需要引用 Accessibility.dll · " + $copy)
-        Assert-Panel (@($errors).Count -eq 0) '所有面板副本语法通过'
+        if (-not $syntax.ContainsKey($hash)) {
+            $errors = $null
+            $panelAst = [Management.Automation.Language.Parser]::ParseFile($copy, [ref]$null, [ref]$errors)
+            $controls = $panelAst.Find({
+                param($node)
+                $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Initialize-JobsPanelSearchControls'
+            }, $true)
+            $syntax[$hash] = @{
+                Accessible = ($null -ne $controls -and $controls.Extent.Text -match "-ReferencedAssemblies\s+@\([^)]*'Accessibility\.dll'")
+                Valid = (@($errors).Count -eq 0)
+            }
+            $controls = $panelAst = $null
+        }
+        Assert-Panel $syntax[$hash].Accessible ("PowerShell 5.1 编译 ButtonBaseAccessibleObject 需要引用 Accessibility.dll · " + $copy)
+        Assert-Panel $syntax[$hash].Valid '所有面板副本语法通过'
     }
     if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
         Save-JobsPanelPreferences light zh-Hans -Path $path
@@ -607,6 +617,8 @@ try {
                 [void][IO.Directory]::CreateDirectory($target)
                 $preview.LogView.Text = '预览模式。勾选功能后可查看操作计划，不会更改右键菜单。'
                 $form = $preview.Form
+                # 预览只绘制客户区，避免高 DPI 时按屏幕偏移裁剪窗框越界。
+                $form.FormBorderStyle = 'None'
                 $form.Show()
                 [Windows.Forms.Application]::DoEvents()
                 $group = $preview.Groups[0]
@@ -630,19 +642,15 @@ try {
                     foreach ($id in $iconKinds.Keys) {
                         Assert-Panel ($preview.FeatureRows[$id].Icon.Visible) ("预览中图标被隐藏 " + $view.Name + " / $id")
                     }
-                    # 只导出窗体客户区，排除标题栏和窗框。保留 WinForms 自己的绘制结果。
-                    $frame = [Drawing.Bitmap]::new($form.Width, $form.Height)
+                    $size = $form.ClientSize
+                    Assert-Panel ($form.Size.Equals($size)) ("预览窗框与客户区尺寸不一致，窗体 {0}，客户区 {1}" -f $form.Size, $size)
+                    $image = [Drawing.Bitmap]::new($size.Width, $size.Height, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
                     try {
-                        $form.DrawToBitmap($frame, [Drawing.Rectangle]::new([Drawing.Point]::Empty, $form.Size))
-                        $origin = $form.PointToScreen([Drawing.Point]::Empty)
-                        $bounds = [Drawing.Rectangle]::new(($origin.X - $form.Left), ($origin.Y - $form.Top), $form.ClientSize.Width, $form.ClientSize.Height)
-                        $image = $frame.Clone($bounds, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
-                        try {
-                            $file = Join-Path $target ($view.Name + '.png')
-                            $image.Save($file, [Drawing.Imaging.ImageFormat]::Png)
-                            Assert-Panel ((Get-Item -LiteralPath $file).Length -gt 0) '窗口截图已写入'
-                        } finally { $image.Dispose() }
-                    } finally { $frame.Dispose() }
+                        $form.DrawToBitmap($image, $form.ClientRectangle)
+                        $file = Join-Path $target ($view.Name + '.png')
+                        $image.Save($file, [Drawing.Imaging.ImageFormat]::Png)
+                        Assert-Panel ((Get-Item -LiteralPath $file).Length -gt 0) '窗口截图已写入'
+                    } finally { $image.Dispose() }
                 }
                 $group.Edit.PerformClick()
                 Assert-Panel (-not $group.Editing -and $first.Checked -and $first.Visible) '完成后恢复原先勾选'

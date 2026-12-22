@@ -305,12 +305,13 @@ $project = Split-Path -Parent ${script:JobsLayoutWorkerTestsRoot}
 Import-Module (Join-Path $project '【WindowsOS】更新代码地图（.codegraph）/Scripts/Common.psm1') -Force -DisableNameChecking
 $worker = Join-Path $project '【WindowsOS】更新代码地图（.codegraph）/Scripts/Action.psm1'
 . (Resolve-JobsScriptLayoutPath (Join-Path $project '【WindowsOS】Flutter 安装依赖（pub get）/Scripts/SdkDownloadOutput.ps1'))
-foreach ($folder in @('【WindowsOS】Flutter 安装依赖（pub get）', '【WindowsOS】更新代码地图（.codegraph）', '【WindowsOS】空白 Commit 并 Push')) {
+foreach ($folder in @('【WindowsOS】Flutter 安装依赖（pub get）', '【WindowsOS】更新代码地图（.codegraph）', '【WindowsOS】commit+push')) {
     $tokens = $null
     $errors = $null
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project ($folder + '/Scripts/Action.psm1')), [ref]$tokens, [ref]$errors)
     if ($errors) { throw ($errors | Out-String) }
     foreach ($definition in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+        if ($folder -eq '【WindowsOS】commit+push' -and $definition.Name -notin @('Get-JobsGitPushPlan','Get-JobsGitConfig','Assert-JobsGitPushPlan','Invoke-JobsLivePush')) { continue }
         if ($definition.Name -ne 'Invoke-JobsFeature') { . ([scriptblock]::Create($definition.Extent.Text)) }
     }
 }
@@ -590,10 +591,10 @@ try {
         [void](Invoke-TestGit @('update-ref', 'refs/remotes/origin/main', 'HEAD'))
         $plan = Get-JobsGitPushPlan $script:git $script:repository
         Assert-True ($plan.Branch -eq 'main' -and $plan.Remote -eq 'origin' -and $plan.Ref -eq 'refs/heads/main') '只映射当前已有 upstream 分支'
-        [void](Assert-JobsGitIndexEmpty $script:git $script:repository)
+
         [IO.File]::WriteAllText((Join-Path $script:repository 'staged.txt'), 'preserve')
         [void](Invoke-TestGit @('add', '--', 'staged.txt'))
-        Assert-Throws { Assert-JobsGitIndexEmpty $script:git $script:repository } '暂存区非空时阻止空白提交'
+        Assert-True ((Get-JobsGitPushPlan $script:git $script:repository).Remote -ceq 'origin') '暂存区非空允许按原计划推送'
         Assert-True ((Invoke-TestGit @('diff', '--cached', '--name-only')) -eq 'staged.txt') '检查不改变暂存内容'
         [void](Invoke-TestGit @('config', 'branch.main.pushRemote', 'other'))
         Assert-Throws { Get-JobsGitPushPlan $script:git $script:repository } 'pushRemote 冲突时停止'
@@ -659,50 +660,19 @@ try {
             Assert-True (-not [IO.File]::Exists($marker)) '损坏 schema 在运行 status 前被拦截'
         } else { Write-Host '跳过 SQLite 集成测试：Node 不支持 node:sqlite。' }
     } else { Write-Host '跳过 SQLite 集成测试：缺少 Node。' }
-    $savedFunctions = @{}
-    foreach ($name in @('Find-JobsExecutable', 'Get-JobsGitPushPlan', 'Assert-JobsGitIndexEmpty', 'Invoke-JobsCheckedProcess', 'Read-Host')) {
-        $command = Get-Command $name
-        $savedFunctions[$name] = if ($command.CommandType -eq 'Function') { $command.ScriptBlock } else { $null }
+    # 内容、空提交和真实本地推送由 GitOperations.Tests.ps1 覆盖。此处核对重试只传递原计划。
+    $script:attempts = 0
+    function Invoke-JobsPushAttempt {
+        param($Git,$Directory,$Ref,$Commit,$Plan)
+        $script:attempts++
+        Assert-True ($Commit -ceq 'captured' -and $Ref -ceq 'refs/heads/main') '推送使用原提交和目标引用'
+        Assert-True ($Plan.Url -ceq 'https://example.invalid/captured.git') '推送保留原确认地址'
+        if ($script:attempts -eq 1) { return '模拟超时' }
     }
-    $savedEnvironment = @{}
-    foreach ($name in @('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE')) {
-        $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
-    }
-    try {
-        function Find-JobsExecutable { param([string]$Name, [string[]]$Candidates) return 'mock-git.exe' }
-        function Assert-JobsGitIndexEmpty { param([string]$Git, [string]$Directory) }
-        function Read-Host { param([string]$Prompt) return 'YES' }
-        function Get-JobsGitPushPlan {
-            param([string]$Git, [string]$Directory)
-            return @{ Branch = 'main'; Remote = 'origin'; Ref = 'refs/heads/main'; Url = 'https://example.invalid/captured.git' }
-        }
-        $script:capturedCommit = '1111111111111111111111111111111111111111'
-        $script:pushedArguments = @()
-        function Invoke-JobsCheckedProcess {
-            param([string]$Executable, [string[]]$Arguments, [string]$Directory, [int]$TimeoutSeconds = 30, [switch]$Quiet)
-            $output = ''
-            if ($Arguments[0] -eq 'rev-parse') {
-                switch ($Arguments[1]) {
-                    '--is-inside-work-tree' { $output = 'true' }
-                    '--git-path' { $output = Join-Path $script:root ('mock-state-' + $Arguments[2]) }
-                    'HEAD^{tree}' { $output = 'unchanged-tree' }
-                    'HEAD' { $output = $script:capturedCommit }
-                }
-            }
-            if ($Arguments[0] -eq 'push') { $script:pushedArguments = $Arguments }
-            return [pscustomobject]@{ ExitCode = 0; StdOut = $output; StdErr = '' }
-        }
-        Invoke-JobsGitAction $script:root 6>$null
-        Assert-True ($script:pushedArguments[-1] -eq ($script:capturedCommit + ':refs/heads/main')) '推送固定已核验 Commit，后续 HEAD 变化不会带走新提交'
-        Assert-True ($script:pushedArguments[-2] -eq 'https://example.invalid/captured.git') '推送使用确认时捕获的唯一 URL'
-        Assert-True ('--no-follow-tags' -in $script:pushedArguments -and '--recurse-submodules=no' -in $script:pushedArguments) '单分支推送不附带 tags 或子仓推送'
-    } finally {
-        foreach ($name in $savedFunctions.Keys) {
-            if ($savedFunctions[$name]) { Set-Item -LiteralPath ('Function:' + $name) -Value $savedFunctions[$name] }
-            else { Remove-Item -LiteralPath ('Function:' + $name) -ErrorAction SilentlyContinue }
-        }
-        foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], 'Process') }
-    }
+    function Request-JobsGitRetry { param($Action,$Failure) }
+    $script:validations = 0
+    Invoke-JobsLivePush 'git' $script:root 'refs/heads/main' 'captured' @{Url='https://example.invalid/captured.git'} { $script:validations++ }
+    Assert-True ($script:attempts -eq 2 -and $script:validations -eq 2) '每次重试重新核验方案'
     Write-Host ("独立终端功能验证通过：{0} 项断言。仅使用临时仓库；未访问网络或执行业务安装、建图、提交、推送。" -f $script:assertions)
 } finally {
     Remove-Item -LiteralPath $script:root -Recurse -Force -ErrorAction SilentlyContinue

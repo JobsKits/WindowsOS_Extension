@@ -15,6 +15,11 @@ MAINTENANCE_INDEX（菜单与安装的唯一维护入口）
 - 仅创建GitHub远程仓库：github-create -> JobsGitHubCreator。在当前账号创建公开空仓，不改动所选目录。
 - 创建GitHub仓库并同步：github-init-push -> JobsGitHubInitializer。创建公开仓库和本地首次提交，确认后推送。
 - 配置 Git 过滤器：git-filter -> JobsGitFilter。普通文件夹预置工具，工作树根只启用本仓设置，不暂存。
+- 🌿 Git操作 → ➕ 仅add：git-add -> JobsGitAdder。暂存整个工作树的变更，遵守 Git 忽略规则。
+- 🌿 Git操作 → 📝 add+commit：git-add-commit -> JobsGitAddCommitter。暂存整个工作树，输入提交说明后提交。
+- 🌿 Git操作 → 🚀 add+commit+push：git-add-commit-push -> JobsGitAddCommitPusher。暂存整个工作树、提交并推送当前分支。
+- 🌿 Git操作 → 📤 commit+push：git-empty-commit-push -> JobsGitEmptyCommitPusher。只提交暂存区并推送，说明留空可创建空提交。
+- 打开与复制 Git 远程地址：未配置时转入终端，粘贴地址或确认创建 GitHub 公开空仓后写入 origin。
 - 🌿 Git操作 → ⏫ 仅push：git-push -> JobsGitPusher。仅工作树根目录，读取 origin 的分支后推送同名本地分支。
 - 打开 README.md：open-readme -> JobsReadmeOpener。原生菜单核对单个文件夹或目录背景的直属 README.md，直接交给系统默认应用。
 - 查看文件：file-content-viewer -> JobsFileContentViewer；ContextMenu.cpp + FileViewerTarget.h 仅单个普通文件，Invoke.ps1 的可见控制台 -> Action.psm1 -> FileViewer.ps1 的阈值/编码确认与固定块只读输出。

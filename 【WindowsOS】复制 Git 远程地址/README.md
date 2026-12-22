@@ -28,9 +28,26 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：63（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：75（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 **右键功能：复制 Git 远程地址。** 找到所选文件或目录所属的 [**Git**](https://git-scm.com/) 工作树，把原始 remote 地址写入剪贴板。
+
+目标已初始化但没有远端时，本包自动打开终端。粘贴 `https://github.com/org/demo.git` 或 `git@github.com:org/demo.git` 后回车，核对当前工作树仍未配置远端后写入 `origin`，随后把远端原始地址写入剪贴板。已有远端的处理方式不变。
+
+地址为空时，终端询问是否创建 [**GitHub**](https://github.com/) 公开空仓库。输入其他内容取消。按回车同意后，使用已登录的 [**GitHub CLI**](https://cli.github.com/) 账号，仓库名默认取当前工作树根目录名，回车使用默认值或手填其他名称。创建后核对可见性及仓库地址，确认无误才写回。本项不提交、不推送、不覆盖已有远端。按 `Ctrl+C` 可中止，已完成的操作保留。
+
+```mermaid
+flowchart TD
+    A["解析工作树"] --> B{"已有远端"}
+    B -->|有| C["把远端原始地址写入剪贴板"]
+    B -->|无| D["在终端粘贴地址"]
+    D -->|地址有效| E["复查后写入并核对 origin"]
+    D -->|直接回车| F{"创建 GitHub 公开仓库"}
+    F -->|其他输入| G["取消"]
+    F -->|回车| H["确认账号和仓库名，创建并核验公开空仓"]
+    H --> E
+    E --> C
+```
 
 **最低支持系统：Windows 10 64 位（x64）。** 这是当前最低支持目标；具体最低 build 尚未锁定，完整实机兼容性仍待验证。最低基线不等于所有功能已经实测通过。
 
@@ -99,7 +116,7 @@
 | 在 `Manage.cmd` 选择“卸载” | 仅移除本包菜单，保留其他包。 |
 
 - 通过 Git 自身解析普通仓库、子模块、`.git` 指针文件、linked worktree 和上级工作树。
-- 优先当前分支关联 remote，其次 `origin`，最后只接受唯一 remote；缺少或有歧义时停止。
+- 优先当前分支关联 remote，其次 `origin`，最后只接受唯一 remote；没有远端时启动终端，有歧义时停止。
 - 保留 SSH 协议、`.git` 后缀以及原始 remote 内容；不会转换成网页地址。原始地址可能带凭据，不应粘贴到公开位置，也不把它原样写入日志。
 
 ## <span id="jobs-toc-heading-10" data-jobs-toc="v2">四、目录与状态 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->

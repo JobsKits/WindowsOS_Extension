@@ -30,7 +30,7 @@
 | [ContextMenu.cpp](./ContextMenu.cpp)、[GitFilterTarget.h](./GitFilterTarget.h) 与 [ShortcutTarget.h](./ShortcutTarget.h) | 解析真实单选目标，排除 Git 元数据目录。点击时比较卷序列号和目录索引，拒绝已替换的目录 |
 | [GitFilterRuntime.h](./GitFilterRuntime.h) | 核对 DLL 路径和当前用户登记，按管理面板语言偏好选择菜单标题 |
 | [Invoke.ps1](./Invoke.ps1/README.md)、[Action.psm1](./Action.psm1) 与 [Common.psm1](./Common.psm1) | 在独立终端复检启用状态和目录，先只读探测。已有配置须输入大写 `YES` 确认覆盖，复核目标后预置或启用过滤器 |
-| [MarkdownToc](./MarkdownToc/README.md) | [PrepareMarkdownToc.mjs](./MarkdownToc/PrepareMarkdownToc.mjs) 调用随包 [MarkdownToc.mjs](./MarkdownToc/MarkdownToc.mjs)，处理清单、精确属性及工作区校验 |
+| [MarkdownToc](./MarkdownToc/README.md) | [PrepareMarkdownToc.mjs](./MarkdownToc/PrepareMarkdownToc.mjs) 将 CRLF 统一为 LF 后比对已有工具内容和已知旧版的 SHA-256。未知版本原样保留，已识别版本更新为随包 [MarkdownToc.mjs](./MarkdownToc/MarkdownToc.mjs)，再处理清单、精确属性及工作区校验 |
 
 菜单标识 `git-filter`，COM 类标识 `{98304B0B-3E8D-4386-B3CB-389163BB8ACB}`。已卸载或已被新版本替换的 DLL 会停止响应。
 

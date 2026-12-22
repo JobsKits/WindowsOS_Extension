@@ -249,7 +249,7 @@ $main = Join-Path $root '管理面板/Scripts/Installer.psm1'
 $common = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
 $custom = @('【WindowsOS】编程语言开发辅助工具', '【WindowsOS】前端开发相关辅助工具', '【WindowsOS】导出 Mermaid 图', '【WindowsOS】打开 README.md', '【WindowsOS】新建Git本地仓并同步', '【WindowsOS】仅创建GitHub远程仓库', '【WindowsOS】创建GitHub仓库并同步', '【WindowsOS】配置 Git 过滤器', '【WindowsOS】仅push')
 $copies = @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*')
-Assert-Tray ($copies.Count -eq 47) '覆盖全部在用与兼容源码目录'
+Assert-Tray ($copies.Count -eq 50) '覆盖全部在用与兼容源码目录'
 Assert-Tray ((Get-FileHash -LiteralPath (Join-Path $root '管理面板/Scripts/SelectionPanel.psm1')).Hash -ceq (Get-FileHash -LiteralPath $common).Hash) '公共面板模板一致'
 foreach ($package in $copies) {
     $source = if ($package.Name -in $custom) { $main } else { $common }

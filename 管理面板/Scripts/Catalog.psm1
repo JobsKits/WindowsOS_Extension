@@ -11,7 +11,7 @@ function Get-JobsFeaturePackages {
     $seen = @{}
     foreach ($entry in $entries) {
         if ($entry.Id -isnot [string] -or $entry.Id -cnotmatch '^[a-z][a-z0-9-]+\z' -or $entry.Name -isnot [string] -or $entry.Name -cnotmatch '^Jobs[A-Za-z0-9]+\z') { throw '组合清单包含不合法的包名或标识。' }
-        if ($entry.Folder -isnot [string] -or $entry.Folder -cnotmatch '^【WindowsOS】[\p{L}\p{N} （）／.…-]+(?<![ .])\z') { throw '源码目录必须是带平台前缀的单个目录名。' }
+        if ($entry.Folder -isnot [string] -or $entry.Folder -cnotmatch '^【WindowsOS】[\p{L}\p{N} （）／.…+-]+(?<![ .])\z') { throw '源码目录必须是带平台前缀的单个目录名。' }
         if ($seen.ContainsKey($entry.Folder) -or $seen.ContainsKey($entry.Id) -or $seen.ContainsKey($entry.Name)) { throw '组合清单中的源码目录、包名和标识必须唯一。' }
         $seen[$entry.Id] = $true
         $seen[$entry.Name] = $true

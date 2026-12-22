@@ -29,7 +29,7 @@
 
 Windows 11 可先选「显示更多选项」。程序只查询 `origin` 的实时远程分支。选中哪个分支，就推送同名的本地分支并设置上游。
 
-「仅push」与「Git 提交回退」共用一个「🌿 Git操作」分组。Windows 的「拉取 Git 到最新」仍是独立菜单，位置由资源管理器决定。
+「仅add」「add+commit」「add+commit+push」「commit+push」「仅push」与「Git 提交回退」共用一个「🌿 Git操作」分组。Windows 的「拉取 Git 到最新」仍是独立菜单，位置由资源管理器决定。
 
 | 所选目标 | 右键菜单 |
 | --- | --- |

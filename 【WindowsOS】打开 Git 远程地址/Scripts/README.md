@@ -20,7 +20,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：30（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：31（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+没有配置远端时，隐藏入口会重新打开可见的 PowerShell，通过 `-SelectRemote` 复核工作树，接受粘贴地址或确认创建公开仓库。写入 `origin` 后继续在默认浏览器打开仓库网页。参见[功能流程](../README.md)。
 
 负责“打开 Git 远程地址。”的业务与独立包安装基础设施。用户使用上一级 Manage.cmd 的安装 / 更新或卸载面板，运行条件与菜单对象见 [功能 README](../README.md)。
 
@@ -29,7 +31,7 @@
 | 文件 | 实际职责 |
 | --- | --- |
 | [Action.psm1](./Action.psm1) | 一个 remote 直接打开，多个 remote 转交可见 PowerShell 后用 fzf 选择；候选地址脱敏，取消和失败不打开浏览器。 |
-| [Invoke.ps1](./Invoke.ps1/Invoke.ps1) | 菜单动作调度，读取本包目标并调用 Action；`-SelectRemote` 仅供本包多远端交互承接，重新校验安装状态及工作树。 |
+| [Invoke.ps1](./Invoke.ps1/Invoke.ps1) | 菜单动作调度，读取本包目标并调用 Action；`-SelectRemote` 供本包补齐远端或选择远端使用，重新校验安装状态及工作树。 |
 | [Manage.ps1](./Manage.ps1/Manage.ps1) | 默认 `-Mode Manage` 打开本包安装 / 更新与卸载面板；默认空选，点击操作按钮后在 GUI 隐藏后台执行，不需要终端二次确认。 |
 | [PackageInstaller.psm1](./PackageInstaller.psm1) | 声明校验、独立版本复制 / 哈希、菜单快照、状态提交与失败回滚。 |
 | [Common.psm1](./Common.psm1) | 本包路径、目标、外部进程、日志与公共辅助；导入不运行业务。 |

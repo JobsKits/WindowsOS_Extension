@@ -28,9 +28,26 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：68（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：80（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 **右键功能：打开 Git 远程地址。** 找到所选文件或目录所属的 [**Git**](https://git-scm.com/) 工作树，通过系统默认浏览器打开对应远程仓库网页。
+
+目标已初始化但没有远端时，本包自动打开终端。粘贴 `https://github.com/org/demo.git` 或 `git@github.com:org/demo.git` 后回车，核对当前工作树仍未配置远端后写入 `origin`，随后在默认浏览器打开仓库网页。已有远端的处理方式不变。
+
+地址为空时，终端询问是否创建 [**GitHub**](https://github.com/) 公开空仓库。输入其他内容取消。按回车同意后，使用已登录的 [**GitHub CLI**](https://cli.github.com/) 账号，仓库名默认取当前工作树根目录名，回车使用默认值或手填其他名称。创建后核对可见性及仓库地址，确认无误才写回。本项不提交、不推送、不覆盖已有远端。按 `Ctrl+C` 可中止，已完成的操作保留。
+
+```mermaid
+flowchart TD
+    A["解析工作树"] --> B{"已有远端"}
+    B -->|有| C["在默认浏览器打开仓库网页"]
+    B -->|无| D["在终端粘贴地址"]
+    D -->|地址有效| E["复查后写入并核对 origin"]
+    D -->|直接回车| F{"创建 GitHub 公开仓库"}
+    F -->|其他输入| G["取消"]
+    F -->|回车| H["确认账号和仓库名，创建并核验公开空仓"]
+    H --> E
+    E --> C
+```
 
 **最低支持系统：Windows 10 64 位（x64）。** 这是当前最低支持目标；具体最低 build 尚未锁定，完整实机兼容性仍待验证。最低基线不等于所有功能已经实测通过。
 
@@ -103,7 +120,7 @@
 - 通过 Git 自身解析普通仓库、子模块、`.git` 指针文件、linked worktree 和上级工作树。
 - 无 remote 时明确停止；一个 remote 直接打开，多个 remote 按空回车后进入 fzf，不因当前分支跟踪关系或 `origin` 名称跳过选择。
 - fzf 列表显示远端名与脱敏后的网页地址，取消项默认高亮；取消、无匹配、空选、选择器失败或返回列表外内容都不打开任何远端。不同 remote 即使指向同一地址也分别列出，每个 remote 沿用第一条配置 URL。
-- 只有多远端才启动可见的本包 PowerShell 选择窗口，选择成功或取消后自动关闭；依赖缺失或错误时显示原因并等待回车关闭，不修改仓库、远端或全局配置。
+- 无远端或多远端时启动可见的本包 PowerShell 选择窗口，选择成功或取消后自动关闭；依赖缺失或错误时显示原因并等待回车关闭，不修改仓库、远端或全局配置。
 - 浏览器转换移除凭据，拒绝本地路径和非网络协议；复制原始地址由独立的 `JobsGitRemoteCopier` 包提供。
 
 ## <span id="jobs-toc-heading-10" data-jobs-toc="v2">四、目录与状态 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
@@ -131,7 +148,7 @@
 
 ## <span id="jobs-toc-heading-11" data-jobs-toc="v2">五、排查与验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-不能打开时，先确认目标位于 Git 工作树、至少配置一个 remote 且所选项为网络仓库地址；多个 remote 时还须确认 fzf 可正常运行。需要登录的仓库仍由浏览器处理登录。
+不能打开时，先确认目标位于 Git 工作树、已选择或补齐可用的网络仓库地址；多个 remote 时还须确认 fzf 可正常运行。需要登录的仓库仍由浏览器处理登录。
 
 菜单未出现时，重新右键并检查 Windows 11 经典菜单入口，再查看本包安装日志。其他包的菜单状态与日志无需改动。
 

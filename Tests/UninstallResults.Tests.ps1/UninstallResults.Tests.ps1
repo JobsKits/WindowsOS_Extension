@@ -418,7 +418,7 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     foreach ($entry in (Get-Content -LiteralPath (Join-Path $root 'Extensions.json') -Raw -Encoding UTF8 | ConvertFrom-Json)) {
         $packageIds[$entry.Folder] = $entry.Id
     }
-    $fullPanels = @('frontend-tools','language-tools','git-init','github-create','github-init-push','git-filter','git-push','open-readme','mermaid-export')
+    $fullPanels = @('frontend-tools','language-tools','git-init','github-create','github-init-push','git-filter','git-push','git-add','git-add-commit','git-add-commit-push','git-empty-commit-push','open-readme','mermaid-export')
     $folders = @((Get-Item -LiteralPath $root)) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*')
     foreach ($folder in $folders) {
         $packageId = $packageIds[$folder.Name]

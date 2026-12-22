@@ -526,7 +526,7 @@ try {
                     param($Executable, $Arguments, $Directory, [switch]$VisibleConsole)
                     $script:Captured = @{ Executable = $Executable; Arguments = @($Arguments); Directory = $Directory }
                 }
-                function script:Get-JobsGitRemote { param($Directory) return 'git@example.com:Jobs/Repo.git' }
+                function script:Get-JobsGitRemote { param($Directory,[switch]$Interactive) return 'git@example.com:Jobs/Repo.git' }
                 function script:Find-JobsExecutable { param($Name, $Candidates) return 'terminal.exe' }
                 function script:Get-JobsVSCode { return 'code.exe' }
                 function script:Get-JobsAndroidStudio { return 'studio.exe' }
@@ -549,6 +549,13 @@ try {
                 function script:Invoke-JobsBuildCleanAction { param($Directory) $script:Captured = $Directory }
                 function script:Invoke-JobsFlutterAction { param($Directory) $script:Captured = $Directory }
                 function script:Invoke-JobsCodeGraphAction { param($Directory) $script:Captured = $Directory }
+                function script:Invoke-JobsFilterTool {
+                    param($Step,$Directory)
+                    if ($Step -eq 'probe') { return 'new' }
+                    if ($Step -ne 'configure') { throw '未知 Git 过滤器步骤。' }
+                    $script:Captured = $Directory
+                    return '已模拟过滤器配置。'
+                }
                 function script:Invoke-JobsGitAction { param($Directory) $script:Captured = $Directory }
                 function script:Invoke-JobsProxyConfiguratorAction { param($Directory) $script:Captured = $Directory }
                 function script:Show-JobsCommandShortcutDialog { param($Target) $script:Captured = $Target }

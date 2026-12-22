@@ -1,0 +1,4 @@
+LIBRARY JobsGitAddCommitterContextMenu
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

@@ -310,6 +310,10 @@ function Assert-Architecture {
 }
 $gitMenuClasses = @{
     'git-init' = '{9CCA7BD0-BC53-4706-BD4F-FB759E7B3931}'
+    'git-add' = '{1A5AE438-B3DC-4705-85BA-FB84F36592F3}'
+    'git-add-commit' = '{B8E5E669-C36A-46D5-9C81-34211DBD667C}'
+    'git-add-commit-push' = '{908B2EF2-19D6-4358-850D-AB59DDB9A849}'
+    'git-empty-commit-push' = '{B0CC5CD8-9F3D-4FB8-A3F0-CC70F15703EE}'
     'git-push' = '{F47ACC41-A0E6-4719-9888-AE53295815E2}'
     'github-create' = '{D9F76485-F5AB-49A2-8965-0608B32CE5D9}'
     'github-init-push' = '{488D2312-788E-4521-8A19-9E45933249C7}'
@@ -537,7 +541,16 @@ try {
             Assert-Architecture ($failureMessage -match '43$') '前端动作的路径、类别、操作和退出状态可从发布入口透传'
         }
         if ($gitMenuClasses.ContainsKey($package.Id)) {
-            if ($package.Id -ceq 'git-push') {
+            $writeActions = @{
+                'git-add' = 'JobsGitAdder|➕ 仅add'
+                'git-add-commit' = 'JobsGitAddCommitter|📝 add+commit'
+                'git-add-commit-push' = 'JobsGitAddCommitPusher|🚀 add+commit+push'
+                'git-empty-commit-push' = 'JobsGitEmptyCommitPusher|📤 commit+push'
+            }
+            if ($writeActions.ContainsKey($package.Id)) {
+                Assert-Architecture (($package.Name + '|' + $package.Label) -ceq $writeActions[$package.Id]) ($package.Id + ' 独立标识与标题')
+                $headers = @('GitPushTarget.h','GitPushRuntime.h','GitRepository.h','GitPushMenu.h')
+            } elseif ($package.Id -ceq 'git-push') {
                 Assert-Architecture ($package.Name -ceq 'JobsGitPusher' -and $package.Label -ceq '⏫ 仅push') '推送独立标识与标题'
                 $headers = @('GitPushTarget.h','GitPushRuntime.h','GitRepository.h','GitPushMenu.h')
             } elseif ($package.Id -ceq 'git-filter') {

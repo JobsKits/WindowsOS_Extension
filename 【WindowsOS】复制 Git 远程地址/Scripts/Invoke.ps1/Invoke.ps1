@@ -1,7 +1,7 @@
 ﻿# Invoke.ps1 | WindowsOS@Extension 单功能运行入口
 # Created by Jobs on 2026年10月18日，星期日.
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$Target, [string]$ContextMenuTitle)
+param([Parameter(Mandatory = $true)][string]$Target, [switch]$SelectRemote)
 # JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
 $script:JobsLayoutInvokeRoot = $(if ([IO.Path]::GetFileName($PSScriptRoot) -ceq 'Invoke.ps1') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot })
 
@@ -265,13 +265,6 @@ try {
     if ($MyInvocation.InvocationName -ne '.') {
         $__jobsTerminalStyleState = New-JobsTerminalStyleState
         Start-JobsTerminalStyle $__jobsTerminalStyleState -TextOnly
-        # 探测异常时仍保留宿主明确支持的 ANSI 展示能力。
-        if ($null -ne $__jobsTerminalStyleState -and $Host.UI.PSObject.Properties['SupportsVirtualTerminal'] -and $Host.UI.SupportsVirtualTerminal) {
-            if ($__jobsTerminalStyleState -is [Collections.IDictionary] -or $__jobsTerminalStyleState.Fallback) {
-                Stop-JobsTerminalStyle $__jobsTerminalStyleState
-                $__jobsTerminalStyleState = $null
-            }
-        }
     }
 # BEGIN JOBS_TERMINAL_STYLE_ORIGINAL_BODY
 function Test-JobsEnterChoiceColor {
@@ -441,7 +434,7 @@ try {
     Import-Module (Join-Path ${script:JobsLayoutInvokeRoot} 'Common.psm1') -DisableNameChecking
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw '本扩展只支持 Windows。' }
     $manifest = Get-Content -LiteralPath (Join-Path (Split-Path -Parent ${script:JobsLayoutInvokeRoot}) 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    $console = [bool]$manifest.Console
+    $console = [bool]$manifest.Console -or $SelectRemote
     $settings = Get-Content -LiteralPath (Join-Path (Get-JobsInstallRoot) 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($settings.Version -ne 2 -or $settings.Id -cne $manifest.Id -or $settings.Enabled -ne $true) {
         throw '此功能尚未安装或已经卸载，请重新打开右键菜单。'
@@ -452,13 +445,10 @@ try {
     }
     # 只载入本包业务；没有 Action 分发开关，也没有其它功能的运行依赖。
     $actionModule = Import-Module (Join-Path ${script:JobsLayoutInvokeRoot} 'Action.psm1') -DisableNameChecking -PassThru
-    $previousTitle = $env:JOBS_CONTEXT_MENU_TITLE
-    try {
-        if ($PSBoundParameters.ContainsKey('ContextMenuTitle')) { $env:JOBS_CONTEXT_MENU_TITLE = $ContextMenuTitle }
-        & $actionModule { param($Path) Invoke-JobsFeature -Target $Path } $path
-    } finally {
-        $env:JOBS_CONTEXT_MENU_TITLE = $previousTitle
+    if ($SelectRemote) {
+        Write-JobsEnterChoiceText '复制 Git 远程地址' -ForegroundColor Green
     }
+    & $actionModule { param($Path, $Interactive) Invoke-JobsFeature -Target $Path -Interactive:$Interactive } $path $SelectRemote
 } catch {
     $exitCode = 1
     $message = $_.Exception.Message
@@ -471,7 +461,7 @@ try {
         [void][System.Windows.Forms.MessageBox]::Show($safe, 'Jobs Windows 右键扩展')
     } else { Write-Error $safe -ErrorAction Continue }
 } finally {
-    if ($console) { [void](Read-JobsEnterChoiceHost '按回车关闭此窗口') }
+    if ($console -and (-not $SelectRemote -or $exitCode -ne 0)) { [void](Read-JobsEnterChoiceHost '按回车关闭此窗口') }
 }
 exit $exitCode
 

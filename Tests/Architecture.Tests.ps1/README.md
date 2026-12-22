@@ -19,7 +19,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：21（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+本次「🌿 Git操作」支持分别管理[➕ 仅add](../../【WindowsOS】仅add/README.md)（`git-add`）、[📝 add+commit](../../【WindowsOS】add+commit/README.md)（`git-add-commit`）、[🚀 add+commit+push](../../【WindowsOS】add+commit+push/README.md)（`git-add-commit-push`）、[📤 commit+push](../../【WindowsOS】commit+push/README.md)（`git-empty-commit-push`）。其中 `commit+push` 沿用旧标识。打开和复制 Git 远程地址支持在终端补齐 `origin` 或确认新建公开仓库。安装或卸载本身不执行 Git 操作。
 
 本包保存真正脚本 [Architecture.Tests.ps1](./Architecture.Tests.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 

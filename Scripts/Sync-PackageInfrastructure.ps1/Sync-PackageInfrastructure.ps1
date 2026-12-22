@@ -319,7 +319,7 @@ foreach ($relative in @('管理面板/Scripts/SelectionPanel.psm1')) {
 foreach ($package in $packages) {
     if ($package.Name -notmatch '^Jobs[A-Za-z0-9]+$') { throw '包名不合法。' }
     $folderName = $package.Folder
-    if ($folderName -isnot [string] -or $folderName -cnotmatch '^【WindowsOS】[\p{L}\p{N} （）／.…-]+(?<![ .])\z' -or $registeredPackageFolders.ContainsKey($folderName)) { throw '源码目录不合法或重复。' }
+    if ($folderName -isnot [string] -or $folderName -cnotmatch '^【WindowsOS】[\p{L}\p{N} （）／.…+-]+(?<![ .])\z' -or $registeredPackageFolders.ContainsKey($folderName)) { throw '源码目录不合法或重复。' }
     $registeredPackageFolders[$folderName] = $true
     $packageRoot = Join-Path $root $folderName
     $manifest = Get-Content -LiteralPath (Join-Path $packageRoot 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -342,8 +342,12 @@ foreach ($package in $packages) {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '开发环境更新只覆盖桌面安装器和运行入口。' }
         } elseif (($package.Id -ceq 'git-init' -and $package.Name -ceq 'JobsGitInitializer') -or
                   ($package.Id -ceq 'github-init-push' -and $package.Name -ceq 'JobsGitHubInitializer') -or
+                  ($package.Id -ceq 'git-add' -and $package.Name -ceq 'JobsGitAdder') -or
+                  ($package.Id -ceq 'git-add-commit' -and $package.Name -ceq 'JobsGitAddCommitter') -or
+                  ($package.Id -ceq 'git-add-commit-push' -and $package.Name -ceq 'JobsGitAddCommitPusher') -or
+                  ($package.Id -ceq 'git-empty-commit-push' -and $package.Name -ceq 'JobsGitEmptyCommitPusher') -or
                   ($package.Id -ceq 'git-push' -and $package.Name -ceq 'JobsGitPusher')) {
-            if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1') { throw '带推送的 Git 菜单只覆盖原生安装器、终端确认入口和面板词库。' }
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1') { throw '这些 Git 操作包只覆盖原生安装器、终端确认入口和面板词库。' }
         } elseif ($package.Id -ceq 'git-filter' -and $package.Name -ceq 'JobsGitFilter') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,SelectionPanel.psm1') { throw '「配置 Git 过滤器」只覆盖原生菜单安装器和面板词库。' }
         } elseif ($package.Id -ceq 'github-create' -and $package.Name -ceq 'JobsGitHubCreator') {
@@ -354,8 +358,9 @@ foreach ($package in $packages) {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1') { throw 'Mermaid 只覆盖菜单安装、桌面与文档入口和面板词库。' }
         } elseif ($package.Id -ceq 'file-volumes' -and $package.Name -ceq 'JobsFileVolumes') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '分卷包只覆盖原生安装器及精确选择清单入口。' }
-        } elseif ($package.Id -ceq 'open-git-remote' -and $package.Name -ceq 'JobsGitRemoteOpener') {
-            if ($manifest.Id -cne $package.Id -or $manifest.Name -cne $package.Name -or $overrides.Count -ne 1 -or $overrides[0] -cne 'Invoke.ps1') { throw 'Git 远程地址包只允许本包多远端选择 Invoke.ps1 入口。' }
+        } elseif (($package.Id -ceq 'open-git-remote' -and $package.Name -ceq 'JobsGitRemoteOpener') -or
+                  ($package.Id -ceq 'copy-git-remote' -and $package.Name -ceq 'JobsGitRemoteCopier')) {
+            if ($manifest.Id -cne $package.Id -or $manifest.Name -cne $package.Name -or $overrides.Count -ne 1 -or $overrides[0] -cne 'Invoke.ps1') { throw 'Git 远程地址包只允许本包交互式 Invoke.ps1 入口。' }
         } elseif ($overrides.Count -ne 1 -or $overrides[0] -cne 'PackageInstaller.psm1') { throw '基础设施覆盖白名单只允许 PackageInstaller.psm1。' }
     }
     foreach ($name in @('Common.psm1', 'Invoke.ps1', 'Manage.ps1', 'PackageInstaller.psm1', 'SelectionPanel.psm1', 'ManagementWorker.ps1')) {

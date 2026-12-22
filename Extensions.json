@@ -130,14 +130,29 @@
     "Folder": "【WindowsOS】配置 Git 过滤器"
   },
   {
-    "Id": "git-empty-commit-push",
-    "Name": "JobsGitEmptyCommitPusher",
-    "Folder": "【WindowsOS】空白 Commit 并 Push"
-  },
-  {
     "Id": "git-pull-latest",
     "Name": "JobsGitPuller",
     "Folder": "【WindowsOS】拉取 Git 到最新"
+  },
+  {
+    "Id": "git-add",
+    "Name": "JobsGitAdder",
+    "Folder": "【WindowsOS】仅add"
+  },
+  {
+    "Id": "git-add-commit",
+    "Name": "JobsGitAddCommitter",
+    "Folder": "【WindowsOS】add+commit"
+  },
+  {
+    "Id": "git-add-commit-push",
+    "Name": "JobsGitAddCommitPusher",
+    "Folder": "【WindowsOS】add+commit+push"
+  },
+  {
+    "Id": "git-empty-commit-push",
+    "Name": "JobsGitEmptyCommitPusher",
+    "Folder": "【WindowsOS】commit+push"
   },
   {
     "Id": "git-push",
