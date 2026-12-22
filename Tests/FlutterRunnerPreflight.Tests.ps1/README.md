@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：13（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 以临时工程、SDK 文件和假工具验证独立及聚合运行器，并核对项目配置不再进入应用启动流程。不联网、不安装 SDK、不创建真实设备、不注册菜单或运行用户工程。
 
 ## 一、<span id="usage">运行与覆盖</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

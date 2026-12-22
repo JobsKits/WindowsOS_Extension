@@ -15,56 +15,24 @@
 - [三、安装与卸载入口](#jobs-toc-heading-4)
   - [安装 / 更新： Manage.cmd](#jobs-toc-heading-5)
   - [卸载： Manage.cmd](#jobs-toc-heading-6)
-- [四、文件、日志与恢复](#jobs-toc-heading-7)
-- [五、验证边界与依据](#jobs-toc-heading-8)
+  - [3.3、兼容性与运行依赖](#%E5%85%BC%E5%AE%B9%E6%80%A7%E4%B8%8E%E8%BF%90%E8%A1%8C%E4%BE%9D%E8%B5%96)
+  - [3.4、管理面板与选择操作](#%E7%AE%A1%E7%90%86%E9%9D%A2%E6%9D%BF%E4%B8%8E%E9%80%89%E6%8B%A9%E6%93%8D%E4%BD%9C)
+  - [3.5、部署位置与停止安装](#%E9%83%A8%E7%BD%B2%E4%BD%8D%E7%BD%AE%E4%B8%8E%E5%81%9C%E6%AD%A2%E5%AE%89%E8%A3%85)
+- [四、文件、日志与恢复](#jobs-toc-heading-10)
+- [五、验证边界与依据](#jobs-toc-heading-11)
 
 </details>
 <!-- jobs-toc:end -->
 
 ---
 
-> 当前 `Manage.cmd` 转交同级 [JobsFlutterTools](../【WindowsOS】Flutter开发相关辅助工具/README.md) 安装统一菜单，不能只复制本旧目录新装；`Manage.cmd` 保留旧功能卸载。下文的原生 / 静态菜单实现、状态路径与业务命令是保留源码的说明，当前新安装以统一包及项目 FVM 为准。原“Flutter项目体检”在统一菜单称为“原生Flutter项目体检”。
-
-**管理操作：** 本目录以 `Manage.cmd` 为轻量启动入口，只唤起 GUI 后结束本次脚本；先在面板选择安装 / 更新或卸载。在面板确认安装 / 更新或卸载后立即执行，无二次终端确认。任务开始前关闭或取消面板不会启动操作；卸载保留日志、备份、运行文件和工具。
-
 ## 🔥 <span id="前言">前言</span>
 
-**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。选择版本、补装工具和绑定工程分别按后续提示确认。
+> 当前总行数：87（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+**右键功能：Flutter SDK 安装/切换（FVM）。**
 
 **最低支持系统：Windows 10 64 位（x64）。** 这是当前最低支持目标；具体最低 build 尚未锁定，完整实机兼容性仍待验证。最低基线不等于所有功能已经实测通过。
-
-**右键功能：Flutter SDK 安装/切换（FVM）。** 对目标文件夹做 [**Flutter**](https://flutter.dev/) 项目校验，在可见的终端里体检工具链、查询官方历史及最新版本，通过 [**fzf**](https://github.com/junegunn/fzf) 单选后，为当前工程安装或切换指定的 [**FVM**](https://fvm.app/) Flutter SDK 版本。
-
-**本目录 [`Manage.cmd`](./Manage.cmd) 需要同级完整 `JobsFlutterTools`，并转交统一菜单安装；单独复制旧目录不能新装。可直接复制统一包独立交付。[`Manage.cmd`](./Manage.cmd) 只卸载本旧功能。** 以下保留的 FVM 引导业务不需要现成 Flutter / Dart，当前统一入口另外受其项目 FVM 门禁约束。
-
-| 操作 | 实际行为 |
-| --- | --- |
-| 右键 Flutter 项目文件夹 → Flutter SDK 安装/切换（FVM） | 严格检查同层 `pubspec.yaml` 的 `dependencies.flutter.sdk: flutter`，然后进入终端。 |
-| 选择尚未缓存的具体版本 | 确认并备份后，通过 FVM 下载、初始化并绑定该 SDK。 |
-| 选择已经初始化的缓存版本 | 通过 FVM 切换当前项目，不重复安装 SDK。 |
-| 官方版本源不可用 | 仅列出已经初始化的本机 SDK，标注“离线（最新未知）”；无可用缓存则停止。 |
-| fzf 中按 Esc 或 Ctrl+C | 取消，项目配置不写入；此前经单独确认安装的工具会保留。 |
-| 最终确认移到明确执行项后回车 | 先备份，再为当前项目安装或切换已选版本，并复核实际 SDK。 |
-| 右键普通目录、仅有 `flutter_test` 或描述文字的目录 | 终端立即拒绝，尚未调用工具体检、安装或 SDK 下载。 |
-
-静态注册表菜单无法在弹出时解析项目文件，所以目录菜单可能显示在普通文件夹中；**只有通过运行时项目门禁的目录才会继续。Windows 11 请打开“显示更多选项”或按 `Shift+F10`。**
-
-**系统兼容性：** 当前目标为 [**Windows**](https://www.microsoft.com/windows) 10 / 11 图形桌面，要求系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 5.1 Desktop、.NET 与 STA；各系统版本和架构仍待实机验收，未锁定统一最低 build。XP / Vista / Windows 8 不支持当前入口；Windows 7 SP1 / 8.1 即使安装 [**WMF 5.1**](https://www.microsoft.com/en-us/download/details.aspx?id=54616)（要求 .NET Framework 4.5+），也只满足部分运行时前提；本包及当前原生菜单安装不在这两个旧系统的支持范围。Windows 11 使用“显示更多选项”或 `Shift+F10`；x86 / ARM64 均未获全功能实机兼容保证。
-
-**当前入口与依赖：** `Manage.cmd` 转交同级 `JobsFlutterTools` 的统一菜单安装；只复制这个旧目录不能完成新安装，需保留同级完整 `JobsFlutterTools`，或直接复制统一包。`Manage.cmd` 仍用于移除本旧功能。统一包安装需要已有 C++ 桌面工作负载、MSVC / Windows SDK 与系统 .NET Framework C# 编译器；各 SDK / IDE / 生成器的实际系统要求另行满足，旧系统上菜单能显示不能证明业务可运行。
-
-
-**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
-
-**管理面板关闭：** 空闲关闭时选择退到系统托盘或完全退出，默认回车为托盘、Esc 保留原窗；安装／卸载／构建清理进行中关闭直接后台，不询问、不终止任务。完工仍驻留，从托盘双击或“显示管理面板”恢复同一窗口；忙碌时不能完全退出。
-
-**整行选择：** 点击复选框、图标、功能文字、普通状态区或该功能行空白，仅切换该项一次，保留原 Tab／Space 复选框操作及勾选事件。任务执行中及不可用项禁止切换；失败日志链接和独立按钮优先执行自身动作，不连带勾选。组标题拖动、分组按钮和组尾空白不算功能行；移动、离开、滚动或触控滑动会取消本次点击候选，不接管原生滚动。选择本身不执行安装、卸载或清理，原默认空选、主题／语言切换保留勾选及持久化规则不变。
-
-**两种部署路线：** 源码管理面板默认使用“默认程序安装位置”，运行文件仍位于 `%LOCALAPPDATA%\Jobs\WindowsExtension\extensions\<功能ID>`。也可切换到“本地临时构建目录”，运行文件位于 `<功能包>\work\WindowsExtension\extensions\<功能ID>`；移走或清除该运行目录会使菜单失效。已部署副本的管理入口固定到自身真实路线，切换路线请从源码管理入口操作。菜单命令与 `deployment.json` 按当前路线定位配置，不依赖面板环境变量；提交失败恢复两侧状态。
-
-**构建产物清理：** 安装位置选择、显示中的自动清理复选框与红色“🧹 清除构建产物”按钮排在同一行，垂直居中、间隔统一。英文或窄窗空间不足时，该行可水平滚动，文字保持完整，不拆成两行。仅默认安装位置路线显示默认关闭的“安装成功后清除此轮构建产物”和红底白字的“🧹 清除构建产物”独立按钮。自动清理仅处理本次成功安装产生的编译 GUID 子目录；独立按钮按当前选择清理本包 `work\JobsExtensionBuild` 专用编译工作区，不需要重新安装。临时路线隐藏清理控件。清理验证运行文件、标记与路径边界并持有事务锁，保留已经安装的 `.exe`、`.dll`、`.cmd`、`.ps1`、配置和注册表；自动清理失败明确显示“安装成功，清理失败”，独立清理失败正常报错。
-
-**停止安装：** 安装进行中原按钮变为“停止安装”。点击只写停止请求，等待当前包事务完整结束，再把后续包标记为“未执行”；不强杀安装器、编译进程或资源管理器，未执行项不计失败或完成百分比。完成后可在同一面板继续清理、重试或关闭。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、前提与工具链</span><!-- jobs-toc:heading-end -->
 
@@ -86,6 +54,26 @@ FVM 独立包来自官方 [`btwld/fvm` release](https://github.com/btwld/fvm/rel
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、选择、安装与切换</span><!-- jobs-toc:heading-end -->
 
+**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。选择版本、补装工具和绑定工程分别按后续提示确认。
+
+
+
+对目标文件夹做 [**Flutter**](https://flutter.dev/) 项目校验，在可见的终端里体检工具链、查询官方历史及最新版本，通过 [**fzf**](https://github.com/junegunn/fzf) 单选后，为当前工程安装或切换指定的 [**FVM**](https://fvm.app/) Flutter SDK 版本。
+
+**本目录 [`Manage.cmd`](./Manage.cmd) 需要同级完整 `JobsFlutterTools`，并转交统一菜单安装；单独复制旧目录不能新装。可直接复制统一包独立交付。[`Manage.cmd`](./Manage.cmd) 只卸载本旧功能。** 以下保留的 FVM 引导业务不需要现成 Flutter / Dart，当前统一入口另外受其项目 FVM 门禁约束。
+
+| 操作 | 实际行为 |
+| --- | --- |
+| 右键 Flutter 项目文件夹 → Flutter SDK 安装/切换（FVM） | 严格检查同层 `pubspec.yaml` 的 `dependencies.flutter.sdk: flutter`，然后进入终端。 |
+| 选择尚未缓存的具体版本 | 确认并备份后，通过 FVM 下载、初始化并绑定该 SDK。 |
+| 选择已经初始化的缓存版本 | 通过 FVM 切换当前项目，不重复安装 SDK。 |
+| 官方版本源不可用 | 仅列出已经初始化的本机 SDK，标注“离线（最新未知）”；无可用缓存则停止。 |
+| fzf 中按 Esc 或 Ctrl+C | 取消，项目配置不写入；此前经单独确认安装的工具会保留。 |
+| 最终确认移到明确执行项后回车 | 先备份，再为当前项目安装或切换已选版本，并复核实际 SDK。 |
+| 右键普通目录、仅有 `flutter_test` 或描述文字的目录 | 终端立即拒绝，尚未调用工具体检、安装或 SDK 下载。 |
+
+静态注册表菜单无法在弹出时解析项目文件，所以目录菜单可能显示在普通文件夹中；**只有通过运行时项目门禁的目录才会继续。Windows 11 请打开“显示更多选项”或按 `Shift+F10`。**
+
 - 仅检查所选文件夹本层的 `pubspec.yaml`，不递归扫描，也不向父目录借用工程条件。不要求先有 `lib/` 或本机 Flutter SDK，便于已有 Flutter 包和新拉取工程接入。
 - 支持常见 block 映射、`flutter: {sdk: flutter}`、`dependencies: {flutter: {sdk: flutter}}`、引用键值和尾注释。注释、描述标量、`dev_dependencies.flutter_test`、嵌套伪装及重复关键键不计入。YAML 别名、标签或多行 flow 写法无法可靠解释时安全停止，提示先改成常见 block 写法。
 - 查询 Flutter 官方 [`releases_windows.json`](https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json)，展示 stable / beta / dev 的具体历史版本、发布日期、各渠道最新版本、当前 `.fvmrc` 绑定及缓存是否就绪；master 浮动分支不列为具体版本。
@@ -101,6 +89,10 @@ SDK 下载由 FVM 执行，其来源服从已有 FVM 配置。终端会显示实
 IDE 的 Flutter SDK 路径应设置为项目内 `.fvm/flutter_sdk`。普通 `flutter` 命令仍按系统 PATH 选择 SDK；后续使用 `fvm flutter ...`。建议把 `.fvmrc` 纳入版本管理，并确认 `.fvm/` 已忽略；脚本不会执行 Git 暂存、提交或推送。
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、安装与卸载入口</span><!-- jobs-toc:heading-end -->
+
+> 当前 `Manage.cmd` 转交同级 [JobsFlutterTools](../【WindowsOS】Flutter开发相关辅助工具/README.md) 安装统一菜单，不能只复制本旧目录新装；`Manage.cmd` 保留旧功能卸载。下文的原生 / 静态菜单实现、状态路径与业务命令是保留源码的说明，当前新安装以统一包及项目 FVM 为准。原“Flutter项目体检”在统一菜单称为“原生Flutter项目体检”。
+
+**管理操作：** 本目录以 `Manage.cmd` 为轻量启动入口，只唤起 GUI 后结束本次脚本；先在面板选择安装 / 更新或卸载。在面板确认安装 / 更新或卸载后立即执行，无二次终端确认。任务开始前关闭或取消面板不会启动操作；卸载保留日志、备份、运行文件和工具。
 
 ### <span id="jobs-toc-heading-5" data-jobs-toc="v2">安装 / 更新： [Manage.cmd](./Manage.cmd)</span><!-- jobs-toc:heading-end -->
 
@@ -121,7 +113,29 @@ IDE 的 Flutter SDK 路径应设置为项目内 `.fvm/flutter_sdk`。普通 `flu
 
 注册范围为当前用户 `HKCU\Software\Classes` 下 Directory、Directory\Background、Drive 的 `shell\Jobs.WindowsExtension.flutter-version-manager`，不写 HKLM；单选运行，多选批处理不在支持范围内。`.cmd` 中 `-ExecutionPolicy Bypass` 仅作用于当前进程；企业策略仍然有效。
 
-## <span id="jobs-toc-heading-7" data-jobs-toc="v2">四、文件、日志与恢复</span><!-- jobs-toc:heading-end -->
+### 3.3、<span id="兼容性与运行依赖">兼容性与运行依赖</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**系统兼容性：** 当前目标为 [**Windows**](https://www.microsoft.com/windows) 10 / 11 图形桌面，要求系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 5.1 Desktop、.NET 与 STA；各系统版本和架构仍待实机验收，未锁定统一最低 build。XP / Vista / Windows 8 不支持当前入口；Windows 7 SP1 / 8.1 即使安装 [**WMF 5.1**](https://www.microsoft.com/en-us/download/details.aspx?id=54616)（要求 .NET Framework 4.5+），也只满足部分运行时前提；本包及当前原生菜单安装不在这两个旧系统的支持范围。Windows 11 使用“显示更多选项”或 `Shift+F10`；x86 / ARM64 均未获全功能实机兼容保证。
+
+**当前入口与依赖：** `Manage.cmd` 转交同级 `JobsFlutterTools` 的统一菜单安装；只复制这个旧目录不能完成新安装，需保留同级完整 `JobsFlutterTools`，或直接复制统一包。`Manage.cmd` 仍用于移除本旧功能。统一包安装需要已有 C++ 桌面工作负载、MSVC / Windows SDK 与系统 .NET Framework C# 编译器；各 SDK / IDE / 生成器的实际系统要求另行满足，旧系统上菜单能显示不能证明业务可运行。
+
+### 3.4、<span id="管理面板与选择操作">管理面板与选择操作</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `管理面板/Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
+
+**管理面板关闭：** 空闲关闭时选择退到系统托盘或完全退出，默认回车为托盘、Esc 保留原窗；安装／卸载／构建清理进行中关闭直接后台，不询问、不终止任务。完工仍驻留，从托盘双击或“显示管理面板”恢复同一窗口；忙碌时不能完全退出。
+
+**整行选择：** 点击复选框、图标、功能文字、普通状态区或该功能行空白，仅切换该项一次，保留原 Tab／Space 复选框操作及勾选事件。任务执行中及不可用项禁止切换；失败日志链接和独立按钮优先执行自身动作，不连带勾选。组标题拖动、分组按钮和组尾空白不算功能行；移动、离开、滚动或触控滑动会取消本次点击候选，不接管原生滚动。选择本身不执行安装、卸载或清理，原默认空选、主题／语言切换保留勾选及持久化规则不变。
+
+### 3.5、<span id="部署位置与停止安装">部署位置与停止安装</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**两种部署路线：** 源码管理面板默认使用“默认程序安装位置”，运行文件仍位于 `%LOCALAPPDATA%\Jobs\WindowsExtension\extensions\<功能ID>`。也可切换到“本地临时构建目录”，运行文件位于 `<功能包>\work\WindowsExtension\extensions\<功能ID>`；移走或清除该运行目录会使菜单失效。已部署副本的管理入口固定到自身真实路线，切换路线请从源码管理入口操作。菜单命令与 `deployment.json` 按当前路线定位配置，不依赖面板环境变量；提交失败恢复两侧状态。
+
+**构建产物清理：** 安装位置选择、显示中的自动清理复选框与红色“🧹 清除构建产物”按钮排在同一行，垂直居中、间隔统一。英文或窄窗空间不足时，该行可水平滚动，文字保持完整，不拆成两行。仅默认安装位置路线显示默认关闭的“安装成功后清除此轮构建产物”和红底白字的“🧹 清除构建产物”独立按钮。自动清理仅处理本次成功安装产生的编译 GUID 子目录；独立按钮按当前选择清理本包 `work\JobsExtensionBuild` 专用编译工作区，不需要重新安装。临时路线隐藏清理控件。清理验证运行文件、标记与路径边界并持有事务锁，保留已经安装的 `.exe`、`.dll`、`.cmd`、`.ps1`、配置和注册表；自动清理失败明确显示“安装成功，清理失败”，独立清理失败正常报错。
+
+**停止安装：** 安装进行中原按钮变为“停止安装”。点击只写停止请求，等待当前包事务完整结束，再把后续包标记为“未执行”；不强杀安装器、编译进程或资源管理器，未执行项不计失败或完成百分比。完成后可在同一面板继续清理、重试或关闭。
+
+## <span id="jobs-toc-heading-10" data-jobs-toc="v2">四、文件、日志与恢复</span><!-- jobs-toc:heading-end -->
 
 ```text
 【WindowsOS】Flutter SDK 安装／切换（FVM）/
@@ -143,7 +157,7 @@ IDE 的 Flutter SDK 路径应设置为项目内 `.fvm/flutter_sdk`。普通 `flu
 
 目标及祖先目录、`.fvm/`、`.vscode/` 必须是普通目录，配置必须是普通文件；拒绝这些位置的符号链接、目录联接或其他重解析路径。`.fvm/` 内既有 SDK 链接属于正常 FVM 结构，只记录目标，不跟随备份。
 
-## <span id="jobs-toc-heading-8" data-jobs-toc="v2">五、验证边界与依据</span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-11" data-jobs-toc="v2">五、验证边界与依据</span><!-- jobs-toc:heading-end -->
 
 仓库 [`FlutterVersionMgr.Tests.ps1`](../Tests/FlutterVersionMgr.Tests.ps1/FlutterVersionMgr.Tests.ps1) 使用临时文件和受控工具夹具，覆盖项目识别、历史 / 最新标识、离线缓存、取消不写项目、原有配置保留、精确备份、父项目保护及切换后的版本复核。配套架构回归将本包独立复制后检查安装内容和注册命令，全部测试不安装真实工具或 SDK。
 

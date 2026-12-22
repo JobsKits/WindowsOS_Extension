@@ -1,6 +1,6 @@
 // ContextMenu.cpp | JobsAndroidSimulatorRepairer
 // Created by Jobs on 2026年10月22日，星期四.
-// 原生桥接只识别系统桌面背景；ADB / PowerShell 不进入 Explorer 进程。
+// 原生桥接识别桌面背景和单选项目目录；ADB / PowerShell 不进入 Explorer 进程。
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -15,6 +15,7 @@
 #include <string>
 #include "DesktopScope.h"
 #include "DesktopMenuOrder.h"
+#include "SimulatorProject.h"
 
 const CLSID CLSID_JobsAndroidSimulatorRepairer = {0xa6d8dce0,0xb691,0x4cc9,{0xa3,0xc5,0xf0,0x2b,0x8b,0xc7,0x04,0xe5}};
 static HMODULE moduleHandle;
@@ -42,6 +43,10 @@ static std::wstring Quote(const std::wstring& value) {
 class Menu final : public IShellExtInit, public IContextMenu {
     std::atomic<ULONG> references;
     std::wstring target;
+    std::wstring project;
+    bool Allowed() const {
+        return IsDesktop(target) && (project.empty() || JobsSimulator::Matches(project, JobsFrontend::Kind::Android));
+    }
 public:
     Menu() : references(1) { ++objects; }
     ~Menu() { --objects; }
@@ -58,10 +63,13 @@ public:
     ULONG STDMETHODCALLTYPE Release() override { ULONG count = --references; if (!count) delete this; return count; }
     HRESULT STDMETHODCALLTYPE Initialize(PCIDLIST_ABSOLUTE folder, IDataObject* selection, HKEY) override {
         target.clear();
-        // DesktopBackground handler also receives selected items on some shell versions.
-        // Both Explorer's selection state and the exact known Desktop path must agree.
-        if (selection) return S_OK;
-        if (folder && !ILIsEmpty(folder)) {
+        project.clear();
+        if (selection) {
+            project = JobsSimulator::SelectedPath(selection);
+            if (project.empty()) return S_OK;
+        }
+        // 工程只决定显示范围。模拟器工具使用原桌面入口，不在项目目录运行命令。
+        if (!selection && folder && !ILIsEmpty(folder)) {
             std::vector<wchar_t> path(32768);
             if (SHGetPathFromIDListEx(folder, path.data(), static_cast<DWORD>(path.size()), GPFIDL_DEFAULT)) target.assign(path.data());
         } else {
@@ -74,12 +82,15 @@ public:
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE QueryContextMenu(HMENU menu, UINT position, UINT first, UINT last, UINT flags) override {
-        if ((flags & CMF_DEFAULTONLY) || first > last || !IsDesktop(target)) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
-        if (!JobsDesktopMenuOrder::Insert(menu, position, first, JobsDesktopMenuOrder::Rank::RepairAndroid, L"🩺 Android 模拟器检测与修复")) return HRESULT_FROM_WIN32(GetLastError());
+        if ((flags & CMF_DEFAULTONLY) || first > last || !Allowed()) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
+        const auto action = JobsDesktopMenuOrder::Rank::RepairAndroid;
+        const auto rank = project.empty() ? action : JobsSimulator::ProjectRank(action);
+        const auto title = project.empty() ? L"🩺 Android 模拟器检测与修复" : L"🩺 Android模拟器检测与修复";
+        if (!JobsDesktopMenuOrder::Insert(menu, position, first, rank, title)) return HRESULT_FROM_WIN32(GetLastError());
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 1);
     }
     HRESULT STDMETHODCALLTYPE InvokeCommand(CMINVOKECOMMANDINFO* info) override {
-        if (!info || HIWORD(info->lpVerb) || LOWORD(info->lpVerb) != 0 || !IsDesktop(target)) return E_INVALIDARG;
+        if (!info || HIWORD(info->lpVerb) || LOWORD(info->lpVerb) != 0 || !Allowed()) return E_INVALIDARG;
         wchar_t modulePath[32768];
         if (!GetModuleFileNameW(moduleHandle, modulePath, 32768)) return E_FAIL;
         std::wstring folder(modulePath);

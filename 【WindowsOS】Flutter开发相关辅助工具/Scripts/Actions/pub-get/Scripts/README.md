@@ -19,13 +19,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：23（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 统一 Flutter 菜单中“Flutter pub get”的自包含业务核心，功能范围和菜单显示条件见 [统一包说明](../../../../README.md)。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、文件与能力 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 | 文件 | 职责 |
 | --- | --- |
-| [Action.psm1](./Action.psm1) | 将菜单动作交给 ProjectSetup 的依赖入口，保留独立项目 FVM 执行函数。 |
+| [Action.psm1](./Action.psm1) | 提供 `Get-JobsPubPlan` 和 `Invoke-JobsPubPlan`，与统一入口共用同一份工程内清单和命令顺序。 |
 | [Common.psm1](./Common.psm1) | 本模块随包运行路径、目标、进程调用和日志辅助。 |
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、调用、依赖与参数 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
@@ -34,7 +36,7 @@
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、副作用、日志与验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-支持颜色的终端以绿色显示计划。直接回车继续，输入文字或空格会再次等待，Ctrl+C 或 EOF 停止。依赖获取可能联网并更新 `pubspec.lock` 和 `.dart_tool`。
+支持颜色的终端以绿色显示计划、Dart 版本与成功结果，以黄色显示正在执行的命令和解析、下载进度，以红色显示失败项及含失败项的汇总。首屏空回车继续，Ctrl+C 或 EOF 停止。根目录的 `pubspec.lock` 在准备 SDK 和拉取前单独询问。空回车保留，输入任意字符（含空格）再回车删除。没有锁文件时继续，目标变化或为链接时停止。后续依赖解析仍可能更新锁文件。各单元共用根工程 SDK，依次执行 `flutter pub upgrade --no-example` 和 `flutter pub get --no-example`。按现有约束选择最新兼容版本，保留 `pubspec.yaml` 中的版本声明，可能联网并更新各自的 `pubspec.lock` 与 `.dart_tool`。升级失败则跳过该单元的拉取并继续下一项，最终汇总并返回失败。取消立即停止。
 
 业务输出、临时会话、配置快照及产物按该 Action 与统一包说明保存，实际日志位置由终端显示。项目路径作为数据传递，先校验目标再执行；取消不自动进入其它动作。本文按源码静态核对，未操作真实 SDK、项目、模拟器、菜单或注册表。
 

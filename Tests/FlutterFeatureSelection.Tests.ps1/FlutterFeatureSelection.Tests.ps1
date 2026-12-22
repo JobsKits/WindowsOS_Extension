@@ -274,17 +274,17 @@ function Assert-Throws([scriptblock]$Body, [string]$Message) {
     try { & $Body | Out-Null } catch { $failed = $true }
     Assert $failed $Message
 }
-Import-Module (Join-Path $root 'Scripts/Catalog.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $root '管理面板/Scripts/Catalog.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/FeatureActions.psm1') -Force -DisableNameChecking
 $packages = @(Get-JobsFeaturePackages -Root $root)
 $features = @(Get-JobsSelectableFeatures -Packages $packages)
 $actions = @(Get-JobsFlutterActionCatalog)
-Assert ($actions.Count -eq 51) '列出全部现有 Windows Flutter 叶动作'
-$stableOrder = 'run,pub-get,android-dependencies,ohos-dependencies,native-dependencies,flutter-precache,web-dependencies,extract,import-dependencies,export-gradle-dependencies,import-gradle-dependencies,export-ohos-dependencies,import-ohos-dependencies,export-native-dependencies,import-native-dependencies,export-precache-dependencies,import-precache-dependencies,export-web-dependencies,import-web-dependencies,sdk-version,sdk-manage,ohos-sdk-manage,java-manage,gradle-download,project-setup,package,build-harmony,codegen,native-doctor,harmony-doctor,maintenance,repair-android,repair-imports,repair-namespace,export-private-dependencies,import-private-dependencies,export-all-dependencies,import-all-dependencies,upgrade-dependencies,upgrade-pub,upgrade-android,upgrade-harmony,upgrade-web,upgrade-windows,upgrade-native,android-doctor,ios-doctor,web-doctor,macos-doctor,windows-doctor,linux-doctor'
-Assert (($actions.Id -join ',') -ceq $stableOrder) '原有 38 项动作维持偏移，升级动作追加'
+Assert ($actions.Count -eq 55) '列出全部现有 Windows Flutter 叶动作'
+$stableOrder = 'run,pub-get,android-dependencies,ohos-dependencies,native-dependencies,flutter-precache,web-dependencies,extract,import-dependencies,export-gradle-dependencies,import-gradle-dependencies,export-ohos-dependencies,import-ohos-dependencies,export-native-dependencies,import-native-dependencies,export-precache-dependencies,import-precache-dependencies,export-web-dependencies,import-web-dependencies,sdk-version,sdk-manage,ohos-sdk-manage,java-manage,gradle-download,project-setup,package,build-harmony,codegen,native-doctor,harmony-doctor,maintenance,repair-android,repair-imports,repair-namespace,export-private-dependencies,import-private-dependencies,export-all-dependencies,import-all-dependencies,upgrade-dependencies,upgrade-pub,upgrade-android,upgrade-harmony,upgrade-web,upgrade-windows,upgrade-native,android-doctor,ios-doctor,web-doctor,macos-doctor,windows-doctor,linux-doctor,repair-package-imports,clean-build-artifacts,upgrade-linux,package-android'
+Assert (($actions.Id -join ',') -ceq $stableOrder) '原有 51 项动作维持偏移，新动作追加'
 $groupContract = [ordered]@{
     '📥 拉取Flutter项目工程相关依赖' = @('pub-get','android-dependencies','ohos-dependencies','web-dependencies')
-    '⬆️ 升级 Flutter 项目依赖' = @('upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native')
+    '⬆️ 升级 Flutter 项目依赖' = @('upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native','upgrade-linux')
     '🧩 提取Flutter项目工程依赖' = @('extract','export-gradle-dependencies','export-ohos-dependencies','export-native-dependencies','export-precache-dependencies','export-web-dependencies','export-private-dependencies','export-all-dependencies')
     '📤 导入Flutter项目工程依赖' = @('import-dependencies','import-gradle-dependencies','import-ohos-dependencies','import-native-dependencies','import-precache-dependencies','import-web-dependencies','import-private-dependencies','import-all-dependencies')
     '🔀 安装/切换Flutter运行环境' = @('sdk-manage','ohos-sdk-manage','java-manage')
@@ -312,6 +312,26 @@ $header = [IO.File]::ReadAllText((Join-Path $root '【WindowsOS】Flutter开发�
 $entryBlock = [regex]::Match($header, '(?s)static const Entry Entries\[\]\s*=\s*\{(.*?)\n\};').Groups[1].Value
 $matches = [regex]::Matches($entryBlock, '\{L"([a-z-]+)", L"([^"]+)"\}')
 Assert ($matches.Count -eq $actions.Count) '选择目录与原生动作数量相同'
+$maintenanceBlock = [regex]::Match($header, '(?s)static const Entry MaintenanceCommands\[\]\s*=\s*\{(.*?)\n\};').Groups[1].Value
+$commands = [regex]::Matches($maintenanceBlock, '\{L"(maint-[a-z-]+)", L"([^"]+)"\}')
+Assert ($commands.Count -eq 16) '清理维护组展开为 16 条命令'
+$on = [pscustomobject]@{ ActionIds = @('maintenance') }
+$off = [pscustomobject]@{ ActionIds = @('run') }
+$onlyClean = [pscustomobject]@{ CleanupSelectionVersion=1; ActionIds=@('clean-build-artifacts') }
+$onlyMaintenance = [pscustomobject]@{ CleanupSelectionVersion=1; ActionIds=@('maintenance') }
+foreach ($command in $commands) {
+    $id = $command.Groups[1].Value
+    Assert ((Get-JobsFlutterMaintenanceTitle $id) -ceq $command.Groups[2].Value) ('终端首行使用原生菜单标题：' + $id)
+    Assert (Test-JobsFlutterCommandEnabled $id $on) ('开启维护后允许命令：' + $id)
+    Assert (-not (Test-JobsFlutterCommandEnabled $id $off)) ('关闭维护后拒绝旧菜单调用：' + $id)
+    Assert ((Test-JobsFlutterCommandEnabled $id $onlyClean) -eq ($id -ceq 'maint-clean')) ('项目清理开关仅控制 flutter clean ' + $id)
+    Assert ((Test-JobsFlutterCommandEnabled $id $onlyMaintenance) -eq ($id -cne 'maint-clean')) ('其余 15 个维护命令独立授权 ' + $id)
+    Assert-Throws { Resolve-JobsFlutterActionIds @($id) } ('命令不能绕过原安装开关：' + $id)
+}
+Assert-Throws { Test-JobsFlutterCommandEnabled 'maint-unknown' $on } '未知维护命令不能复用安装授权'
+Assert (Test-JobsFlutterCommandEnabled 'maintenance' $on) '兼容旧版维护入口'
+Assert (-not (Test-JobsFlutterCommandEnabled 'maintenance' $onlyMaintenance)) '关闭单独清理后旧交互入口不能重新选择清理'
+Assert (-not (Test-JobsFlutterCommandEnabled 'maintenance' $onlyClean)) '只启用清理时拒绝旧交互入口'
 for ($i = 0; $i -lt $actions.Count; $i++) {
     Assert ($matches[$i].Groups[1].Value -ceq $actions[$i].Id -and $matches[$i].Groups[2].Value -ceq $actions[$i].Label) ('动作标识和标签同源核对：' + $actions[$i].Id)
     $plan = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @('flutter-' + $actions[$i].Id) -Installed @() -Mode Install)
@@ -323,7 +343,7 @@ foreach ($id in $dependencyActions) {
     $plan = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @('flutter-' + $id) -Installed @('flutter-run', ('flutter-' + $id)) -Mode Uninstall)
     Assert ($plan.Count -eq 1 -and $plan[0].Mode -ceq 'Install' -and ($plan[0].ActionIds -join ',') -ceq 'run') ('独立卸载依赖叶保留运行：' + $id)
 }
-foreach ($id in @('pods-dependencies','spm-dependencies','upgrade-ios','upgrade-macos','upgrade-linux')) {
+foreach ($id in @('pods-dependencies','spm-dependencies','upgrade-ios','upgrade-macos')) {
     Assert (@($actions | Where-Object { $_.Id -ceq $id }).Count -eq 0) ('Windows 不增加其它宿主专属依赖入口：' + $id)
     Assert-Throws { Expand-JobsFeatureSelection -Packages $packages -Selected @('flutter-' + $id) } '不支持的平台叶不能进入安装计划'
 }
@@ -334,7 +354,7 @@ Assert ($combined.Count -eq 1 -and ($combined[0].ActionIds -join ',') -ceq 'run,
 $replace = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @('flutter-codegen') -Installed @('flutter-run') -Mode Configure)
 Assert ($replace.Count -eq 1 -and ($replace[0].ActionIds -join ',') -ceq 'codegen') '显式配置模式仍按完整选择替换'
 $legacy = @(Expand-JobsFeatureSelection -Packages $packages -Selected @('flutter-tools'))
-Assert ($legacy.Count -eq 51) '旧总体功能标识保持全选兼容'
+Assert ($legacy.Count -eq 55) '旧总体功能标识保持全选兼容'
 $plan = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @('flutter-run') -Installed @('flutter-run', 'flutter-codegen') -Mode Uninstall)
 Assert ($plan.Count -eq 1 -and $plan[0].Mode -ceq 'Install' -and @($plan[0].ActionIds).Count -eq 1 -and $plan[0].ActionIds[0] -ceq 'codegen') '部分卸载仅保留其它叶功能'
 $plan = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @('flutter-run') -Installed @('flutter-run') -Mode Uninstall)
@@ -343,7 +363,7 @@ Assert (@(Get-JobsPackageOperationPlan -Packages $packages -Selected @() -Instal
 $plan = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @() -Installed @('flutter-run') -Mode Configure)
 Assert ($plan.Count -eq 1 -and $plan[0].Mode -ceq 'Uninstall') '配置全不选可关闭Flutter组'
 Assert-Throws { Expand-JobsFeatureSelection -Packages $packages -Selected @('flutter-unknown') } '未知叶动作拒绝进入计划'
-Assert (@(Get-JobsFlutterStateActionIds -Settings ([pscustomobject]@{ Version = 2 })).Count -eq 51) '旧设置缺ActionIds保持全开'
+Assert (@(Get-JobsFlutterStateActionIds -Settings ([pscustomobject]@{ Version = 2 })).Count -eq 55) '旧设置缺ActionIds保持全开'
 Assert (@(Get-JobsFlutterStateActionIds -Settings ([pscustomobject]@{ ActionIds = @('codegen') }))[0] -ceq 'codegen') '单项数组只启用该动作'
 Assert (@(Get-JobsFlutterStateActionIds -Settings ([pscustomobject]@{ ActionIds = @() })).Count -eq 0) '空数组不复活任何动作'
 Assert (@(Get-JobsFlutterStateActionIds -Settings ([pscustomobject]@{ActionIds=@('native-doctor')})).Count -eq 7) '旧原生体检继承六个平台动作'
@@ -355,6 +375,53 @@ Assert-Throws { Get-JobsFlutterStateActionIds -Settings ([pscustomobject]@{ Acti
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('jobs-flutter-selection-' + [guid]::NewGuid().ToString('N'))
 try {
     [void][IO.Directory]::CreateDirectory((Join-Path $fixture 'Scripts'))
+    # 直接取真实入口的计划闭包，假安装器仅返回状态，不启动面板或写注册表。
+    $unified = @($packages | Where-Object Id -ceq 'flutter-tools')[0]
+    $unifiedPath = Join-Path $fixture (Split-Path -Leaf $unified.PackagePath)
+    [void][IO.Directory]::CreateDirectory((Join-Path $unifiedPath 'Scripts'))
+    Copy-Item -LiteralPath (Join-Path $unified.PackagePath 'Extension.json') -Destination $unifiedPath
+    $stateStub = @'
+function Get-JobsPackageState {
+    param($PackagePath,$DeploymentMode)
+    if ($DeploymentMode -cne 'build') { throw 'Expected original route' }
+    [pscustomobject]@{ Id='flutter-tools'; Enabled=$true; ActionIds=@('run') }
+}
+'@
+    [IO.File]::WriteAllText((Join-Path $unifiedPath 'Scripts/PackageInstaller.psm1'), $stateStub)
+    $legacyIds = @{
+        'flutter-run'='run'; 'flutter-package'='package'; 'flutter-doctor'='native-doctor'; 'flutter-codegen'='codegen'
+        'flutter-pub-get'='pub-get'; 'flutter-version-manager'='sdk-manage'; 'flutter-sdk-inspector'='sdk-version'; 'flutter-dependency-extract'='extract'
+    }
+    $checked = 0
+    foreach ($directory in Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*') {
+        $manifest = Get-Content -LiteralPath (Join-Path $directory.FullName 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        if (-not $legacyIds.ContainsKey($manifest.Id)) { continue }
+        $package = Join-Path $fixture $directory.Name
+        $entry = Join-Path $directory.FullName 'Scripts/Manage.ps1/Manage.ps1'
+        foreach ($part in @('Manage.ps1/Manage.ps1','ManagementWorker.ps1/ManagementWorker.ps1','SelectionPanel.psm1')) {
+            $template = Join-Path $root ('Infrastructure/' + $part)
+            $copy = Join-Path $directory.FullName ('Scripts/' + $part)
+            Assert ((Get-FileHash -LiteralPath $template).Hash -ceq (Get-FileHash -LiteralPath $copy).Hash) ('旧面板保持基础模板一致 ' + $manifest.Id + ' ' + $part)
+        }
+        $ast = [Management.Automation.Language.Parser]::ParseFile($entry, [ref]$null, [ref]$null)
+        $planAssignment = $ast.Find({ param($item)
+            $item -is [Management.Automation.Language.AssignmentStatementAst] -and $item.Left.Extent.Text -ceq '$buildPlan'
+        }, $true)
+        . ([scriptblock]::Create($planAssignment.Extent.Text))
+        $choice = [pscustomobject]@{ Features=@($manifest.Id); Mode='Install'; DeploymentMode='build' }
+        $operation = & $buildPlan $choice
+        Assert ($operation.Id -ceq $unified.Id -and $operation.Name -ceq $unified.Name -and $operation.PackagePath -ceq $unifiedPath) ('旧入口应按统一包身份通过后台校验 ' + $manifest.Id)
+        Assert (($operation.FeatureIds -join ',') -ceq $manifest.Id) '旧面板仍按原行跟踪进度'
+        $expected = @('run',$legacyIds[$manifest.Id]) | Select-Object -Unique
+        Assert (($operation.ActionIds -join ',') -ceq ($expected -join ',')) '合并现有动作并去重'
+        foreach ($mode in @('Uninstall','Cleanup')) {
+            $choice.Mode = $mode
+            $operation = & $buildPlan $choice
+            Assert ($operation.Id -ceq $manifest.Id -and $operation.PackagePath -ceq $package -and $operation.Mode -ceq $mode) '卸载及清理只操作旧包'
+        }
+        $checked++
+    }
+    Assert ($checked -eq 8) '八个旧入口均完成转交测试'
     $stub = @'
 function Invoke-JobsPackageChange {
     param([string]$PackagePath, [string]$Mode, [string[]]$ActionIds)
@@ -370,7 +437,7 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force }
 }
 if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
-    $ui = Import-Module (Join-Path $root 'Scripts/Installer.psm1') -PassThru -DisableNameChecking
+    $ui = Import-Module (Join-Path $root '管理面板/Scripts/Installer.psm1') -PassThru -DisableNameChecking
     $state = & $ui {
         param($Items)
         $preferencePath = Join-Path ([IO.Path]::GetTempPath()) ('JobsFlutterFeaturePanel-' + [guid]::NewGuid().ToString('N') + '.json')
@@ -380,14 +447,20 @@ if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
         } finally { if ([IO.File]::Exists($preferencePath)) { [IO.File]::Delete($preferencePath) } }
     } $features
     try {
-        Assert (@($state.Checks).Count -eq $features.Count -and $state.Groups.Count -eq 9) '真实面板包含全部叶功能及用途分组'
+        $expectedGroups = @($features | ForEach-Object {
+            if ($_.PSObject.Properties['Group']) { $_.Group } else { '其它右键功能' }
+        } | Sort-Object -Unique)
+        Assert (@($state.Checks).Count -eq $features.Count) '真实面板包含全部叶功能'
+        Assert (@(Compare-Object -ReferenceObject $expectedGroups -DifferenceObject @($state.Groups.Name) -CaseSensitive).Count -eq 0) '真实面板分组与全部可选功能一致'
         Assert ($state.ContentPanel.AutoScroll -and $state.Footer.Dock -eq [Windows.Forms.DockStyle]::Bottom) '仅内容区滚动且操作区固定'
-        $group = @($state.Groups | Where-Object { $_.Name -ceq '🏥 Flutter项目体检' })[0]
+        $doctorGroup = '🏥 Flutter项目体检'
+        $expectedIds = @($groupContract[$doctorGroup] | ForEach-Object { 'flutter-' + $_ })
+        $group = @($state.Groups | Where-Object { $_.Name -ceq $doctorGroup })[0]
         $click = $group.All.GetType().GetMethod('OnClick', [Reflection.BindingFlags]'Instance,NonPublic')
         [void]$click.Invoke($group.All, @([EventArgs]::Empty))
-        $selectedCount = @($state.Checks | Where-Object Checked).Count
-        $expectedCounter = (Get-JobsPanelText '已选 {0} / {1}' $state.Language) -f 3, $group.Checks.Count
-        Assert ($selectedCount -eq 3) ('组内全选只勾选本组；实际数量：' + $selectedCount)
+        $selectedIds = @($state.Checks | Where-Object Checked | ForEach-Object Tag)
+        $expectedCounter = (Get-JobsPanelText '已选 {0} / {1}' $state.Language) -f $expectedIds.Count, $expectedIds.Count
+        Assert (@(Compare-Object -ReferenceObject $expectedIds -DifferenceObject $selectedIds -CaseSensitive).Count -eq 0) ('组内全选只勾选本组；实际勾选：' + ($selectedIds -join ','))
         Assert ($group.Counter.Text -ceq $expectedCounter) ('组内计数按当前语言更新；语言：' + $state.Language + '；实际：' + $group.Counter.Text + '；期望：' + $expectedCounter)
         [void]$click.Invoke($group.None, @([EventArgs]::Empty))
         Assert (@($state.Checks | Where-Object Checked).Count -eq 0 -and -not $state.ConfirmButton.Enabled -and $null -eq $state.Form.AcceptButton) '组内全不选恢复空选门禁'

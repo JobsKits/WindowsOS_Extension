@@ -18,13 +18,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-直接从 Markdown 渲染完整图形。需要放大查看长流程时选 SVG，需要粘贴进聊天窗口时选 PNG，打印或分享可选单页 PDF。
+> 当前总行数：21（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-**[`export.cjs`](./export.cjs) 是导出核心。** [`.cmd` 入口](<./【WindowsOS】导出Mermaid图.cmd>)转交给 [`.ps1` 启动器](<./【WindowsOS】导出Mermaid图.ps1>)，后者负责检查 Node.js 和 fzf，再用 Node.js 运行这个 CommonJS 脚本。它负责询问并校验路径、扫描 Markdown、提取 Mermaid 代码块，然后通过 Playwright 调用本机浏览器渲染并保存图形。无需单独打开它。复制工具时请保留整个目录，缺少这个文件或改名会导致启动失败。
+直接从 Markdown 渲染完整图形。需要放大查看长流程时选 SVG，需要粘贴进聊天窗口时选 PNG，打印或分享可选单页 PDF。
 
 ## 一、<span id="start">选择源文件和输出文件夹</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-1. 双击 [【WindowsOS】导出Mermaid图.cmd](<./【WindowsOS】导出Mermaid图.cmd>)，或安装对应的 Jobs 右键功能后，在系统桌面空白处选择「🧜 导出 Mermaid 图」。输入或拖入一个或多个 `.md` 文件或目录。目录递归查找 Markdown 文件，忽略大小写、符号链接、版本库及常见的构建和依赖目录。
+**[`export.cjs`](./export.cjs) 是导出核心。** [`.cmd` 入口](<./【WindowsOS】导出Mermaid图.cmd/【WindowsOS】导出Mermaid图.cmd>)转交给 [`.ps1` 启动器](<./【WindowsOS】导出Mermaid图.ps1>)，后者负责检查 Node.js 和 fzf，再用 Node.js 运行这个 CommonJS 脚本。它负责询问并校验路径、扫描 Markdown、提取 Mermaid 代码块，然后通过 Playwright 调用本机浏览器渲染并保存图形。无需单独打开它。复制工具时请保留整个目录，缺少这个文件或改名会导致启动失败。
+
+1. 双击 [【WindowsOS】导出Mermaid图.cmd](<./【WindowsOS】导出Mermaid图.cmd/【WindowsOS】导出Mermaid图.cmd>)，或安装对应的 Jobs 右键功能后，在系统桌面空白处选择「🧜 导出 Mermaid 图」。输入或拖入一个或多个 `.md` 文件或目录。目录递归查找 Markdown 文件，忽略大小写、符号链接、版本库及常见的构建和依赖目录。
 2. 也可以在 `.md` 文件上右键选择该功能。终端直接读取选中的文件，跳过数据源输入。
 3. 输入或拖入一个输出文件夹，直接回车使用系统桌面。不存在的文件夹会在确认后创建。目录无效或创建失败时只重问保存位置，更换后重新确认。
 4. 选择 SVG、PNG、PDF 或全部格式。PNG 可选 1× 至 4×，默认 3×。主题可选浅色、深色、透明。透明适用于 SVG 和 PNG，PDF 使用白纸背景。选择菜单中按左箭头返回，Esc 取消。核对输出目录并输入 `y` 确认。

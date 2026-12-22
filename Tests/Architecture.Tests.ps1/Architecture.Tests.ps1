@@ -301,18 +301,29 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutArchitectureTestsRoot}
-Import-Module (Join-Path $root 'Scripts/Catalog.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $root '管理面板/Scripts/Catalog.psm1') -Force -DisableNameChecking
 $script:assertions = 0
 function Assert-Architecture {
     param([bool]$Condition, [string]$Message)
     if (-not $Condition) { throw ('FAIL: ' + $Message) }
     $script:assertions++
 }
+$gitMenuClasses = @{
+    'git-init' = '{9CCA7BD0-BC53-4706-BD4F-FB759E7B3931}'
+    'git-push' = '{F47ACC41-A0E6-4719-9888-AE53295815E2}'
+    'github-create' = '{D9F76485-F5AB-49A2-8965-0608B32CE5D9}'
+    'github-init-push' = '{488D2312-788E-4521-8A19-9E45933249C7}'
+    'git-filter' = '{98304B0B-3E8D-4386-B3CB-389163BB8ACB}'
+}
 $packages = @(Get-JobsFeaturePackages -Root $root)
 $parsedCatalog = Get-Content -LiteralPath (Join-Path $root 'Extensions.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $expectedCount = @($parsedCatalog).Count
 Assert-Architecture ($packages.Count -eq $expectedCount) '登记的功能工程单独列出'
 Assert-Architecture (@($packages.Name | Select-Object -Unique).Count -eq $expectedCount) '功能目录唯一'
+foreach ($package in @($packages | Where-Object { $_.Id -cin @('flutter-tools','frontend-tools') })) {
+    $header = Join-Path $package.PackagePath 'Scripts/PanelRowOrder.h'
+    Assert-Architecture ((Get-FileHash -LiteralPath $header).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root 'Infrastructure/PanelRowOrder.h')).Hash) ('菜单顺序协议与公共模板一致 ' + $package.Id)
+}
 if ($PackageId) {
     $packages = @($packages | Where-Object Id -CEQ $PackageId)
     Assert-Architecture ($packages.Count -eq 1) ('选择已登记的单包：' + $PackageId)
@@ -363,9 +374,9 @@ try {
         $plan = @(& $installer { param($Manifest, $Release, $PowerShell) Get-JobsPackageRegistryPlan -Manifest $Manifest -ReleasePath $Release -PowerShellPath $PowerShell -Enabled $true } $package $release (Join-Path $PSHOME 'powershell.exe'))
         $expected = 4
         if ($package.Id -in @('flutter-package', 'flutter-doctor', 'flutter-codegen', 'git-rollback')) { $expected = 5 }
-        if ($package.Id -in @('android-simulator-create', 'android-simulator-repair', 'harmony-simulator-create', 'harmony-simulator-repair')) { $expected = 2 }
+        if ($package.Id -in @('android-simulator-create', 'android-simulator-repair', 'harmony-simulator-create', 'harmony-simulator-repair')) { $expected = 3 }
         if ($package.Id -in @('run-authorize', 'run-authorization-revoke', 'file-content-viewer', 'file-hash', 'file-volumes')) { $expected = 2 }
-        if ($package.Id -in @('command-shortcut-create', 'frontend-tools')) { $expected = 3 }
+        if ($package.Id -in @('command-shortcut-create', 'frontend-tools', 'language-tools') -or $gitMenuClasses.ContainsKey($package.Id)) { $expected = 3 }
         if ($package.Id -in @('file-visibility', 'permanent-delete')) { $expected = 3 }
         if ($package.Id -eq 'mermaid-export') { $expected = 2 }
         if ($package.Id -eq 'hidden-files-toggle') { $expected = 2 }
@@ -394,9 +405,15 @@ try {
                 if ($package.Id -eq 'android-simulator-repair') { $clsid = '{A6D8DCE0-B691-4CC9-A3C5-F02B8BC704E5}' }
                 if ($package.Id -eq 'harmony-simulator-create') { $clsid = '{95E5B535-2EB8-48CA-98B5-A14D17A0A859}' }
                 if ($package.Id -eq 'harmony-simulator-repair') { $clsid = '{C91A8F93-CA7B-4F28-B705-A0AC90C5F231}' }
-                Assert-Architecture ($item.Key -eq ('Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $package.Id) -or $item.Key -eq ('Software\Classes\CLSID\' + $clsid)) ('模拟器只注册桌面背景及本包 CLSID：' + $package.Id)
+                $handlers = @('DesktopBackground', 'Directory') | ForEach-Object { 'Software\Classes\' + $_ + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $package.Id }
+                Assert-Architecture ($item.Key -cin $handlers -or $item.Key -ceq ('Software\Classes\CLSID\' + $clsid)) ('模拟器只登记桌面背景、所选目录与本包 CLSID：' + $package.Id)
                 if ($item.Key.EndsWith('CLSID\' + $clsid)) {
                     Assert-Architecture ($item.InProcServer -eq (Join-Path $release ('bin/' + $package.Name + 'ContextMenu.dll'))) ('原生 DLL 归属于本包 release：' + $package.Id)
+                    foreach ($header in @('FrontendProject.h', 'FlutterProject.h', 'SimulatorProject.h')) {
+                        $source = if ($header -eq 'SimulatorProject.h') { '【WindowsOS】新建 Android 模拟器' } else { '【WindowsOS】前端开发相关辅助工具' }
+                        $expectedHash = (Get-FileHash -LiteralPath (Join-Path $root ($source + '/Scripts/' + $header))).Hash
+                        Assert-Architecture ((Get-FileHash -LiteralPath (Join-Path $release ('Scripts/' + $header))).Hash -ceq $expectedHash) ('独立包包含同源项目识别：' + $package.Id + '/' + $header)
+                    }
                 }
                 continue
             }
@@ -425,6 +442,16 @@ try {
                 Assert-Architecture ($item.Key.EndsWith('Jobs.WindowsExtension.' + $package.Id) -or $item.Key.EndsWith('CLSID\{239D7884-83C5-4D66-AB0C-14A2667DCD61}') -or $item.Key.EndsWith('CLSID\{64A7C5BE-E031-4E89-A2D7-75C3F62B1AC9}') -or $item.Key.EndsWith('CLSID\{A41E939F-64E7-49DD-85FA-81F9B8CFD5E2}') -or $item.Key.EndsWith('CLSID\{DD71AE09-8A16-4B08-9868-5A40A9F39F63}')) '原生 COM 只注册本包处理器及 CLSID'
                 continue
             }
+            if ($gitMenuClasses.ContainsKey($package.Id)) {
+                $clsid = $gitMenuClasses[$package.Id]
+                if ($item.Key -ceq ('Software\Classes\CLSID\' + $clsid)) {
+                    Assert-Architecture ($item.InProcServer -ceq (Join-Path $release ('bin/' + $package.Name + 'ContextMenu.dll'))) ($package.Id + ' 处理器来自本包发行目录')
+                } else {
+                    $keys = @('Directory', 'lnkfile') | ForEach-Object { 'Software\Classes\' + $_ + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $package.Id }
+                    Assert-Architecture ($item.Values[''] -ceq $clsid -and $item.Key -cin $keys) ($package.Id + ' 仅登记所选目录与快捷方式')
+                }
+                continue
+            }
             if ($package.Id -eq 'open-readme') {
                 $clsid = '{1EF7D3DF-13FD-47D5-8D11-DC11416A9244}'
                 if ($item.Key -ceq ('Software\Classes\CLSID\' + $clsid)) {
@@ -442,6 +469,15 @@ try {
             if ($package.Id -eq 'permanent-delete') {
                 $allowed = @('Software\Classes\*\shellex\ContextMenuHandlers\Jobs.WindowsExtension.permanent-delete', 'Software\Classes\Directory\shellex\ContextMenuHandlers\Jobs.WindowsExtension.permanent-delete', 'Software\Classes\CLSID\{79022A9C-59CF-485A-90D8-67C67EE7CE33}')
                 Assert-Architecture ($item.Key -cin $allowed) '永久删除仅登记本包文件/目录 handler 和 CLSID'
+                continue
+            }
+            if ($package.Id -eq 'language-tools') {
+                $allowed = @('Directory', 'lnkfile') | ForEach-Object { 'Software\Classes\' + $_ + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.language-tools' }
+                $clsidKey = 'Software\Classes\CLSID\{17E0AB68-8A1A-41A6-B53A-908FFB7BCD3D}'
+                Assert-Architecture ($item.Key -cin $allowed -or $item.Key -ceq $clsidKey) '编程语言工具只登记选中目录和其快捷方式，不登记桌面或文件夹空白处'
+                if ($item.Key -ceq $clsidKey) {
+                    Assert-Architecture ($item.InProcServer -eq (Join-Path $release 'bin/JobsLanguageToolsContextMenu.dll')) '编程语言工具注册的 DLL 在本次 release 内'
+                }
                 continue
             }
             if ($package.Id -eq 'frontend-tools') {
@@ -477,7 +513,19 @@ try {
                 Assert-Architecture ([IO.File]::Exists((Join-Path $release $relative))) ('前端工具可独立运行：' + $relative)
             }
             $isolatedSupport = Join-Path $release 'Support/JobsFrontendTools.ps1'
-            Assert-Architecture ((Get-FileHash -LiteralPath $isolatedSupport).Hash -eq (Get-FileHash -LiteralPath (Join-Path $standalone 'Support/JobsFrontendTools.ps1')).Hash) '前端业务原样进入隔离 release'
+            $sourceSupport = Resolve-JobsScriptLayoutPath (Join-Path $standalone 'Support/JobsFrontendTools.ps1')
+            Assert-Architecture ((Get-FileHash -LiteralPath $isolatedSupport).Hash -eq (Get-FileHash -LiteralPath $sourceSupport).Hash) '前端业务原样进入隔离 release'
+            foreach ($platform in 'Android','Harmony') {
+                $scripts = "Support/SimulatorCreators/$platform/Scripts"
+                $names = @("Create$($platform)Simulator.ps1", 'SdkDownloadOutput.ps1')
+                if ($platform -eq 'Harmony') { $names += 'HarmonyTools.ps1' }
+                foreach ($name in $names) {
+                    $sourceItem = Join-Path $standalone "$scripts/$name/$name"
+                    $releaseItem = Join-Path $release "$scripts/$name"
+                    Assert-Architecture ([IO.File]::Exists($sourceItem) -and [IO.File]::Exists($releaseItem)) "前端创建器源码同名包装，运行文件路径不变 $platform/$name"
+                    Assert-Architecture ((Get-FileHash -LiteralPath $sourceItem).Hash -eq (Get-FileHash -LiteralPath $releaseItem).Hash) "前端创建器原样交付 $platform/$name"
+                }
+            }
             $exitStub = 'param($Project, $Kind, $Action)' + [Environment]::NewLine +
                 'if ($Project -cne "C:\带空格 项目!%" -or $Kind -cne "rn" -or $Action -cne "run") { exit 91 }' + [Environment]::NewLine +
                 'exit 43'
@@ -487,6 +535,60 @@ try {
             try { & $releaseAction { Invoke-JobsFeature -Target 'C:\带空格 项目!%' -Kind rn -Action run } }
             catch { $failureMessage = $_.Exception.Message }
             Assert-Architecture ($failureMessage -match '43$') '前端动作的路径、类别、操作和退出状态可从发布入口透传'
+        }
+        if ($gitMenuClasses.ContainsKey($package.Id)) {
+            if ($package.Id -ceq 'git-push') {
+                Assert-Architecture ($package.Name -ceq 'JobsGitPusher' -and $package.Label -ceq '⏫ 仅push') '推送独立标识与标题'
+                $headers = @('GitPushTarget.h','GitPushRuntime.h','GitRepository.h','GitPushMenu.h')
+            } elseif ($package.Id -ceq 'git-filter') {
+                Assert-Architecture ($package.Name -ceq 'JobsGitFilter' -and $package.Label -ceq '🧰 配置 Git 过滤器') '过滤器独立标识与标题'
+                $headers = @('GitFilterTarget.h','GitFilterRuntime.h')
+            } else {
+                $expectedTitle = @{
+                    'git-init' = 'JobsGitInitializer|🌱 新建Git本地仓并同步'
+                    'github-create' = 'JobsGitHubCreator|🐙 仅创建GitHub远程仓库'
+                    'github-init-push' = 'JobsGitHubInitializer|🚀 创建GitHub仓库并同步'
+                }
+                Assert-Architecture (($package.Name + '|' + $package.Label) -ceq $expectedTitle[$package.Id]) ($package.Id + ' 建仓独立标识与标题')
+                $headers = @('GitInitTarget.h','GitInitRuntime.h')
+                $sharedTarget = Join-Path $root '【WindowsOS】新建Git本地仓并同步/Scripts/GitInitTarget.h'
+                $menuTarget = Join-Path $release 'Scripts/GitInitTarget.h'
+                Assert-Architecture ((Get-FileHash -LiteralPath $menuTarget).Hash -ceq (Get-FileHash -LiteralPath $sharedTarget).Hash) ($package.Id + ' 使用相同的本层 .git 缺失判断')
+            }
+            Assert-Architecture ($package.Console -and $package.DirectoryOnly) ($package.Id + ' 为独立目录终端操作')
+            foreach ($name in ($headers + @('ShortcutTarget.h','ContextMenu.cpp','ContextMenu.def','Build.ps1','Invoke.ps1','Action.psm1'))) {
+                Assert-Architecture ([IO.File]::Exists((Join-Path $release ('Scripts/' + $name)))) ($package.Id + ' 发行包保留原生和运行资源 ' + $name)
+            }
+            $gitOverrides = if ($package.Id -in @('github-create','git-filter')) { 'PackageInstaller.psm1,SelectionPanel.psm1' } else { 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1' }
+            Assert-Architecture (($package.InfrastructureOverrides -join ',') -ceq $gitOverrides) ($package.Id + ' 只有带推送的菜单保留专用终端确认入口')
+            $invokeSource = Resolve-JobsScriptLayoutPath (Join-Path $standalone 'Scripts/Invoke.ps1')
+            $invokeRelease = Join-Path $release 'Scripts/Invoke.ps1'
+            Assert-Architecture ((Get-FileHash -LiteralPath $invokeRelease).Hash -ceq (Get-FileHash -LiteralPath $invokeSource).Hash) ($package.Id + ' 发布版完整保留终端确认和退出行为')
+            if ($package.Id -in @('git-init','github-init-push','git-filter')) {
+                foreach ($name in @('PrepareMarkdownToc.mjs','MarkdownToc.mjs','README.md')) {
+                    $relative = 'Scripts/MarkdownToc/' + $name
+                    $expectedHash = (Get-FileHash -LiteralPath (Join-Path $standalone $relative)).Hash
+                    Assert-Architecture ((Get-FileHash -LiteralPath (Join-Path $release $relative)).Hash -ceq $expectedHash) ($package.Id + ' 发布版保留目录工具 ' + $name)
+                }
+            } else {
+                Assert-Architecture (-not (Test-Path -LiteralPath (Join-Path $release 'Scripts/MarkdownToc'))) ($package.Id + ' 不随包发布建仓工具')
+            }
+            $gitActionHash = (Get-FileHash -LiteralPath (Join-Path $standalone 'Scripts/Action.psm1')).Hash
+            Assert-Architecture ((Get-FileHash -LiteralPath (Join-Path $release 'Scripts/Action.psm1')).Hash -ceq $gitActionHash) ($package.Id + ' 发布入口完整保留本包业务脚本')
+            $runtimeText = [IO.File]::ReadAllText((Join-Path $release ('Scripts/' + $headers[1])))
+            $gitPanel = Import-Module (Join-Path $release 'Scripts/SelectionPanel.psm1') -PassThru -DisableNameChecking
+            try {
+                foreach ($language in @('zh-Hans','zh-Hant','bo','en','ja','fr','es','de','ru','ko')) {
+                    $caption = & $gitPanel { param($Text, $Locale) Get-JobsPanelText $Text $Locale } $package.Label $language
+                    $description = & $gitPanel { param($Text, $Locale) Get-JobsPanelText $Text $Locale } $package.Description $language
+                    Assert-Architecture ($description -and ($language -ceq 'zh-Hans' -or $description -cne $package.Description)) ($package.Id + ' 发布版有本地化说明 ' + $language)
+                    Assert-Architecture ($runtimeText.Contains(('L"{0}", L"{1}"' -f $language, $caption))) ($package.Id + ' 右键菜单与面板标题一致 ' + $language)
+                }
+            } finally { Remove-Module $gitPanel }
+            foreach ($mode in @('Install','Uninstall')) {
+                $operation = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @($package.Id) -Installed @($package.Id) -Mode $mode)
+                Assert-Architecture ($operation.Count -eq 1 -and $operation[0].Mode -ceq $mode -and $operation[0].Id -ceq $package.Id) ($package.Id + ' 独立管理 ' + $mode)
+            }
         }
         if ($package.Id -ceq 'open-readme') {
             foreach ($name in @('ReadmeTarget.h','ReadmeRuntime.h','ShortcutTarget.h','ContextMenu.cpp','ContextMenu.def','Build.ps1')) {
@@ -523,11 +625,11 @@ try {
             $assets = @('【WindowsOS】导出Mermaid图.ps1','【WindowsOS】导出Mermaid图.cmd','export.cjs','README.md')
             Assert-Architecture (@(Get-ChildItem -LiteralPath $runtime -Force).Count -eq $assets.Count) '只交付 Mermaid 运行清单'
             foreach ($asset in $assets) {
-                $expectedHash = (Get-FileHash -LiteralPath (Join-Path (Join-Path $standalone $bundle) $asset)).Hash
+                $expectedHash = (Get-FileHash -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path (Join-Path $standalone $bundle) $asset))).Hash
                 Assert-Architecture ((Get-FileHash -LiteralPath (Join-Path $runtime $asset)).Hash -ceq $expectedHash) ('运行副本逐文件一致：' + $asset)
             }
             $standalonePanel = Join-Path $release 'Scripts/SelectionPanel.psm1'
-            Assert-Architecture ((Get-FileHash -LiteralPath $standalonePanel).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root 'Scripts/Installer.psm1')).Hash) 'Mermaid 独立及总面板词库一致'
+            Assert-Architecture ((Get-FileHash -LiteralPath $standalonePanel).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root '管理面板/Scripts/Installer.psm1')).Hash) 'Mermaid 独立及总面板词库一致'
             $panel = Import-Module $standalonePanel -PassThru -DisableNameChecking
             foreach ($language in @('zh-Hans', 'zh-Hant', 'bo', 'en', 'ja', 'fr', 'es', 'de', 'ru', 'ko')) {
                 $text = @(& $panel { param($Manifest, $Locale)
@@ -618,9 +720,10 @@ try {
     $syncScripts = Join-Path $syncRoot 'Scripts'
     [void][IO.Directory]::CreateDirectory($syncScripts)
     Copy-Item -LiteralPath (Join-Path $root 'Infrastructure') -Destination $syncRoot -Recurse
-    foreach ($name in @('Installer.psm1', 'Sync-PackageInfrastructure.ps1')) {
-        Copy-Item -LiteralPath (Join-Path $root ('Scripts/' + $name)) -Destination $syncScripts -Recurse
-    }
+    $panelScripts = Join-Path $syncRoot '管理面板/Scripts'
+    [void][IO.Directory]::CreateDirectory($panelScripts)
+    Copy-Item -LiteralPath (Join-Path $root '管理面板/Scripts/Installer.psm1') -Destination $panelScripts
+    Copy-Item -LiteralPath (Join-Path $root 'Scripts/Sync-PackageInfrastructure.ps1') -Destination $syncScripts -Recurse
     $syncPackage = Join-Path $syncRoot '【WindowsOS】打开 Git 远程地址'
     [void][IO.Directory]::CreateDirectory((Join-Path $syncPackage 'Scripts'))
     $syncInvoke = Resolve-JobsScriptLayoutPath (Join-Path $syncPackage 'Scripts/Invoke.ps1')

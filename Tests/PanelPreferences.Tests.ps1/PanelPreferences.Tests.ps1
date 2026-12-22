@@ -2,7 +2,7 @@
 # Created by Jobs on 2026年11月4日，星期三.
 # 只写临时偏好；不安装、注册扩展、修改系统主题或重启资源管理器。
 [CmdletBinding()]
-param()
+param([string]$RenderDirectory)
 # BEGIN JOBS_TERMINAL_STYLE_V1 - session-only colors; no profile or registry changes.
 function New-JobsTerminalStyleState {
     if ($PSVersionTable.PSVersion.Major -lt 5) { return @{ JobsTerminalPlainFallback = $true; Before = @{} } }
@@ -266,8 +266,8 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$module = Import-Module (Join-Path $root 'Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
-Import-Module (Join-Path $root 'Scripts/Catalog.psm1') -Force -DisableNameChecking
+$module = Import-Module (Join-Path $root '管理面板/Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
+Import-Module (Join-Path $root '管理面板/Scripts/Catalog.psm1') -Force -DisableNameChecking
 $script:assertions = 0
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('JobsPanel 中文 ' + [guid]::NewGuid().ToString('N'))
 $path = Join-Path $temp 'preferences.json'
@@ -275,6 +275,49 @@ function Assert-Panel {
     param([bool]$Value, [string]$Message)
     if (-not $Value) { throw ('FAIL: ' + $Message) }
     $script:assertions++
+}
+# 同时检查布局结果与最终控件，避免右锚点掩盖漏掉的重排，或把控件再次推离目标。
+function Assert-PanelPreferencePosition {
+    param($State, [string]$Context)
+    $form = $State.Form
+    $header = $State.Header
+    $layout = $State.HeaderTopLayout
+    $target = $form.ClientSize.Width - $State.Padding
+    $planned = $layout.PreferenceLeft + $layout.PreferenceWidth
+    $actual = $State.PreferencePanel.Right
+    $detail = "$Context expected=$target planned=$planned actual=$actual form=$($form.ClientSize) header=$($header.ClientSize) bounds=$($State.PreferencePanel.Bounds) padding=$($State.Padding) autoScroll=$($header.AutoScroll) vertical=$($header.VerticalScroll.Visible) updating=$($State.HeaderLayoutUpdating) shown=$($form.Visible)"
+    Assert-Panel ($planned -eq $target -and $actual -eq $target) $detail
+}
+# 只看图标中央，排除圆角与底色交界，防止只画了底板也通过。
+function Assert-PanelIconPaint {
+    param($Icon, [string]$Context)
+    $bounds = $Icon.ClientRectangle
+    $radius = [int][Math]::Floor([Math]::Min($bounds.Width, $bounds.Height) / 5)
+    Assert-Panel ($radius -ge 2) ("图标区域过小 $Context")
+    # Win32 GDI 拷贝不保证保留 alpha，只比较实际显示的 RGB。
+    $bitmap = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    try {
+        $Icon.DrawToBitmap($bitmap, $bounds)
+        $cx = [int][Math]::Floor($bounds.Width / 2)
+        $cy = [int][Math]::Floor($bounds.Height / 2)
+        $center = $bitmap.GetPixel($cx, $cy)
+        $contrast = 0
+        for ($y = $cy - $radius; $y -le $cy + $radius -and $contrast -lt 4; $y++) {
+            for ($x = $cx - $radius; $x -le $cx + $radius; $x++) {
+                $pixel = $bitmap.GetPixel($x, $y)
+                $distance = [Math]::Abs([int]$pixel.R - $center.R) +
+                    [Math]::Abs([int]$pixel.G - $center.G) +
+                    [Math]::Abs([int]$pixel.B - $center.B)
+                if ($distance -ge 96) {
+                    $contrast++
+                    if ($contrast -ge 4) { break }
+                }
+            }
+        }
+        Assert-Panel ($contrast -ge 4) ("图标缺少可辨图形 $Context，类别 " + $Icon.Kind)
+    } finally {
+        $bitmap.Dispose()
+    }
 }
 try {
     $defaults = Read-JobsPanelPreferences -Path $path
@@ -310,6 +353,26 @@ try {
     Assert-Panel ((Get-JobsPanelText '液态玻璃' en) -ceq 'Liquid Glass' -and (Get-JobsPanelText '液态玻璃' zh-Hant) -ceq '液態玻璃') '液态玻璃支持英文和繁体'
     $packages = @(Get-JobsFeaturePackages -Root $root)
     $features = @(Get-JobsSelectableFeatures -Packages $packages)
+    # 以可勾选的叶子项为准。新增项自动纳入，漏载整包不能缩减检查范围。
+    Assert-Panel ($features.Count -ge 194) ("安装项不应少于 194，实际 " + $features.Count)
+    $iconKinds = @{}
+    foreach ($feature in $features) {
+        $id = [string]$feature.Id
+        Assert-Panel (-not [string]::IsNullOrWhiteSpace($id) -and -not $iconKinds.ContainsKey($id)) ("功能 ID 为空或重复 $id")
+        $kind = & $module { param($Key) Get-JobsFeatureIconKind -Id $Key } $id
+        Assert-Panel ($kind -is [string] -and -not [string]::IsNullOrWhiteSpace($kind) -and $kind -ine 'Default') ("安装项缺少专用图标类别 $id")
+        $iconKinds[$id] = $kind
+        if ($id.StartsWith('flutter-')) {
+            $shortId = $id.Substring('flutter-'.Length)
+            $standalone = & $module { param($Key) Get-JobsFeatureIconKind -Id $Key } $shortId
+            Assert-Panel ($standalone -ceq $kind) ("独立包与总面板图标不一致 $id")
+        }
+    }
+    Assert-Panel ($iconKinds['permanent-delete'] -ceq 'Trash') '无图形前缀的永久删除仍绑定垃圾桶图标'
+    foreach ($id in @('', 'fixture')) {
+        $kind = & $module { param($Key) Get-JobsFeatureIconKind -Id $Key } $id
+        Assert-Panel ($kind -ceq 'Default') ("空或未知 ID 应返回通用图标 $id")
+    }
     $texts = @($packages | ForEach-Object { $_.Label; $_.Description }) + @($features | ForEach-Object { $_.Label; if ($null -ne $_.PSObject.Properties['Group']) { $_.Group } })
     foreach ($text in $texts) {
         $english = Get-JobsPanelText $text en
@@ -329,7 +392,7 @@ try {
         param($Path)
         $stream=New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($Path))
         try { return $translationSerializer.ReadObject($stream) } finally { $stream.Dispose() }
-    } (Join-Path $root 'Scripts/ManagerPanelTranslations.json')
+    } (Join-Path $root '管理面板/Scripts/ManagerPanelTranslations.json')
     Assert-Panel ($canonical.Count-eq7-and$resources.Catalog.Count-eq7) '标准词库与内嵌运行词库均含七种新增语言'
     foreach($locale in $canonical.Keys) {
         Assert-Panel ($canonical[$locale].Count-eq$resources.Catalog[$locale].Count) '标准词库和发布内嵌词库键数一致'
@@ -358,7 +421,7 @@ try {
     $portableDirectory=Join-Path $temp 'portable panel'
     [void][IO.Directory]::CreateDirectory($portableDirectory)
     $portablePath=Join-Path $portableDirectory 'SelectionPanel.psm1'
-    [IO.File]::Copy((Join-Path $root 'Scripts/Installer.psm1'),$portablePath)
+    [IO.File]::Copy((Join-Path $root '管理面板/Scripts/Installer.psm1'),$portablePath)
     $portableModule=Import-Module $portablePath -Prefix Isolated -PassThru -DisableNameChecking
     try {
         foreach($locale in @('bo','ja','fr','es','de','ru','ko')) {
@@ -496,26 +559,127 @@ try {
         Assert-Panel ([bool]$read.Error -and @($read.Entries).Count -eq $groups.Count -and @($read.Entries | Where-Object {$_.Column -eq 1})[0].Key -ceq 'flutter') ('坏布局恢复默认且无卡片丢失：'+$bad)
         Assert-Panel ([IO.File]::ReadAllText($layoutPath) -ceq $raw) '只读坏布局不覆盖原始文件'
     }
-    $main = Join-Path $root 'Scripts/Installer.psm1'
+    $main = Join-Path $root '管理面板/Scripts/Installer.psm1'
     $common = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
+    $languageTools = Join-Path $root '【WindowsOS】编程语言开发辅助工具/Scripts/SelectionPanel.psm1'
     $frontend = Join-Path $root '【WindowsOS】前端开发相关辅助工具/Scripts/SelectionPanel.psm1'
+    $gitInit = Join-Path $root '【WindowsOS】新建Git本地仓并同步/Scripts/SelectionPanel.psm1'
+    $ghCreate = Join-Path $root '【WindowsOS】仅创建GitHub远程仓库/Scripts/SelectionPanel.psm1'
+    $ghSync = Join-Path $root '【WindowsOS】创建GitHub仓库并同步/Scripts/SelectionPanel.psm1'
+    $gitFilter = Join-Path $root '【WindowsOS】配置 Git 过滤器/Scripts/SelectionPanel.psm1'
+    $gitPush = Join-Path $root '【WindowsOS】仅push/Scripts/SelectionPanel.psm1'
     $readme = Join-Path $root '【WindowsOS】打开 README.md/Scripts/SelectionPanel.psm1'
     $mermaid = Join-Path $root '【WindowsOS】导出 Mermaid 图/Scripts/SelectionPanel.psm1'
-    $copies = @((Join-Path $root 'Scripts/SelectionPanel.psm1'), $common) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { Test-Path -LiteralPath $_ })
+    $copies = @((Join-Path $root '管理面板/Scripts/SelectionPanel.psm1'), $common) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*' | ForEach-Object { Join-Path $_.FullName 'Scripts/SelectionPanel.psm1' } | Where-Object { Test-Path -LiteralPath $_ })
     foreach ($copy in $copies) {
-        $source = if ($copy -in @($frontend, $mermaid, $readme)) { $main } else { $common }
+        $source = if ($copy -in @($languageTools, $frontend, $mermaid, $readme, $gitInit, $ghCreate, $ghSync, $gitFilter, $gitPush)) { $main } else { $common }
         Assert-Panel ((Get-FileHash -LiteralPath $copy).Hash -ceq (Get-FileHash -LiteralPath $source).Hash) '面板副本与对应的面板源码同字节'
         $bytes = [IO.File]::ReadAllBytes($copy)
         Assert-Panel ($bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) 'PowerShell5.1中文保留UTF8 BOM'
         $errors = $null
-        [void][Management.Automation.Language.Parser]::ParseFile($copy, [ref]$null, [ref]$errors)
+        $panelAst = [Management.Automation.Language.Parser]::ParseFile($copy, [ref]$null, [ref]$errors)
+        $controls = $panelAst.Find({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Initialize-JobsPanelSearchControls'
+        }, $true)
+        Assert-Panel ($null -ne $controls -and $controls.Extent.Text -match "-ReferencedAssemblies\s+@\([^)]*'Accessibility\.dll'") ("PowerShell 5.1 编译 ButtonBaseAccessibleObject 需要引用 Accessibility.dll · " + $copy)
         Assert-Panel (@($errors).Count -eq 0) '所有面板副本语法通过'
     }
     if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
         Save-JobsPanelPreferences light zh-Hans -Path $path
+        $preview = & $module {
+            param($Items,$Path)
+            New-JobsFeatureSelectionForm -Packages $Items -Selected @() -Installed @() -Mode Manage -Preview -PreferencesPath $Path
+        } $features $path
+        try {
+            # 默认不显示窗口。直接绘制每个图标，包括首屏下方的行。
+            Assert-Panel ($preview.FeatureRows.Count -eq $features.Count) '真实预览包含全部安装项'
+            foreach ($id in $iconKinds.Keys) {
+                $row = $preview.FeatureRows[$id]
+                Assert-Panel ($null -ne $row -and $row.Icon -is [JobsExtensionPanel.FeatureIcon]) ("安装项缺少图标控件 $id")
+                Assert-Panel ($row.Icon.Kind -ceq $iconKinds[$id]) ("图标未绑定对应的功能 ID $id")
+                Assert-Panel ($row.Icon.Parent.ClientRectangle.Contains($row.Icon.Bounds) -and $row.Check.Right -le $row.Icon.Left -and $row.Icon.Right -le $row.Title.Left) ("图标列越界或被遮挡 $id")
+                Assert-PanelIconPaint $row.Icon $id
+            }
+            Write-Host ("WinForms 图标绘制通过 " + $iconKinds.Count + ' 项')
+            if ($RenderDirectory) {
+                $target = Join-Path ([IO.Path]::GetFullPath($RenderDirectory)) ('Panel-' + [guid]::NewGuid().ToString('N'))
+                [void][IO.Directory]::CreateDirectory($target)
+                $preview.LogView.Text = '预览模式。勾选功能后可查看操作计划，不会更改右键菜单。'
+                $form = $preview.Form
+                $form.Show()
+                [Windows.Forms.Application]::DoEvents()
+                $group = $preview.Groups[0]
+                $first = $group.Checks[0]
+                $first.Checked = $true
+                $views = @(
+                    @{ Name = 'manager'; Width = 1240; Height = 900; Columns = 2 }
+                    @{ Name = 'edit'; Width = 1240; Height = 900; Columns = 2 }
+                    @{ Name = 'narrow'; Width = 760; Height = 740; Columns = 1 }
+                )
+                foreach ($view in $views) {
+                    if ($view.Name -eq 'edit') { $group.Edit.PerformClick() }
+                    $form.ClientSize = [Drawing.Size]::new([int]($view.Width * $preview.Scale), [int]($view.Height * $preview.Scale))
+                    $form.PerformLayout()
+                    [Windows.Forms.Application]::DoEvents()
+                    $form.Refresh()
+                    Assert-PanelPreferencePosition $preview ("预览右上工具组 " + $view.Name)
+                    Assert-Panel ($group.Editing -eq ($view.Name -ne 'manager')) '编辑状态只在点击后切换'
+                    Assert-Panel ($preview.GroupColumns -eq $view.Columns) ("窗口实际宽度 {0}px，期望 {1} 列" -f $form.ClientSize.Width, $view.Columns)
+                    Assert-Panel ($first.Checked -and $first.Visible -ne $group.Editing) '调整宽度不改变选择，排序时隐藏勾选框'
+                    foreach ($id in $iconKinds.Keys) {
+                        Assert-Panel ($preview.FeatureRows[$id].Icon.Visible) ("预览中图标被隐藏 " + $view.Name + " / $id")
+                    }
+                    # 只导出窗体客户区，排除标题栏和窗框。保留 WinForms 自己的绘制结果。
+                    $frame = [Drawing.Bitmap]::new($form.Width, $form.Height)
+                    try {
+                        $form.DrawToBitmap($frame, [Drawing.Rectangle]::new([Drawing.Point]::Empty, $form.Size))
+                        $origin = $form.PointToScreen([Drawing.Point]::Empty)
+                        $bounds = [Drawing.Rectangle]::new(($origin.X - $form.Left), ($origin.Y - $form.Top), $form.ClientSize.Width, $form.ClientSize.Height)
+                        $image = $frame.Clone($bounds, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+                        try {
+                            $file = Join-Path $target ($view.Name + '.png')
+                            $image.Save($file, [Drawing.Imaging.ImageFormat]::Png)
+                            Assert-Panel ((Get-Item -LiteralPath $file).Length -gt 0) '窗口截图已写入'
+                        } finally { $image.Dispose() }
+                    } finally { $frame.Dispose() }
+                }
+                $group.Edit.PerformClick()
+                Assert-Panel (-not $group.Editing -and $first.Checked -and $first.Visible) '完成后恢复原先勾选'
+                Write-Host "Windows 面板图保存在 $target"
+            }
+        } finally {
+            $preview.Form.Dispose()
+            $preview.Font.Dispose()
+            $preview.LogView.Font.Dispose()
+            $preview.ToolTip.Dispose()
+            $preview.Timer.Dispose()
+        }
         $fixture = @([pscustomobject]@{ Id = 'fixture'; Label = '📋 复制绝对路径'; Description = '复制文件或文件夹的绝对路径。'; Group = '本功能' })
         $state = & $module { param($Items, $Path) New-JobsFeatureSelectionForm -Packages $Items -Selected @('fixture') -Installed @() -Mode Manage -PreferencesPath $Path } $fixture $path
         try {
+            Assert-Panel ($state.OperationBox.Controls.Count -eq 2 -and $state.OperationBox.SelectedIndex -eq 0) '安装、卸载两个操作直接可见，默认安装'
+            Assert-Panel ($state.FeatureRows.fixture.Icon -is [JobsExtensionPanel.FeatureIcon] -and $null -eq $state.FeatureRows.fixture.Up) '图标独立绘制，首次编辑前不创建排序按钮'
+            $fallback = $state.FeatureRows.fixture.Icon
+            Assert-Panel ($fallback.Kind -ceq 'Default') '未知功能绑定通用图标'
+            $metadata = $fallback.Text
+            try {
+                $fallback.Text = ''
+                Assert-PanelIconPaint $fallback '无图形前缀的未知功能'
+            } finally { $fallback.Text = $metadata }
+            Assert-Panel ($state.ConfirmButton.Role -eq 'Primary' -and $state.CleanupButton.Role -eq 'Danger') '确认与清理使用独立的可用和禁用样式'
+            $click = [Windows.Forms.Button].GetMethod('OnClick', [Reflection.BindingFlags]'NonPublic,Instance')
+            foreach ($index in @(1,0)) {
+                [void]$click.Invoke($state.OperationBox.Controls[$index], @([EventArgs]::Empty))
+                Assert-Panel ($state.OperationBox.SelectedIndex -eq $index -and $state.OperationBox.Controls[$index].Role -eq 'Active') '操作切换与高亮同步'
+                Assert-Panel ($state.Operation -eq @('Install','Uninstall')[$index] -and $state.Checks[0].Checked) '切换操作保留勾选'
+                Assert-Panel ($state.ConfirmButton.Enabled -eq ($index -eq 0)) '未安装项目不能提交卸载'
+            }
+            $initialSize = $state.Form.ClientSize
+            $state.Form.ClientSize = New-Object Drawing.Size(([int](640*$state.Scale)), ([int](510*$state.Scale)))
+            $state.Form.PerformLayout()
+            Assert-Panel ($state.LogView.Height -ge [int](60*$state.Scale) -and $state.ContentPanel.Height -ge $state.Layout.RowHeight) '短窗口仍可看到一行功能和日志正文'
+            $state.Form.ClientSize = $initialSize
             $originalForm = $state.Form
             Assert-Panel ($state.ThemeBox.Items.Count -eq 4 -and $state.ThemeBox.Items[3] -ceq '液态玻璃') '原生主题下拉含液态玻璃'
             Assert-Panel ($state.ElapsedLabel.Text -ceq '' -and $state.ElapsedValue.Text -ceq '') '空闲时页眉不显示零计时'
@@ -531,8 +695,14 @@ try {
                 foreach ($language in @('zh-Hans','zh-Hant','bo','en','ja','fr','es','de','ru','ko')) {
                     $state.Preferences.Theme = $theme; $state.Preferences.Language = $language
                     Update-JobsPanelPresentation $state -Force
+                    $group = $state.Groups[0]
+                    Assert-Panel (-not $group.Header.Bounds.IntersectsWith($group.Edit.Bounds) -and $group.Edit.Right -le $group.MoveHandle.Left) '组标题、编辑和拖动把手互不重叠'
+                    Assert-Panel ($group.Counter.Right -le $group.Box.ClientSize.Width -and -not $group.Counter.Bounds.IntersectsWith($group.Edit.Bounds)) '长译文换行后计数不压住操作'
+                    Assert-Panel ($state.LogView.Height -ge [int](60*$state.Scale) -and $state.ContentPanel.Height -ge $state.Layout.RowHeight) '换肤换语后日志与列表保留最小空间'
+                    Assert-Panel (-not $state.OperationBox.Bounds.IntersectsWith($state.HeaderDetailsLabel.Bounds)) '切换操作不遮挡说明'
+                    if ($state.SearchBox) { Assert-Panel (-not $state.OperationBox.Bounds.IntersectsWith($state.SearchBox.Bounds)) '操作和搜索没有重叠' }
                     Assert-Panel (-not $state.HeaderLabel.Bounds.IntersectsWith($state.PreferencePanel.Bounds) -and -not $state.HeaderDetailsLabel.Bounds.IntersectsWith($state.PreferencePanel.Bounds)) '十语言工具组不遮挡页眉标题和正文'
-                    Assert-Panel ($state.PreferencePanel.Right -eq $state.Form.ClientSize.Width - $state.Padding) '十语言工具组右边距一致'
+                    Assert-PanelPreferencePosition $state "十语言工具组右边距一致 $theme / $language"
                     Assert-Panel ($state.ThemeBox.Height -eq $state.LanguageBox.Height -and $state.ThemeLabel.Height -eq $state.ThemeBox.Height -and $state.LanguageLabel.Height -eq $state.LanguageBox.Height) '主题语言标签与下拉同高并垂直居中'
                     $routeCenter = $state.RouteBox.Top + $state.RouteBox.Height / 2.0
                     $autoCenter = $state.CleanupPanel.Top + $state.AutoCleanup.Top + $state.AutoCleanup.Height / 2.0
@@ -557,10 +727,11 @@ try {
                 }
             }
             $savedSize = $state.Form.ClientSize
-            foreach ($width in @([int](680 * $state.Scale), [int](1280 * $state.Scale), [int](1600 * $state.Scale))) {
+            # 单项窗口默认宽 680，先放宽再收窄，确保覆盖两个方向的 ClientSizeChanged。
+            foreach ($width in @([int](1280 * $state.Scale), [int](680 * $state.Scale), [int](1600 * $state.Scale))) {
                 $state.Form.ClientSize = New-Object Drawing.Size($width, $savedSize.Height)
                 $state.Form.PerformLayout()
-                Assert-Panel ($state.PreferencePanel.Right -eq $state.Form.ClientSize.Width - $state.Padding) 'ClientSize变化自动重定位右上工具组'
+                Assert-PanelPreferencePosition $state "ClientSize变化自动重定位右上工具组 requested=$width"
                 Assert-Panel (-not $state.HeaderLabel.Bounds.IntersectsWith($state.PreferencePanel.Bounds)) '调整宽度后标题与工具组不重叠'
                 Assert-Panel ($state.Running -and $state.Checks[0].Checked -and $state.LogView.Text -ceq $savedLog) '调整宽度保留活动任务勾选和日志'
             }
@@ -584,7 +755,7 @@ try {
             }
 
         } finally { $state.Form.Dispose(); $state.LogView.Font.Dispose(); $state.Font.Dispose(); $state.ToolTip.Dispose(); $state.Timer.Dispose() }
-    } else { Write-Host 'SKIP: WinForms原生主题、十语言布局和系统跟随交互需在Windows运行；跨平台偏好、资源和语法已覆盖。' }
+    } else { Write-Host 'SKIP: 图标像素、原生主题、十语言布局和系统跟随交互需在 Windows 运行。已核对全部安装项的图标类别和兜底。' }
 } finally {
     if ([IO.Directory]::Exists($temp)) { [IO.Directory]::Delete($temp, $true) }
 }

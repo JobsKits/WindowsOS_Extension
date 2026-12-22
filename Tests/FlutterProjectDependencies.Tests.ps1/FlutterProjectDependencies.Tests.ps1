@@ -356,10 +356,108 @@ try {
     & $module { $script:cancel=$false }
     & $module { param($p) Invoke-JobsProjectDependencyAction $p pub-get } $project
     $calls = @(& $module { $script:calls.ToArray() })
-    Assert ($calls.Count -eq 2 -and $calls[0] -ceq 'flutter-health' -and $calls[1] -like '*|pub get|*') 'Pub 只检查 SDK 并获取 Pub，不调用其它平台或 fzf'
+    Assert ($calls.Count -eq 3 -and $calls[0] -ceq 'flutter-health' -and $calls[1] -like '*|pub upgrade --no-example|*' -and $calls[2] -like '*|pub get --no-example|*') 'Pub 只检查一次 SDK，按约束升级后拉取，不调用其它平台或 fzf'
     & $module { $script:calls.Clear(); $script:failCommand='pub get' }
     Assert-Throws { & $module { param($p) Invoke-JobsProjectDependencyAction $p pub-get } $project } 'Pub 失败传播'
     & $module { $script:failCommand=''; $script:calls.Clear() }
+    # 通过两个实际包扫描同一临时目录，以假 SDK 核对命令和边界，断言预览零副作用。
+    $tree = Join-Path $temp '全工程 & Pub'
+    $included = @('JobsByPubs/JobsOne', 'JobsByPubs/JobsOne/example', 'packages/foo', 'modules/bar', 'apps/example', 'packages/work/example')
+    $skipped = @('build/generated', '.private/tool', 'vendor/v', 'ThirdParty/x', 'third_party/pkg', 'node_modules/pkg',
+                 'Pods/vendor', 'PodsManual/pkg', 'ManualByLocalPods@Pods/foo', 'DerivedData/pkg', 'oh_modules/pkg',
+                 'Scripts/Tools/HarmonyHost/compat/adapter', 'Tools/cacheSDK/packages/flutter', 'foreign/nested', 'packages/work', 'packages/overridden')
+    foreach ($child in @('') + $included + $skipped) {
+        $dir = if ($child) { Join-Path $tree $child } else { $tree }
+        [void][IO.Directory]::CreateDirectory((Join-Path $dir 'lib'))
+        $manifest = "name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n"
+        if ($child -eq 'packages/work') { $manifest += "resolution: workspace`n" }
+        if (-not $child) { $manifest += "workspace:`n  - packages/work`n  - packages/overridden`n" }
+        [IO.File]::WriteAllText((Join-Path $dir 'pubspec.yaml'), $manifest)
+    }
+    [IO.File]::WriteAllText((Join-Path $tree 'packages/overridden/pubspec_overrides.yaml'), 'resolution: "workspace" # 共享锁')
+    [void][IO.Directory]::CreateDirectory((Join-Path $tree 'Tools/cacheSDK/bin'))
+    [IO.File]::WriteAllText((Join-Path $tree 'Tools/cacheSDK/bin/flutter.bat'), 'not executed')
+    [IO.File]::WriteAllText((Join-Path $tree 'foreign/.git'), 'external repository')
+    $link = Join-Path $tree 'linked'
+    try { [void](New-Item -ItemType SymbolicLink -Path $link -Target $project -ErrorAction Stop) }
+    catch { Write-Host '当前账户不能创建测试链接，链接夹具待核。' }
+    $expected = @($tree) + @($included | ForEach-Object { Join-Path $tree $_ })
+    $baseline = @(Get-ChildItem -LiteralPath $tree -Recurse -Force | ForEach-Object FullName)
+    $preview = (& $module { param($p) Invoke-JobsProjectDependencyAction $p pub-get -Check } $tree 6>&1 | Out-String)
+    Assert (($preview -split '\r?\n' | Where-Object { $_.StartsWith('  ' + $tree) }).Count -eq $expected.Count) '只读计划列出独立根、子包和 example'
+    Assert ((& $module { $script:calls.Count }) -eq 0 -and (@(Get-ChildItem -LiteralPath $tree -Recurse -Force | ForEach-Object FullName) -join '|') -ceq ($baseline -join '|')) 'Pub 预览没有 SDK 命令或文件写入'
+    Assert-Throws { & $module { param($p) Invoke-JobsProjectDependencyAction $p pub-get -Check } (Join-Path $tree 'packages/work') } '拒绝从 workspace 成员触及上级工程'
+    & $module { param($p) Invoke-JobsProjectDependencyAction $p pub-get } $tree
+    $calls = @(& $module { $script:calls.ToArray() })
+    Assert ($calls.Count -eq 1 + 2*$expected.Count -and $calls[0] -ceq 'flutter-health') '全工程复用同一 SDK，只体检一次'
+    foreach ($dir in $expected) {
+        $index = [Array]::IndexOf($calls, 'flutter.bat|pub upgrade --no-example|'+$dir)
+        Assert ($index -ge 1 -and $calls[$index+1] -ceq ('flutter.bat|pub get --no-example|'+$dir)) ('按约束升级后拉取一次：' + $dir)
+    }
+    $legacy = Import-Module (Join-Path $root '【WindowsOS】Flutter 安装依赖（pub get）/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    $legacyPlan = @(& $legacy { param($p) Get-JobsPubPlan $p } $tree)
+    Assert (($legacyPlan -join '|') -ceq (($calls | Where-Object { $_ -match '\|pub get ' } | ForEach-Object { $_.Split('|')[2] }) -join '|')) '独立包与聚合包的解析范围一致'
+    # 聚合入口须先处理根锁，任何退出均不应启动 SDK。独立脚本使用相同的判断。
+    $pubLock = Join-Path $tree 'pubspec.lock'
+    $childLock = Join-Path $legacyPlan[1] 'pubspec.lock'
+    [IO.File]::WriteAllText($childLock,'child')
+    [IO.File]::WriteAllText($pubLock,'root')
+    & $module { $script:calls.Clear() }
+    Assert-Throws {
+        & $module {
+            param($p)
+            function Read-JobsEnterChoiceHost { param($prompt) if ($prompt -match 'pubspec.lock') { return $null }; return '' }
+            Invoke-JobsProjectDependencyAction $p pub-get
+        } $tree
+    } '锁文件选择时 EOF 必须终止'
+    Assert ((& $module { $script:calls.Count }) -eq 0 -and [IO.File]::ReadAllText($pubLock) -ceq 'root') 'EOF 保留文件且未启动 SDK'
+    & $module {
+        param($p,$lockPath)
+        function Read-JobsEnterChoiceHost { param($prompt) if ($prompt -match 'pubspec.lock') { return ' ' }; return '' }
+        function Get-JobsDependencyFlutter {
+            if ([IO.File]::Exists($lockPath)) { throw '锁文件未先删除' }
+            $script:calls.Add('after-lock')
+            [pscustomobject]@{Flutter='flutter.bat'}
+        }
+        Invoke-JobsProjectDependencyAction $p pub-get
+    } $tree $pubLock
+    Assert ((& $module { $script:calls[0] }) -ceq 'after-lock' -and [IO.File]::ReadAllText($childLock) -ceq 'child') '空格仅删除根锁，先于 SDK 体检'
+    $pubModule = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/pub-get/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    foreach ($worker in @($pubModule, $legacy)) {
+        [IO.File]::WriteAllText($pubLock,'root')
+        & $worker { param($p) Confirm-JobsPubLock $p { '' } } $tree
+        Assert ([IO.File]::ReadAllText($pubLock) -ceq 'root') '直接回车保留根锁'
+        & $worker { param($p) Confirm-JobsPubLock $p { '删' } } $tree
+        Assert (-not [IO.File]::Exists($pubLock)) '非空字符删除根锁'
+        Assert-Throws {
+            & $worker { param($p,$file) Confirm-JobsPubLock $p { [IO.File]::WriteAllText($file,'new'); 'x' } } $tree $pubLock
+        } '确认期间新增根锁必须终止'
+        Assert ([IO.File]::ReadAllText($pubLock) -ceq 'new') '不删除并发新增的文件'
+        [IO.File]::Delete($pubLock)
+        if (Test-Path -LiteralPath $link) {
+            [void](New-Item -ItemType SymbolicLink -Path $pubLock -Target $childLock)
+            Assert-Throws { & $worker { param($p) Confirm-JobsPubLock $p { 'x' } } $tree } '不能删除锁文件链接'
+            Assert ([IO.File]::ReadAllText($pubLock) -ceq 'child') '链接及其指向文件均保留'
+            [IO.File]::Delete($pubLock)
+        }
+    }
+    $events = New-Object 'System.Collections.Generic.List[string]'
+    $reports = New-Object 'System.Collections.Generic.List[string]'
+    $broken = $legacyPlan[1]
+    $runner = {
+        param($sdk,$arguments,$path)
+        $events.Add(($arguments -join ' ') + '|' + $path)
+        if ($path -ceq $broken) { throw 'fixture upgrade failure' }
+    }
+    $report = { param($message) $reports.Add($message) }
+    Assert-Throws { & $legacy { param($u,$op,$print) Invoke-JobsPubPlan $u 'sdk' $op $print } $legacyPlan $runner $report } '单元失败汇总后向上传递'
+    Assert ($events.Count -eq 2*$expected.Count-1 -and -not $events.Contains('pub get --no-example|'+$broken) -and $reports[-1] -match '成功 6，失败 1') '升级失败不执行该单元 get，继续后续并汇总'
+    $events.Clear()
+    $abort = { $events.Add('cancel'); throw [OperationCanceledException]::new('cancel') }
+    Assert-Throws { & $legacy { param($u,$op,$print) Invoke-JobsPubPlan $u 'sdk' $op $print } $legacyPlan $abort $report } '取消不被单项重试吞掉'
+    Assert ($events.Count -eq 1) '取消立即停止后续 Pub 调用'
+    & $module { $script:calls.Clear() }
+
     & $module { param($p) Invoke-JobsProjectDependencyAction $p web-dependencies } $project
     Assert ((& $module { $script:calls.Count }) -eq 0) '无 package.json 的 Web 不安装 Node 或 SDK'
 
@@ -497,6 +595,83 @@ try {
     $metadata = & $fresh { param($file,$p) Get-JobsSetupFlutter $file $p 'system' } (Join-Path $sdk 'bin/flutter.bat') $project
     Assert ($metadata.FrameworkVersion -ceq '3.29.3' -and $metadata.Architecture -ceq 'windows_x64') '从真实格式输出解析归档所需SDK版本与架构'
     $manager = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    & $manager { function script:Invoke-JobsFlutterVersionAction { throw 'fixture: unexpected SDK preparation' } }
+    # 模拟实时 SDK 管道，保留原文用于版本解析，并分别检查终端及本轮日志。
+    $flutter = Join-Path $sdk 'bin/flutter.bat'
+    $json = @('{','  "frameworkVersion":"3.29.3",','  "channel":"stable",','  "repositoryUrl":"https://example.test/repo.git",','  "dartSdkVersion":"3.7.2"','}') -join [Environment]::NewLine
+    $esc = [string][char]27
+    foreach ($mode in @('color','plain','failure')) {
+        $out = [Console]::Out
+        $err = [Console]::Error
+        $screen = [IO.StringWriter]::new()
+        $homePath = Join-Path $temp $mode
+        $failure = $null
+        try {
+            [Console]::SetOut($screen)
+            [Console]::SetError($screen)
+            $beforeOut = [Console]::Out
+            $beforeError = [Console]::Error
+            & $fresh {
+                param($p,$exe,$json,$base,$displayMode)
+                function Get-JobsInstallRoot { $base }
+                function Test-JobsEnterChoiceColor { $displayMode -ne 'plain' }
+                function Test-JobsSetupInteractive { $true }
+                function Read-JobsEnterChoiceHost { '' }
+                function Get-JobsSetupProfile { [pscustomobject]@{ FlutterMode='system'; FlutterPath=$exe } }
+                function Invoke-JobsSetupProcess {
+                    param($File,$Arguments)
+                    if ($Arguments -contains 'pub' -and $displayMode -eq 'failure') {
+                        [Console]::WriteLine('Got dependencies!')
+                        [Console]::Error.WriteLine('Failed to update packages.')
+                        throw 'fixture pub failure'
+                    }
+                    if ($Arguments -contains '--version' -and $Arguments -notcontains '--machine') {
+                        $version = 'Dart SDK version: 3.7.2 (stable) on "windows_x64"'
+                        [Console]::Error.WriteLine($version)
+                        return [pscustomobject]@{StdOut='';StdErr=$version;ExitCode=0}
+                    }
+                    $text = if ($Arguments -contains '--machine') { $json } else { @('Resolving dependencies...', 'Downloading packages...', 'package output', 'Got dependencies!', 'Changed 3 dependencies!') -join [Environment]::NewLine }
+                    [Console]::WriteLine($text)
+                    [pscustomobject]@{StdOut=$text;StdErr='';ExitCode=0}
+                }
+                Invoke-JobsProjectDependencyAction $p pub-get
+            } $project $flutter $json $homePath $mode 6>$null
+        } catch { $failure = $_.Exception.Message }
+        finally {
+            $restored = [Console]::Out -eq $beforeOut -and [Console]::Error -eq $beforeError
+            [Console]::SetOut($out)
+            [Console]::SetError($err)
+            $screen.Dispose()
+        }
+        Assert $restored ('执行后恢复终端两路输出 ' + $mode)
+        $shown = $screen.ToString()
+        $log = [IO.File]::ReadAllText((Get-ChildItem (Join-Path $homePath 'logs') -Filter 'dependencies-*.log').FullName)
+        Assert (-not $log.Contains($esc) -and $log.Contains($project) -and $log.Contains($flutter)) '路径与结果日志不含控制码'
+        if ($mode -eq 'failure') {
+            Assert ($failure -eq 'fixture pub failure' -and -not ($shown+$log).Contains('完成：flutter pub get')) '失败保留错误且不宣告 Pub 完成'
+            Assert ($shown.Contains($esc+'[91mPub 失败：') -and $shown.Contains($esc+'[91mPub 汇总：成功 0，失败 1')) '失败和含失败单元的汇总标红'
+            Assert ($shown.Contains($esc+'[91mFailed to update packages.'+$esc+'[0m')) '即使之前有完成文字，仍以执行失败为准'
+            continue
+        }
+        Assert (-not $failure -and $log.Contains('完成：flutter pub get')) 'SDK 解析与 Pub 成功日志'
+        if ($mode -eq 'plain') {
+            Assert (-not $shown.Contains($esc) -and $shown.Contains($json)) '禁色的版本输出保留原文'
+            continue
+        }
+        Assert ($shown.Contains('工程：'+$esc+'[94m'+$project+$esc+'[0m；动作：') -and $shown.Contains('Flutter 命令：'+$esc+'[94m'+$flutter+$esc+'[0m')) '仅实际路径为蓝色'
+        $green = ($json -split '\r?\n' | ForEach-Object { $esc+'[92m'+$_+$esc+'[0m' }) -join [Environment]::NewLine
+        Assert ($shown.Replace($esc+'[4m','').Replace($esc+'[24m','').Contains($green)) '版本 JSON 含花括号、链接和 channel 均用绿色'
+        foreach ($step in @('检查项目 Flutter SDK','检查项目 Dart runtime','flutter pub get')) {
+            Assert ($shown.Contains($esc+'[92m✔ 完成：'+$step+$esc+'[0m')) ('成功结果标绿 '+$step)
+        }
+        Assert ($shown.Contains($esc+'[92mPub 汇总：成功 ')) '全部成功时汇总标绿'
+        Assert ($shown.Contains($esc+'[92mDart SDK version: 3.7.2 (stable) on "windows_x64"'+$esc+'[0m')) 'stderr 中的完整 Dart 版本行标绿'
+        foreach ($step in @('▶ 开始：检查项目 Flutter SDK','▶ 开始：检查项目 Dart runtime','Resolving dependencies...','Downloading packages...',('flutter pub upgrade --no-example  '+$project),('flutter pub get --no-example  '+$project))) {
+            Assert ($shown.Contains($esc+'[93m'+$step+$esc+'[0m')) ('进行中标黄 '+$step)
+        }
+        Assert ($shown.Contains($esc+'[92mGot dependencies!'+$esc+'[0m') -and $shown.Contains($esc+'[92mChanged 3 dependencies!'+$esc+'[0m')) '工具的明确完成行标绿'
+        Assert ($shown.Contains([Environment]::NewLine+'package output'+[Environment]::NewLine)) '进度颜色不污染包管理器普通输出'
+    }
     & $manager {
         $script:preparations=0
         $script:cancelPreparation=$false

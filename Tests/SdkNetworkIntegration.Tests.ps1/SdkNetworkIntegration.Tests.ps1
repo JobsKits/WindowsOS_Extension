@@ -5,11 +5,12 @@ $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $genesis=Split-Path -Parent (Split-Path -Parent $root)
 $script:checks=0
 function Assert-Integration([bool]$Ok,[string]$Text){$script:checks++;if(-not$Ok){throw $Text}}
-$temporary=Join-Path ([IO.Path]::GetTempPath()) ('JobsSdkRouteIntegration-'+[guid]::NewGuid().ToString('N'))
+$temporary = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+if (Test-Path -LiteralPath $temporary) { throw '临时夹具目录已存在。' }
 [void][IO.Directory]::CreateDirectory($temporary)
 try {
     $canonical=Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts'
-    # 三个仓各有自己的输出适配。仓内整文件逐字节一致，仓间额外比较路由核心和说明。
+    # SourceTree 两个独立模拟器复用扩展适配，其余包按各自仓库校验。
     function Get-SdkRouteBody([string]$Directory) {
         $file = Join-Path $Directory 'SdkDownloadRoute.ps1/SdkDownloadRoute.ps1'
         $text = [IO.File]::ReadAllText($file)
@@ -19,28 +20,54 @@ try {
         return $text.Substring($begin,$end-$begin)
     }
     $body = Get-SdkRouteBody $canonical
-    $readme = (Get-FileHash -LiteralPath (Join-Path $canonical 'SdkDownloadRoute.ps1/README.md')).Hash
+    function Get-AdapterHashes([string]$Directory) {
+        return @{
+            Output = (Get-FileHash -LiteralPath (Join-Path $Directory 'SdkDownloadOutput.ps1/SdkDownloadOutput.ps1')).Hash
+            Route = (Get-FileHash -LiteralPath (Join-Path $Directory 'SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')).Hash
+        }
+    }
+    $sourceTree = Join-Path $genesis 'JobsCommand@SourceTree/SourceTree@WindowsOS'
+    $simulators = @('Android','Harmony' | ForEach-Object {
+        Join-Path $sourceTree ('Scripts/Features/Jobs' + $_ + 'SimulatorCreator/Scripts')
+    })
+    $extensionHashes = Get-AdapterHashes $canonical
+    $readmePath = Join-Path $canonical 'SdkDownloadRoute.ps1/README.md'
+    $readme = (Get-FileHash -LiteralPath $readmePath).Hash
+    # 两个独立包的说明多出目录和小标题，正文仍须与公共说明一致。
+    $manual = [IO.File]::ReadAllText($readmePath)
+    $manual = $manual.Replace('## 🔥', "[toc]`n`n## 🔥").Replace('该模块由同目录', "## 下载选路与重试`n`n该模块由同目录")
+    $lines = [regex]::Match($manual, '当前总行数：(\d+)').Groups[1].Value
+    $manual = $manual.Replace(('当前总行数：' + $lines), ('当前总行数：' + ([int]$lines + 1)))
+    $checkedSimulators = 0
     $count = 0
     $areas = @(
         @{ Root=$root; Source=$canonical },
         @{ Root=(Join-Path $genesis 'JobsCommand@Flutter/Flutter@WindowsOS'); Source=(Join-Path $genesis 'JobsCommand@Flutter/Flutter@WindowsOS/Scripts') },
-        @{ Root=(Join-Path $genesis 'JobsCommand@SourceTree/SourceTree@WindowsOS'); Source=(Join-Path $genesis 'JobsCommand@SourceTree/SourceTree@WindowsOS/Scripts') }
+        @{ Root=$sourceTree; Source=(Join-Path $sourceTree 'Scripts') }
     )
     foreach ($area in $areas) {
         $files = @(Get-ChildItem -LiteralPath $area.Root -Filter SdkDownloadOutput.ps1 -File -Recurse)
         Assert-Integration ($files.Count -gt 0) ('未发现 SDK 源文件：' + $area.Root)
-        $sourceHash = (Get-FileHash -LiteralPath (Join-Path $area.Source 'SdkDownloadOutput.ps1/SdkDownloadOutput.ps1')).Hash
-        $routeHash = (Get-FileHash -LiteralPath (Join-Path $area.Source 'SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')).Hash
+        $areaHashes = Get-AdapterHashes $area.Source
         foreach ($file in $files) {
             $count++
             $directory = if ($file.Directory.Name -ceq $file.Name) { $file.Directory.Parent.FullName } else { $file.Directory.FullName }
-            Assert-Integration ((Get-FileHash -LiteralPath $file.FullName).Hash -ceq $sourceHash) ('输出适配副本不一致：'+$directory)
-            Assert-Integration ((Get-FileHash -LiteralPath (Join-Path $directory 'SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')).Hash -ceq $routeHash) ('路由副本不一致：'+$directory)
+            $simulator = $directory -cin $simulators
+            $expected = if ($simulator) { $extensionHashes } else { $areaHashes }
+            Assert-Integration ((Get-FileHash -LiteralPath $file.FullName).Hash -ceq $expected.Output) ('输出适配副本不一致：'+$directory)
+            Assert-Integration ((Get-FileHash -LiteralPath (Join-Path $directory 'SdkDownloadRoute.ps1/SdkDownloadRoute.ps1')).Hash -ceq $expected.Route) ('路由副本不一致：'+$directory)
             Assert-Integration ((Get-SdkRouteBody $directory) -ceq $body) ('跨仓路由实现不一致：'+$directory)
-            Assert-Integration ((Get-FileHash -LiteralPath (Join-Path $directory 'SdkDownloadRoute.ps1/README.md')).Hash -ceq $readme) ('网络说明不一致：'+$directory)
+            $doc = Join-Path $directory 'SdkDownloadRoute.ps1/README.md'
+            if ($simulator) {
+                $checkedSimulators++
+                Assert-Integration ([IO.File]::ReadAllText($doc) -ceq $manual) ('模拟器网络说明不一致：'+$directory)
+            } else {
+                Assert-Integration ((Get-FileHash -LiteralPath $doc).Hash -ceq $readme) ('网络说明不一致：'+$directory)
+            }
         }
     }
-    Assert-Integration ($count -ge 44) '三个仓的独立随包 SDK 网络资源全部纳入'
+    Assert-Integration ($checkedSimulators -eq 2) '两个 SourceTree 独立模拟器缺少网络资源'
+    Assert-Integration ($count -ge 46) '三个仓的独立随包 SDK 网络资源全部纳入'
     foreach($name in @('JobsFlutterRunner','JobsFlutterTools')){
         $folder = @{JobsFlutterRunner='【WindowsOS】从终端运行 Flutter 项目'; JobsFlutterTools='【WindowsOS】Flutter开发相关辅助工具'}[$name]
         $module=Import-Module (Join-Path $root ($folder+'/Scripts/PackageInstaller.psm1')) -Force -PassThru -DisableNameChecking

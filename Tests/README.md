@@ -17,13 +17,27 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：23（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[Dart 导入回归](./RepairPackageImports.Tests.dart/README.md) 用临时工程检查预览、备份、并发修改和再次执行。
+
+[编程语言菜单回归](./LanguageManagement.Tests.ps1/README.md) 提供 PowerShell 独立发布验证与 C++14 工程判定、动作过滤、排序夹具。[命令隔离测试](./LanguageCommands.Tests.ps1/README.md) 验证实际执行脚本。
+
 每项测试保存在完整同名脚本包内；进入对应说明检查依赖和实际影响后运行。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、脚本导航 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
+- [构建产物清理隔离回归](./BuildArtifactCleaner.Tests.ps1/README.md)
+- [前端项目动作回归](./FrontendActions.Tests.ps1/README.md)
+- [前端安装与菜单回归](./FrontendManagement.Tests.ps1/README.md)
+- [鸿蒙模拟器依赖回归](./HarmonySimulatorBootstrap.Tests.ps1/README.md)
 - [MarkdownToc.Tests.mjs](./MarkdownToc.Tests.mjs/README.md)
+- Git 建仓的[原生菜单判断](./GitInitializerMenuTests.cpp/README.md)与[首次提交和推送测试](./GitInitializer.Tests.ps1/README.md)使用隔离目标。
+- [Git 过滤器](./GitFilter.Tests.ps1/README.md) 在独立发布副本上验证目录预置、本仓配置、既有暂存保护和整文件转换。
+- [GitHub 两种建仓流程](./GitHubCreation.Tests.ps1/README.md)使用隔离目标和模拟 API。菜单与 `git-init` 使用相同的[目录判断](./GitInitializerMenuTests.cpp/README.md)。
+- Git 推送的[工作树根判断](./GitPusherMenuTests.cpp/README.md)和[推送业务测试](./GitPusher.Tests.ps1/README.md)使用隔离目标。
 - [Dart 文件菜单包边界 C++ 夹具](./FlutterDartTargetTests.cpp/README.md)：9 项内存目录断言，不注册菜单。
-- [桌面菜单固定顺序 C++ 回归](./DesktopMenuOrderTests.cpp/README.md)：编译六份生产 handler，覆盖功能子集、回调排列、命令归属和菜单失败，不注册菜单。
+- [桌面和项目模拟器菜单 C++ 回归](./DesktopMenuOrderTests.cpp/README.md)：编译六份生产 handler，覆盖功能子集、回调排列、项目识别、点击复核、命令归属和菜单失败，不注册菜单。
 
 
 <!-- JOBS_SOURCE_SCRIPT_PACKAGES -->

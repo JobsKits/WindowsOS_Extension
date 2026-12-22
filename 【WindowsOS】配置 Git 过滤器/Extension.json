@@ -1,0 +1,12 @@
+{
+  "Id": "git-filter",
+  "Name": "JobsGitFilter",
+  "Label": "🧰 配置 Git 过滤器",
+  "Description": "预置或启用 Markdown 目录与有效行数过滤器，不自动提交。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "SelectionPanel.psm1"
+  ]
+}

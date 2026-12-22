@@ -1,4 +1,5 @@
 #pragma once
+#include "PanelRowOrder.h"
 #include <array>
 #include <string>
 #include <vector>
@@ -35,7 +36,7 @@ static const Entry Entries[] = {
     {L"codegen", L"⚙️ Flutter自动化生产代码"},
     {L"native-doctor", L"🧑‍⚕️ 原生Flutter项目体检"},
     {L"harmony-doctor", L"💓 OpenHarmony Flutter 环境体检"},
-    {L"maintenance", L"♻️ Flutter清理维护工具"},
+    {L"maintenance", L"🧹 Flutter清理维护"},
     {L"repair-android", L"🩹 修复 Android SDK / platforms 缺失"},
     {L"repair-imports", L"🈶 修复 Flutter 项目中文路径"},
     {L"repair-namespace", L"🏷️ 修复 Flutter 插件 namespace"},
@@ -56,12 +57,53 @@ static const Entry Entries[] = {
     {L"macos-doctor", L"💻 macOS Flutter 环境体检"},
     {L"windows-doctor", L"🪟 Windows Flutter 环境体检"},
     {L"linux-doctor", L"🐧 Linux Flutter 环境体检"},
+    {L"repair-package-imports", L"🔤 修复 Dart 相对 import 为 package 引用"},
+    {L"clean-build-artifacts", L"🗑️ 清理当前 Flutter 项目构建产物"},
+    {L"upgrade-linux", L"🐧 升级 Linux 依赖"},
+    {L"package-android", L"🤖 打包 Android"},
 };
 static const unsigned Count = sizeof(Entries) / sizeof(Entries[0]);
 using Selection = std::array<bool, Count>;
+// 原生子命令各有固定偏移。flutter clean 单独授权，其余维护命令共用一个开关。
+static const Entry MaintenanceCommands[] = {
+    {L"maint-global", L"🗑️ 清空全局缓存（flutter pub cache clean）"},
+    {L"maint-clean", L"🧹 清理构建产物（flutter clean）"},
+    {L"maint-ios", L"🍏 清理 iOS 构建产物"},
+    {L"maint-android", L"🤖 清理 Android 构建产物"},
+    {L"maint-ohos", L"🕊️ 清理鸿蒙构建产物"},
+    {L"maint-web", L"🌐 清理 Web 构建产物"},
+    {L"maint-macos", L"💻 清理 macOS 构建产物"},
+    {L"maint-windows", L"🪟 清理 Windows 构建产物"},
+    {L"maint-linux", L"🐧 清理 Linux 构建产物"},
+    {L"maint-clean-get", L"♻️ 清理构建产物后拉取依赖（flutter clean → flutter pub get）"},
+    {L"maint-get", L"📥 刷新依赖（flutter pub get）"},
+    {L"maint-upgrade", L"⬆️ 升级项目依赖（pub upgrade --major-versions）"},
+    {L"maint-repair", L"🛠️ 修复全局缓存（flutter pub cache repair）"},
+    {L"maint-pub", L"📦 清理 Pub 共享下载缓存（多个项目共用的下载包）"},
+    {L"maint-gradle", L"🧱 清理 Gradle 共享缓存（多个项目共用的构建依赖）"},
+    {L"maint-sdk", L"🧰 清理 FVM SDK 共享缓存（同版本项目共用的引擎产物，保留 Dart SDK）"},
+};
+static const unsigned CommandCount = Count + sizeof(MaintenanceCommands) / sizeof(MaintenanceCommands[0]);
+inline unsigned ActionIndex(const std::wstring& action) {
+    for (unsigned index = 0; index < Count; ++index) {
+        if (action == Entries[index].action) return index;
+    }
+    return Count;
+}
+static const unsigned MaintenanceIndex = ActionIndex(L"maintenance");
+static const unsigned CleanIndex = ActionIndex(L"clean-build-artifacts");
+inline unsigned InstallationIndex(unsigned command) {
+    if (command >= CommandCount) return Count;
+    if (command < Count) return command;
+    return std::wstring(MaintenanceCommands[command - Count].action) == L"maint-clean" ? CleanIndex : MaintenanceIndex;
+}
+inline const Entry* CommandEntry(unsigned command) {
+    if (command == MaintenanceIndex || command == CleanIndex || command >= CommandCount) return nullptr;
+    return command < Count ? &Entries[command] : &MaintenanceCommands[command - Count];
+}
 // 菜单对合法 Flutter 根目录展示已选动作；鸿蒙适配检查保留在点击和构建层。
 inline bool IsActionVisible(unsigned index) {
-    return index < Count;
+    return index < Count && index != MaintenanceIndex && index != CleanIndex;
 }
 inline bool IsActionAvailable(unsigned index, bool harmonyProject) {
     return index < Count && (std::wstring(Entries[index].action) != L"build-harmony" || harmonyProject);
@@ -69,25 +111,20 @@ inline bool IsActionAvailable(unsigned index, bool harmonyProject) {
 enum MenuGroup : unsigned {
     Development = 0, Doctors = 1, Repairs = 2, FetchDependencies = 3,
     ExportDependencies = 4, ImportDependencies = 5, Runtime = 6, Resources = 7,
-    UpgradeDependencies = 8, GroupCount = 9
+    UpgradeDependencies = 8, Maintenance = 9, GroupCount = 10
 };
 inline const wchar_t* GroupLabel(unsigned group) {
     static const wchar_t* labels[] = {
         L"🦋 Flutter 开发辅助", L"🏥 Flutter项目体检", L"🔧 Flutter 项目修复",
         L"📥 拉取Flutter项目工程相关依赖", L"🧩 提取Flutter项目工程依赖",
         L"📤 导入Flutter项目工程依赖", L"🔀 安装/切换Flutter运行环境", L"🧱 Flutter 资源与构建依赖",
-        L"⬆️ 升级 Flutter 项目依赖"
+        L"⬆️ 升级 Flutter 项目依赖", Entries[MaintenanceIndex].label
     };
     return group < GroupCount ? labels[group] : L"";
 }
-inline unsigned ActionIndex(const std::wstring& action) {
-    for (unsigned index = 0; index < Count; ++index) {
-        if (action == Entries[index].action) return index;
-    }
-    return Count;
-}
 inline unsigned ActionGroup(unsigned index) {
     if (index >= Count) return GroupCount;
+    if (index == MaintenanceIndex || index == CleanIndex) return Maintenance;
     const std::wstring action(Entries[index].action);
     if (action.compare(0, 8, L"upgrade-") == 0) return UpgradeDependencies;
     if (action == L"pub-get" || action == L"android-dependencies" || action == L"ohos-dependencies" || action == L"web-dependencies") return FetchDependencies;
@@ -99,9 +136,17 @@ inline unsigned ActionGroup(unsigned index) {
     return action.compare(0, 7, L"repair-") == 0 ? Repairs : Development;
 }
 // 显示排序独立于原 command offset；已安装动作和旧 URL 的标识保持稳定。
-inline std::vector<unsigned> SelectedGroupEntries(unsigned group, const Selection& selected) {
+inline size_t DisplayRank(const JobsPanelOrder::Order& order, unsigned command) {
+    const std::wstring action(Entries[InstallationIndex(command)].action);
+    return JobsPanelOrder::Rank(order, "flutter-" + std::string(action.begin(), action.end()));
+}
+inline std::vector<unsigned> SelectedGroupEntries(unsigned group, const Selection& selected, const JobsPanelOrder::Order& order = {}) {
     std::vector<unsigned> result;
-    if (group == ExportDependencies || group == ImportDependencies) {
+    if (group == Maintenance) {
+        for (unsigned command = Count; command < CommandCount; ++command) {
+            if (selected[InstallationIndex(command)]) result.push_back(command);
+        }
+    } else if (group == ExportDependencies || group == ImportDependencies) {
         const auto combined = ActionIndex(group == ExportDependencies ? L"export-all-dependencies" : L"import-all-dependencies");
         if (combined < Count && selected[combined]) result.push_back(combined);
         const auto first = ActionIndex(group == ExportDependencies ? L"extract" : L"import-dependencies");
@@ -122,10 +167,15 @@ inline std::vector<unsigned> SelectedGroupEntries(unsigned group, const Selectio
             if (selected[index] && IsActionVisible(index) && ActionGroup(index) == group) result.push_back(index);
         }
     }
+    if (!order.empty()) {
+        std::stable_sort(result.begin(), result.end(), [&](unsigned a, unsigned b) {
+            return DisplayRank(order, a) < DisplayRank(order, b);
+        });
+    }
     return result;
 }
 struct MenuNode { bool group; unsigned value; };
-inline std::vector<MenuNode> DevelopmentLayout(const Selection& selected) {
+inline std::vector<MenuNode> DevelopmentLayout(const Selection& selected, const JobsPanelOrder::Order& order = {}) {
     std::vector<MenuNode> result;
     const auto leaf = [&](const wchar_t* action) {
         const auto index = ActionIndex(action);
@@ -143,10 +193,25 @@ inline std::vector<MenuNode> DevelopmentLayout(const Selection& selected) {
     parent(Resources);
     leaf(L"project-setup");
     leaf(L"package");
+    leaf(L"package-android");
     leaf(L"build-harmony");
     leaf(L"codegen");
     parent(Doctors);
-    leaf(L"maintenance");
+    parent(Maintenance);
+    // 叶子和维护菜单共用面板的开发区，保留其它分类的固定位置。
+    if (!order.empty()) {
+        const auto movable = [](MenuNode node) { return !node.group || node.value == Maintenance; };
+        const auto rank = [&](MenuNode node) {
+            if (!node.group) return DisplayRank(order, node.value);
+            return std::min(selected[MaintenanceIndex] ? DisplayRank(order, MaintenanceIndex) : order.size(),
+                            selected[CleanIndex] ? DisplayRank(order, CleanIndex) : order.size());
+        };
+        std::vector<MenuNode> sorted;
+        for (const auto node : result) if (movable(node)) sorted.push_back(node);
+        std::stable_sort(sorted.begin(), sorted.end(), [&](MenuNode a, MenuNode b) { return rank(a) < rank(b); });
+        auto next = sorted.begin();
+        for (auto& node : result) if (movable(node)) node = *next++;
+    }
     return result;
 }
 // 安装器写入固定 ASCII 动作表；损坏配置不回退为全部启用。

@@ -19,7 +19,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-SelectionPanel.Tests.ps1 | WindowsOS@Extension 安装选择面板回归 只检查选择、布局和编排计划；不显示模态窗口，不安装扩展或写入注册表。
+> 当前总行数：18（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本包保存真正脚本 [SelectionPanel.Tests.ps1](./SelectionPanel.Tests.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
@@ -37,6 +37,14 @@ SelectionPanel.Tests.ps1 | WindowsOS@Extension 安装选择面板回归 只检�
 - 原业务可能涉及的文件、进程、网络或菜单副作用，以首屏说明、计划与原确认门禁为准；查询参数不等于授权执行安装、构建、下载、清理或卸载。
 
 ## 三、<span id="verification">验证范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+SelectionPanel.Tests.ps1 | WindowsOS@Extension 安装选择面板回归 只检查选择、布局和编排计划；不显示模态窗口，不安装扩展或写入注册表。
+
+**功能图标**　核对带样式选择符和连接符的图形前缀、无前缀标题，以及 Flutter 独立入口与总面板的图标类别。Windows 布局测试同时检查功能 ID 与图标控件绑定、原始图标文字和列宽。逐项绘制及空白图标检查见[面板偏好回归](../PanelPreferences.Tests.ps1/README.md)。
+
+**窗口尺寸**　在 Windows 验证窗口可缩放、保留最小尺寸，分组区独立滚动，日志拖到两端时操作区仍可用。
+
+**卸载与清理**　模拟面板点击和后台输出，验证双向排队、原选择快照、阻止安装和重复提交、等待日志读完，以及前项失败或卸载目标失效时记录「未执行」。测试不执行真实卸载或清理。
 
 源路径包装、原参数声明、双布局寻址与语法在本机隔离目录核对；34 个功能包的只读发布构造前后文件清单一致。该结果不代表 Windows 原生 CMD／VBS、GUI、注册表、UAC、真实 SDK 下载、构建、安装或卸载已验收。修改后的脚本尚未替换用户已安装资源。
 

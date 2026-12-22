@@ -19,7 +19,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-Installer.Tests.ps1 | WindowsOS@Extension Windows 注册测试只写入本次 GUID 隔离目录，绝不使用真实菜单键。
+> 当前总行数：16（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本包保存真正脚本 [Installer.Tests.ps1](./Installer.Tests.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
@@ -37,6 +37,10 @@ Installer.Tests.ps1 | WindowsOS@Extension Windows 注册测试只写入本次 GU
 - 原业务可能涉及的文件、进程、网络或菜单副作用，以首屏说明、计划与原确认门禁为准；查询参数不等于授权执行安装、构建、下载、清理或卸载。
 
 ## 三、<span id="verification">验证范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+[Git 建仓](../../【WindowsOS】新建Git本地仓并同步/README.md)、[🐙 仅创建GitHub远程仓库](../../【WindowsOS】仅创建GitHub远程仓库/README.md)、[🚀 创建GitHub仓库并同步](../../【WindowsOS】创建GitHub仓库并同步/README.md)、[配置 Git 过滤器](<../../【WindowsOS】配置 Git 过滤器/README.md>)与[仅push](<../../【WindowsOS】仅push/README.md>)检查 `Directory`、`lnkfile` 和独立 DLL 的注册计划，排除目录背景与驱动器。
+
+Installer.Tests.ps1 | WindowsOS@Extension Windows 注册测试只写入本次 GUID 隔离目录，绝不使用真实菜单键。
 
 源路径包装、原参数声明、双布局寻址与语法在本机隔离目录核对；34 个功能包的只读发布构造前后文件清单一致。该结果不代表 Windows 原生 CMD／VBS、GUI、注册表、UAC、真实 SDK 下载、构建、安装或卸载已验收。修改后的脚本尚未替换用户已安装资源。
 

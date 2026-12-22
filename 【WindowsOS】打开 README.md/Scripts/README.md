@@ -8,6 +8,7 @@
 <summary>📚 目录（点击展开 / 收起）</summary>
 
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、菜单入口与脚本职责](#%E8%8F%9C%E5%8D%95%E5%85%A5%E5%8F%A3%E4%B8%8E%E8%84%9A%E6%9C%AC%E8%81%8C%E8%B4%A3)
 
 </details>
 <!-- jobs-toc:end -->
@@ -16,7 +17,11 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：14（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 本目录随[独立功能包](../README.md)部署。公开入口是 [Manage.cmd](../Manage.cmd)，无需手动运行内部脚本。
+
+## 一、<span id="菜单入口与脚本职责">菜单入口与脚本职责</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 | 入口 | 行为 |
 | --- | --- |

@@ -1,7 +1,12 @@
 # FVM实际Dart运行时隔离回归
 
+## 🔥 <span id="前言">前言</span>
+
+> 当前总行数：8（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 运行 `pwsh -NoProfile -File ./FvmRuntimeGate.Tests.ps1`。使用文本FVM、PATH Flutter shim、独立Dart与AOT假件验证先决环境、实际管理器SDK身份、纯machine输出和元数据前取消。无真实FVM、SDK或网络。
 
+## 一、<span id="终端配色与恢复">终端配色与恢复</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 <!-- JOBS_TERMINAL_STYLE_V1:BEGIN -->
 
@@ -12,3 +17,5 @@
 > 验证范围：已完成 PowerShell 语法、参数／退出与隔离生命周期核验；Windows 原生控制台的显示、按键与 `Ctrl+C` 实机验证尚未完成。
 
 <!-- JOBS_TERMINAL_STYLE_V1:END -->
+
+<a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

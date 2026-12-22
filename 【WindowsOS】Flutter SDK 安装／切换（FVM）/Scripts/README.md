@@ -8,13 +8,28 @@
 <summary>📚 目录（点击展开 / 收起）</summary>
 
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、面板外观与交互](#%E9%9D%A2%E6%9D%BF%E5%A4%96%E8%A7%82%E4%B8%8E%E4%BA%A4%E4%BA%92)
+- [二、脚本分工与安装范围](#%E8%84%9A%E6%9C%AC%E5%88%86%E5%B7%A5%E4%B8%8E%E5%AE%89%E8%A3%85%E8%8C%83%E5%9B%B4)
+- [三、运行条件与状态](#%E8%BF%90%E8%A1%8C%E6%9D%A1%E4%BB%B6%E4%B8%8E%E7%8A%B6%E6%80%81)
+- [四、面板入口与安装操作](#%E9%9D%A2%E6%9D%BF%E5%85%A5%E5%8F%A3%E4%B8%8E%E5%AE%89%E8%A3%85%E6%93%8D%E4%BD%9C)
+- [五、工具准备与网络预检](#%E5%B7%A5%E5%85%B7%E5%87%86%E5%A4%87%E4%B8%8E%E7%BD%91%E7%BB%9C%E9%A2%84%E6%A3%80)
+- [六、终端配色与恢复](#%E7%BB%88%E7%AB%AF%E9%85%8D%E8%89%B2%E4%B8%8E%E6%81%A2%E5%A4%8D)
+- [七、源码脚本与发布目录](#%E6%BA%90%E7%A0%81%E8%84%9A%E6%9C%AC%E4%B8%8E%E5%8F%91%E5%B8%83%E7%9B%AE%E5%BD%95)
 
 </details>
 <!-- jobs-toc:end -->
 
 ---
 
-**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
+## 🔥 <span id="前言">前言</span>
+
+> 当前总行数：34（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+本目录是 [JobsFlutterVersionMgr](../README.md) 的自包含运行与安装源码。安装从包根的 [`Manage.cmd`](../Manage.cmd) 开始，卸载使用 [`Manage.cmd`](../Manage.cmd)；右键操作由已部署的 `Invoke.ps1/Invoke.ps1` 在可见终端启动。不要把本目录拆散后单独分发。
+
+## 一、<span id="面板外观与交互">面板外观与交互</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `管理面板/Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
 
 **日志配色与滚动：** 日志使用独立的白天／黑夜背景、正文和错误／警告／成功／信息配色，ANSI 前景色按当前底色提高对比度；跟随系统采用对应一套。切换主题重配已有日志颜色，保留正文、选区和阅读位置。 Windows 高对比度开启、关闭或系统色变化时，已有日志和新输出同步采用对应底色与正文色，现有外观轮询同步面板。鼠标滚轮、触摸板、滚动条、方向／翻页键及选择正文暂停“自动滚动”，重新勾选才恢复追尾；后台继续接收日志。右键复制与 Ctrl+C 仅复制纯文本，可见区超过 100 万字符保留最后 70 万，原“复制全部日志”读取本次完整纯文本文件。追尾开关和阅读位置只保留当前窗口，不另存偏好。
 
@@ -22,9 +37,7 @@
 
 **整行选择：** 点击复选框、图标、功能文字、普通状态区或该功能行空白，仅切换该项一次，保留原 Tab／Space 复选框操作及勾选事件。任务执行中及不可用项禁止切换；失败日志链接和独立按钮优先执行自身动作，不连带勾选。组标题拖动、分组按钮和组尾空白不算功能行；移动、离开、滚动或触控滑动会取消本次点击候选，不接管原生滚动。选择本身不执行安装、卸载或清理，原默认空选、主题／语言切换保留勾选及持久化规则不变。
 
-## 🔥 <span id="前言">前言</span>
-
-本目录是 [JobsFlutterVersionMgr](../README.md) 的自包含运行与安装源码。安装从包根的 [`Manage.cmd`](../Manage.cmd) 开始，卸载使用 [`Manage.cmd`](../Manage.cmd)；右键操作由已部署的 `Invoke.ps1/Invoke.ps1` 在可见终端启动。不要把本目录拆散后单独分发。
+## 二、<span id="脚本分工与安装范围">脚本分工与安装范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 | 文件 | 职责 |
 | --- | --- |
@@ -36,6 +49,8 @@
 
 安装器复制直属 `.ps1` / `.psm1` 进入独立 release，测试不会打包；运行时不读取总目录或相邻包。四份基础设施模块与仓库模板保持一致，业务入口是 `Action.psm1`，SDK 实时输出由同目录 `SdkDownloadOutput.ps1/SdkDownloadOutput.ps1` 辅助。
 
+## 三、<span id="运行条件与状态">运行条件与状态</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
 项目门禁首先运行，非法目标不会触发依赖安装。健康 Git / fzf / FVM 直接复用；缺 Git / fzf 时才检查 WinGet。必需组件安装回车执行、任意字符取消；最终项目操作同样直接回车执行安装/切换、任意非空输入取消，空格也会取消。Esc 选版取消不修改项目。
 
 本包菜单安装不联网、不提权；业务工具安装和未缓存 SDK 下载会联网，并分别显示来源、范围与确认。PATH 与 TLS 1.2 补充只作用当前进程，退出后恢复；不修改网络代理或系统开发者模式。具体 SDK 来源服从 FVM 现有配置。
@@ -44,7 +59,11 @@
 
 测试入口位于仓库 [`Tests/FlutterVersionMgr.Tests.ps1`](../../Tests/FlutterVersionMgr.Tests.ps1/FlutterVersionMgr.Tests.ps1)，仅使用隔离夹具；Windows 真实菜单和 SDK 安装需单独验收。
 
+## 四、<span id="面板入口与安装操作">面板入口与安装操作</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
 本目录的 `Manage.ps1/Manage.ps1`、`SelectionPanel.psm1` 和 `ManagementWorker.ps1/ManagementWorker.ps1` 构成本包自包含管理面板；由上级 `Manage.vbs` 无控制台启动。安装 / 卸载在隐藏后台执行，逐项状态与可复制实时日志留在面板中。日志区上沿的分隔条可上下拖动，调节结果在当前窗口保留；上下限为功能行、操作按钮和日志工具栏留出空间。日志正文右键可“复制”或“全选”，也支持 Ctrl+A / Ctrl+C；全选仅针对当前可见缓冲区，完整输出使用“复制全部日志”。总进度按已处理项 / 本次所选项显示计数和百分比；成功、未安装无需卸载与失败计入已处理，等待中、执行中和未执行项不计入；“未安装，无需卸载”单独显示且不算成功，最终分别汇总成功、无需卸载、失败与未执行数量。100% 仅表示本轮全部处理完毕。安装 / 更新和卸载分别计时；点击时只清零并启动当前操作计时，后台全部结束或启动失败时只冻结当前耗时。右上角以绿色大号数字显示“安装用时”或“卸载用时”，每秒刷新，结束后显示对应的总用时。用时按秒、分秒或时分秒显示，如 `9`、`31:29`、`25:01:01`，小时持续累计。底部保留进度和结果。两份耗时只在当前面板会话内独立保留。安装成功显示绿色“✅ 安装成功”。不改变右键业务工具自己的交互方式。失败状态可点击，在独立 PowerShell 中只读显示本次完整会话日志；包失败不阻止其它所选包，日志不可用时在面板提示。
+
+## 五、<span id="工具准备与网络预检">工具准备与网络预检</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 **SDK 初始化进度：** 随包的 [SdkDownloadOutput.ps1](./SdkDownloadOutput.ps1/SdkDownloadOutput.ps1) 实时展示 SDK 相关命令输出，保留机器响应、退出码和超时边界；第一次调用 Flutter 触发 Dart / 工具缓存下载时，不再等待命令结束才显示。FVM 安装 / 切换保留原生控制台进度，下载 FVM 工具包时显示真实接收字节与速度。PubGet 的 URL / 认证信息继续脱敏后显示和落盘；测试不接触真实 SDK、账户缓存或系统菜单。
 
@@ -52,7 +71,7 @@
 
 **Flutter SDK网络预检：** 下载／首次Dart自举／precache前，随包网络模块以真实小Range验证来源、TLS、字节和吞吐并择优；显式storage、Pub和代理（含空值）保留，仅大陆出口允许自动探测和使用 CFUG。境外、港澳台和地区未知时只用官方源，慢速、断网和旧缓存均不能触发大陆镜像请求。保留当前已配置代理，不猜端口、不改系统代理或 Git。真实获取失败会降权坏路线、轮换其它已验证候选并持续重试。FVM按实际api context来源处理，能力允许时Git与Dart制品分阶段；用户fork不改源。原生BITS按真实WinINET通道衡量，PAC未能有界解析时保留既有通道并明确未测速。详细边界见[随包选路模块](./SdkDownloadRoute.ps1/README.md)。
 
-
+## 六、<span id="终端配色与恢复">终端配色与恢复</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 <!-- JOBS_TERMINAL_STYLE_V1:BEGIN -->
 
@@ -64,6 +83,7 @@
 
 <!-- JOBS_TERMINAL_STYLE_V1:END -->
 
+## 七、<span id="源码脚本与发布目录">源码脚本与发布目录</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 <!-- JOBS_SOURCE_SCRIPT_PACKAGES -->
 **同名脚本包：** [Invoke.ps1](./Invoke.ps1/README.md)、[Manage.ps1](./Manage.ps1/README.md)、[ManagementWorker.ps1](./ManagementWorker.ps1/README.md)、[SdkDownloadOutput.ps1](./SdkDownloadOutput.ps1/README.md)。源码路径与发布目录的 flat 资源名分开维护。

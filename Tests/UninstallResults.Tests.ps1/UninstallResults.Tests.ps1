@@ -317,12 +317,18 @@ function Invoke-WorkerFixture {
     $request = Join-Path $temp ([guid]::NewGuid().ToString('N') + '.json')
     Write-Fixture $request (ConvertTo-Json -InputObject @{ Plan = $Plan; DeploymentMode = 'installed' } -Depth 8)
     $previous = $ErrorActionPreference
+    $previousEncoding = [Console]::OutputEncoding
     try {
+        # Windows PowerShell 5.1 按父进程控制台编码读取原生命令，需与 worker 的 UTF-8 输出一致。
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
         # worker 的故障夹具会写 stderr；PS5.1 必须先捕获，再检查退出码及后续包事件。
         $ErrorActionPreference = 'Continue'
-        $lines = @(& (Get-Process -Id $PID).Path -NoLogo -NoProfile -NonInteractive -File (Resolve-JobsScriptLayoutPath (Join-Path $root 'Scripts/ManagementWorker.ps1')) -RequestPath $request 2>&1)
+        $lines = @(& (Get-Process -Id $PID).Path -NoLogo -NoProfile -NonInteractive -File (Resolve-JobsScriptLayoutPath (Join-Path $root '管理面板/Scripts/ManagementWorker.ps1')) -RequestPath $request 2>&1)
         $code = $LASTEXITCODE
-    } finally { $ErrorActionPreference = $previous }
+    } finally {
+        $ErrorActionPreference = $previous
+        [Console]::OutputEncoding = $previousEncoding
+    }
     $events = @($lines | ForEach-Object { [string]$_ } | Where-Object { $_.StartsWith('@@JOBS-MANAGER@@') } | ForEach-Object { $_.Substring(16) | ConvertFrom-Json })
     return [pscustomobject]@{ ExitCode = $code; Events = $events; Text = ($lines -join "`n") }
 }
@@ -360,7 +366,7 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     Assert-Result (@($combined.Events | Where-Object { $_.State -ceq 'Failed' -and $_.FeatureIds[0] -ceq 'install-noop' }).Count -eq 1) '安装操作不能用无需卸载伪装完成'
     Assert-Result (@($combined.Events | Where-Object { $_.State -ceq 'Succeeded' -and $_.FeatureIds[0] -ceq 'ordinary' }).Count -eq 1) '普通安装器返回保持原成功语义，不凭空推断为无需卸载'
 
-    $panel = Import-Module (Join-Path $root 'Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
+    $panel = Import-Module (Join-Path $root '管理面板/Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
     $progress = & $panel { Get-JobsManagementProgress ([pscustomobject]@{ FeatureStates = @{ ok = 'Succeeded'; absent = 'NotInstalled'; bad = 'Failed'; stopped = 'Skipped'; waiting = 'Pending' } }) }
     Assert-Result ($progress.Finished -eq 3 -and $progress.Total -eq 5 -and $progress.Percent -ceq '60.0') '无需卸载计入已处理，未执行与等待中不计进度'
     Assert-Result ($progress.Succeeded -eq 1 -and $progress.NotInstalled -eq 1 -and $progress.Failed -eq 1 -and $progress.Skipped -eq 1) '成功、无需卸载、失败和未执行分别统计'
@@ -402,11 +408,39 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     }
     Assert-Result ($transactionCheck.Message.Contains('fixture-real-transaction-error') -and $transactionCheck.Registry -and $transactionCheck.Settings) '原事务登记失败仍回滚登记和状态并保留非零错误，不降为无需卸载'
     Remove-Module $transactionModule
-    foreach ($name in @('ManagementWorker.ps1', 'SelectionPanel.psm1')) {
-        $source = Resolve-JobsScriptLayoutPath (Join-Path $root ('Scripts/' + $name))
-        foreach ($copy in @(Get-ChildItem -LiteralPath $root -Filter $name -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/](work|build|node_modules|\.git)[\\/]' })) {
-            Assert-Result ((Get-FileHash $source).Hash -ceq (Get-FileHash $copy.FullName).Hash) ('状态协议副本一致：' + $copy.FullName)
+    # 普通包使用基础模板。总入口及两个分项管理包只允许增加各自的 SelectionMode 转发。
+    $baseWorker = Resolve-JobsScriptLayoutPath (Join-Path $root 'Infrastructure/ManagementWorker.ps1')
+    $template = [IO.File]::ReadAllText($baseWorker)
+    $marker = '                $result = @(& $module { param($Parameters) Invoke-JobsPackageChange @Parameters } $parameters)'
+    $newline = if ($template.Contains("`r`n")) { "`r`n" } else { "`n" }
+    Assert-Result ($template.IndexOf($marker) -ge 0 -and $template.IndexOf($marker) -eq $template.LastIndexOf($marker)) '基础 worker 只有一个事务入口'
+    $packageIds = @{}
+    foreach ($entry in (Get-Content -LiteralPath (Join-Path $root 'Extensions.json') -Raw -Encoding UTF8 | ConvertFrom-Json)) {
+        $packageIds[$entry.Folder] = $entry.Id
+    }
+    $fullPanels = @('frontend-tools','language-tools','git-init','github-create','github-init-push','git-filter','git-push','open-readme','mermaid-export')
+    $folders = @((Get-Item -LiteralPath $root)) + @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*')
+    foreach ($folder in $folders) {
+        $packageId = $packageIds[$folder.Name]
+        $condition = ''
+        if ($folder.FullName -ceq $root) {
+            $condition = "-cin @('frontend-tools','language-tools')"
+        } elseif ($packageId -cin @('frontend-tools','language-tools')) {
+            $condition = "-ceq '$packageId'"
         }
+        $base = if ($folder.FullName -ceq $root) { Join-Path $root '管理面板' } else { $folder.FullName }
+        $worker = Resolve-JobsScriptLayoutPath (Join-Path $base 'Scripts/ManagementWorker.ps1')
+        if ($condition) {
+            $extra = '                if ($manifest.Id ' + $condition + ' -and $null -ne $operation.PSObject.Properties[''SelectionMode'']) { $parameters.SelectionMode = [string]$operation.SelectionMode }'
+            $expected = $template.Replace($marker, $extra + $newline + $marker)
+            $expectedBytes = [Text.Encoding]::UTF8.GetBytes([string][char]0xfeff + $expected)
+            Assert-Result ([Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($worker), $expectedBytes)) ('分项 worker 只转发本包选择模式：' + $worker)
+        } else {
+            Assert-Result ((Get-FileHash -LiteralPath $worker).Hash -ceq (Get-FileHash -LiteralPath $baseWorker).Hash) ('基础 worker 一致：' + $worker)
+        }
+        $panel = Join-Path $base 'Scripts/SelectionPanel.psm1'
+        $source = if ($packageId -cin $fullPanels) { '管理面板/Scripts/Installer.psm1' } else { 'Infrastructure/SelectionPanel.psm1' }
+        Assert-Result ((Get-FileHash -LiteralPath $panel).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $root $source)).Hash) ('状态面板副本一致：' + $panel)
     }
     Write-Host ('PASS: UninstallResults.Tests.ps1 (' + $script:checks + ' assertions)')
 } finally {

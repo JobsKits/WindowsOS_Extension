@@ -324,11 +324,14 @@ function Initialize-ManagementContext {
 }
 # 在入口作用域建立计划闭包并打开本功能管理面板。
 function Open-ManagementSelection {
+    if ($manifest.PSObject.Properties['UninstallOnly'] -and $manifest.UninstallOnly -eq $true) {
+        if ($Mode -eq 'Install') { throw $manifest.Description }
+        $Mode = 'Uninstall'
+    }
     $buildPlan = {
         param($Choice)
         if (@($Choice.Features).Count -eq 0) { return }
-        $target = $package
-        $operation = [pscustomobject]@{ Id = $manifest.Id; Label = $manifest.Label; PackagePath = $target; Mode = $Choice.Mode; DisplayMode = $Choice.Mode; FeatureIds = @($Choice.Features) }
+        $operation = [pscustomobject]@{ Id = $manifest.Id; Name = $manifest.Name; Label = $manifest.Label; PackagePath = $package; Mode = $Choice.Mode; DisplayMode = $Choice.Mode; FeatureIds = @($Choice.Features) }
         $legacy = @{
             'flutter-run' = 'run'; 'flutter-package' = 'package'; 'flutter-doctor' = 'native-doctor'
             'flutter-codegen' = 'codegen'; 'flutter-pub-get' = 'pub-get'; 'flutter-version-manager' = 'sdk-manage'
@@ -342,6 +345,9 @@ function Open-ManagementSelection {
             $current = & $unified { param($Path, $Route) Get-JobsPackageState -PackagePath $Path -DeploymentMode $Route } $target $Choice.DeploymentMode
             $ids = @($legacy[$manifest.Id])
             if ($current.Enabled) { $ids = @(@($current.ActionIds) + $ids | Select-Object -Unique) }
+            # 后台按目标包身份校验，界面进度仍对应旧入口的 FeatureIds。
+            $operation.Id = 'flutter-tools'
+            $operation.Name = 'JobsFlutterTools'
             $operation.PackagePath = $target
             $operation | Add-Member -NotePropertyName ActionIds -NotePropertyValue $ids
         }

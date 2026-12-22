@@ -247,10 +247,10 @@ function Select-JobsFzfItems {
     foreach ($key in $environment.Keys) { if ([string]$key -match '^(?i:SOURCE_?TREE)') { throw 'Sourcetree 动作进程不能等待菜单；请按已声明的终端入口或明确参数执行。' } }
     $fzf = Ensure-JobsFzf
     $selected = New-Object 'Collections.Generic.HashSet[int]'
-    $query = ''; $position = if ($Child -and $env:JOBS_SETUP_SESSION) { 2 } else { 1 }
+    $query = ''; $position = if ($Child) { 2 } else { 1 }
     if ($null -ne $State) {
         if ($State.ContainsKey('Query')) { $query = [string]$State.Query }
-        if ($State.ContainsKey('Position')) { $position = [Math]::Max(1, [int]$State.Position) }
+        if ($query) { $position = 1 }
         if ($State.ContainsKey('Checked')) {
             foreach ($savedIndex in @($State.Checked)) {
                 if ([int]$savedIndex -ge 0 -and [int]$savedIndex -lt $Items.Count) { [void]$selected.Add([int]$savedIndex) }
@@ -530,7 +530,7 @@ Import-Module (Join-Path $PSScriptRoot 'ProjectSetupProgress.psm1') -DisableName
 
 # 输出脱敏来源和步骤，同时保留本次运行日志。
 function Write-JobsSetupMessage {
-    param([string]$Message, [switch]$AuditOnly, [switch]$Success, [switch]$Warning)
+    param([string]$Message, [switch]$AuditOnly, [switch]$Success, [switch]$Warning, [string]$HighlightPath, [switch]$Running)
     $Message = $Message -replace '\x1b\][^\x07]*(?:\x07|\x1b\\)', '' -replace '\x1b\[[0-?]*[ -/]*[@-~]', ''
     $Message = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@' -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]' -replace '(?im)((?:token|password|secret|authorization)\s*[:=]\s*)\S+', '$1[已省略]'
     $safe = $Message -replace '(?i)(https?://)[^\s/@]+@', '$1***@'
@@ -538,7 +538,14 @@ function Write-JobsSetupMessage {
     $safe = $safe -replace '(?im)((?:token|password|secret|authorization)\s*[:=]\s*)\S+', '$1[已省略]'
     if (-not $AuditOnly) {
         if ($Warning) { Write-JobsEnterChoiceText $safe -ForegroundColor Red }
+        elseif ($Running) { Write-JobsEnterChoiceText $safe -ForegroundColor Yellow }
         elseif ($Success) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+        elseif ($HighlightPath -and $safe.Contains($HighlightPath) -and (Test-JobsEnterChoiceColor)) {
+            $offset = $safe.IndexOf($HighlightPath, [StringComparison]::Ordinal)
+            Write-JobsEnterChoiceText $safe.Substring(0, $offset) -NoNewline
+            Write-JobsEnterChoiceText $HighlightPath -ForegroundColor Blue -NoNewline
+            Write-JobsEnterChoiceText $safe.Substring($offset + $HighlightPath.Length)
+        }
         else { Write-JobsEnterChoiceText $safe }
     }
     if (Get-Variable SetupLog -Scope Script -ErrorAction SilentlyContinue) { [IO.File]::AppendAllText($script:SetupLog, $safe + [Environment]::NewLine, (New-Object Text.UTF8Encoding($true))) }
@@ -581,7 +588,7 @@ function Invoke-JobsSetupProcessOnce {
     if ($result.StdOut) { Write-JobsSetupMessage $result.StdOut.TrimEnd() -AuditOnly:([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) }
     if ($result.StdErr) { Write-JobsSetupMessage $result.StdErr.TrimEnd() -AuditOnly:([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) }
     if ($result.ExitCode -ne 0 -and -not $AllowInstallerExitCodes) {
-        $failure = New-Object System.InvalidOperationException ('工具失败：{0}，退出码 {1}' -f $File, $result.ExitCode)
+        $failure = [System.InvalidOperationException]::new(('工具失败：{0}，退出码 {1}' -f $File, $result.ExitCode))
         if ($Arguments.Count -and $Arguments[0] -ceq 'help') {
             $detail = $result.StdOut + "`n" + $result.StdErr
             if ($result.ExitCode -in @(129,130,137,143,1223,-1073741510) -or $detail -match 'Build cancell?ed|已取消') {
@@ -674,8 +681,17 @@ function Wait-JobsSetupMenu {
 # 单选支持真实左键回上一层，取消不会返回默认项。
 function Select-JobsSetupChoice {
     param([string]$Fzf, [string]$Title, [string[]]$Choices, [switch]$Back, [switch]$RequireConfirmation)
-    $selection = Select-JobsFzfItems -Title $Title -Items $Choices -Child:$Back -RequireConfirmation:$RequireConfirmation
-    if ($selection.Action -ceq 'back') { return $null }
+    while ($true) {
+        $selection = Select-JobsFzfItems -Title $Title -Items $Choices -Child -RequireConfirmation:$RequireConfirmation
+        if ($selection.Action -cne 'back') { break }
+        if ($Back) { return $null }
+        Write-JobsEnterChoiceText ("Flutter 工程配置｜" + $Title) -ForegroundColor Green
+        Write-JobsEnterChoiceText '返回时保留已完成的步骤。按回车重新选择，Ctrl+C 可取消。' -ForegroundColor Green
+        do {
+            $reply = Read-JobsEnterChoiceHost '按回车继续'
+            if ($null -eq $reply) { throw [OperationCanceledException]::new('已取消选择。') }
+        } until ($reply.Length -eq 0)
+    }
     if ($selection.Action -cne 'selected') { throw [OperationCanceledException]::new('已取消选择，后续步骤未执行。') }
     return $selection.Items[0]
 }
@@ -709,18 +725,37 @@ function Get-JobsSetupManagerVersion {
 }
 # 检查同源 Flutter 与 Dart 实际可运行。
 function Get-JobsSetupFlutter {
-    param([string]$Path, [string]$Project, [string]$Mode)
+    param([string]$Path, [string]$Project, [string]$Mode, [switch]$PubDisplay)
     $root = Split-Path -Parent (Split-Path -Parent $Path)
     $dart = Join-Path $root 'bin/cache/dart-sdk/bin/dart.exe'
     if (-not [IO.File]::Exists($Path)) { throw 'Flutter SDK 缺少 bin/flutter，无法启动 SDK 自举。' }
-    $probe=Invoke-JobsSetupProcess $Path @('--version','--machine') $Project
+    $terminalOut = $null
+    if ($PubDisplay) {
+        Write-JobsSetupMessage ('Flutter 命令：' + $Path) -HighlightPath $Path
+        Write-JobsSetupMessage '▶ 开始：检查项目 Flutter SDK' -Running
+        # SDK 的原始管道负责解析和记录，只有版本探测的终端副本需要配色。
+        if (Test-JobsEnterChoiceColor) {
+            try {
+                if (-not ('Jobs.SetupDisplay' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'ProjectSetupProcess.cs') }
+                $terminalOut = [Console]::Out
+                [Console]::SetOut([Jobs.SetupDisplay]::new($terminalOut, $true))
+            } catch { Write-Verbose '当前终端无法启用版本配色，继续输出纯文本。' }
+        }
+    }
+    try { $probe = Invoke-JobsSetupProcess $Path @('--version','--machine') $Project }
+    finally { if ($terminalOut) { [Console]::SetOut($terminalOut) } }
     $json=$probe.StdOut;$first=$json.IndexOf('{');$last=$json.LastIndexOf('}')
     if($first-lt0-or$last-le$first){throw 'Flutter --version --machine 未返回版本 JSON。'}
     $versions=$json.Substring($first,$last-$first+1)|ConvertFrom-Json
     foreach($name in @('frameworkVersion','dartSdkVersion')){if($null-eq$versions.PSObject.Properties[$name]-or$versions.$name-isnot[string]-or[string]::IsNullOrWhiteSpace($versions.$name)){throw 'Flutter 版本 JSON 缺少实际 Flutter / Dart SDK 版本。'}}
+    if ($PubDisplay) {
+        Write-JobsSetupMessage '✔ 完成：检查项目 Flutter SDK' -Success
+        Write-JobsSetupMessage '▶ 开始：检查项目 Dart runtime' -Running
+    }
     $dartProbe=Invoke-JobsSetupProcess $dart @('--version') $Project
     if(($dartProbe.StdOut+$dartProbe.StdErr)-notmatch'Dart SDK version:\s*([^\s]+)'){throw '同源 Dart SDK 未返回实际版本。'}
     $dartVersion=$Matches[1]
+    if ($PubDisplay) { Write-JobsSetupMessage '✔ 完成：检查项目 Dart runtime' -Success }
     $architecture=if(($dartProbe.StdOut+$dartProbe.StdErr)-match 'on\s+["'']?(windows_[A-Za-z0-9_-]+)'){$Matches[1]}else{'unknown'}
     $manager=if($Mode-ceq'fvm'){Get-JobsSetupManagerVersion 'fvm' $Project}else{'FVM 不适用（系统模式）'}
     return [pscustomobject]@{Mode=$Mode;Flutter=$Path;Dart=$dart;Root=$root;FrameworkVersion=$versions.frameworkVersion;DartVersion=$dartVersion;Architecture=$architecture;VersionText=('Flutter '+$versions.frameworkVersion+' / Dart '+$dartVersion+' / '+$manager)}
@@ -1327,7 +1362,13 @@ function Invoke-JobsSetupPluginProbe {
         } catch [Management.Automation.PipelineStoppedException] { throw }
           catch [OperationCanceledException] { throw }
           catch {
-            if ($_.Exception.Data['NetworkFailure'] -ne $true) { throw }
+            # 仅穿过 PowerShell 的异常包装，仍须由工具层明确判定网络错误。
+            $cause = $_.Exception
+            while ($cause -is [System.Management.Automation.RuntimeException] -and
+                   -not $cause.Data.Contains('NetworkFailure') -and $null -ne $cause.InnerException) {
+                $cause = $cause.InnerException
+            }
+            if ($cause.Data['NetworkFailure'] -ne $true) { throw }
             $cache = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { [Environment]::GetFolderPath('UserProfile') }
             if ($cache -match '^[a-z]:[\\/]') {
                 $volume = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($cache))

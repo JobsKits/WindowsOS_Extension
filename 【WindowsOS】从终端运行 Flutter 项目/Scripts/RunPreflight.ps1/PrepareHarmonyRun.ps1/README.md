@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：11（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 由运行器在选中未就绪鸿蒙设备后调用 `Invoke-JobsRunnerPrepareHarmony`，返回本次 SDK、进程环境与原设备 ID；不是独立菜单入口。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、准备顺序</span><!-- jobs-toc:heading-end -->

@@ -3,6 +3,7 @@
   "Name": "JobsSourcetreeOpener",
   "Label": "🌳 用 Sourcetree 打开",
   "Description": "此入口已移除；只保留旧安装卸载，不能重新安装。",
+  "UninstallOnly": true,
   "DirectoryOnly": true,
   "Console": false,
   "InfrastructureOverrides": [

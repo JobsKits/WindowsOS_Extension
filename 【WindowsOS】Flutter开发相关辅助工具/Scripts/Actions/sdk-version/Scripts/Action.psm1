@@ -427,13 +427,20 @@ function Invoke-JobsSdkInspect {
 function Confirm-JobsScriptStart {
     param([string[]]$Lines)
     $style = @{}
-    if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected -and
-        -not (Test-Path Env:NO_COLOR) -and $env:TERM -ne 'dumb' -and $env:PLAIN_OUTPUT -ne '1' -and
-        $env:IS_SOURCETREE_RUNTIME -ne '1') { $style.ForegroundColor = 'Green' }
+    $environment = [Environment]::GetEnvironmentVariables('Process')
+    $sourceTree = $env:IS_SOURCETREE_RUNTIME -eq '1' -or @($environment.Keys -match '^(?i:SOURCE_?TREE)').Count -gt 0
+    if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected -and
+        -not [Console]::IsOutputRedirected -and -not [Console]::IsErrorRedirected -and
+        -not $environment.Contains('NO_COLOR') -and $env:TERM -ine 'dumb' -and
+        $env:PLAIN_OUTPUT -ne '1' -and -not $sourceTree) { $style.ForegroundColor = 'Green' }
     foreach ($line in $Lines) { Write-Host @style $line }
     if ($style.Count) { $style.ForegroundColor = 'Red' }
+    $virtualTerminal = $Host.UI.PSObject.Properties['SupportsVirtualTerminal']
+    $prompt = '按回车继续，Ctrl+C 取消。'
     do {
-        Write-Host @style '按回车继续，Ctrl+C 取消。' -NoNewline
+        if ($style.Count -and $null -ne $virtualTerminal -and $virtualTerminal.Value) {
+            [Console]::Write([string][char]27 + '[1;31m' + $prompt + [char]27 + '[0m')
+        } else { Write-Host @style $prompt -NoNewline }
         $answer = [Console]::ReadLine()
         if ($null -eq $answer) { return $false }
     } until ($answer.Length -eq 0)

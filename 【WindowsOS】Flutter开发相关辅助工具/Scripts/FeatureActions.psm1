@@ -35,7 +35,7 @@ function Get-JobsFlutterActionCatalog {
         @('codegen', '⚙️ Flutter自动化生产代码', 0),
         @('native-doctor', '🧑‍⚕️ 原生Flutter项目体检', 1),
         @('harmony-doctor', '💓 OpenHarmony Flutter 环境体检', 1),
-        @('maintenance', '♻️ Flutter清理维护工具', 0),
+        @('maintenance', '🧹 Flutter清理维护', 0),
         @('repair-android', '🩹 修复 Android SDK / platforms 缺失', 2),
         @('repair-imports', '🈶 修复 Flutter 项目中文路径', 2),
         @('repair-namespace', '🏷️ 修复 Flutter 插件 namespace', 2),
@@ -55,11 +55,54 @@ function Get-JobsFlutterActionCatalog {
         @('web-doctor', '🌐 Web Flutter 环境体检', 1),
         @('macos-doctor', '💻 macOS Flutter 环境体检', 1),
         @('windows-doctor', '🪟 Windows Flutter 环境体检', 1),
-        @('linux-doctor', '🐧 Linux Flutter 环境体检', 1)
+        @('linux-doctor', '🐧 Linux Flutter 环境体检', 1),
+        @('repair-package-imports', '🔤 修复 Dart 相对 import 为 package 引用', 2),
+        @('clean-build-artifacts', '🗑️ 清理当前 Flutter 项目构建产物', 0),
+        @('upgrade-linux', '🐧 升级 Linux 依赖', 8),
+        @('package-android', '🤖 打包 Android', 0)
     )
     foreach ($row in $rows) {
         [pscustomobject]@{ Id = [string]$row[0]; Label = [string]$row[1]; Group = $groups[[int]$row[2]] }
     }
+}
+
+# 清理当前项目独立授权，另 15 条维护命令沿用原开关。
+function Get-JobsFlutterMaintenanceTitle {
+    param([string]$Action)
+    switch -CaseSensitive ($Action) {
+        'maint-global' { return '🗑️ 清空全局缓存（flutter pub cache clean）' }
+        'maint-clean' { return '🧹 清理构建产物（flutter clean）' }
+        'maint-ios' { return '🍏 清理 iOS 构建产物' }
+        'maint-android' { return '🤖 清理 Android 构建产物' }
+        'maint-ohos' { return '🕊️ 清理鸿蒙构建产物' }
+        'maint-web' { return '🌐 清理 Web 构建产物' }
+        'maint-macos' { return '💻 清理 macOS 构建产物' }
+        'maint-windows' { return '🪟 清理 Windows 构建产物' }
+        'maint-linux' { return '🐧 清理 Linux 构建产物' }
+        'maint-clean-get' { return '♻️ 清理构建产物后拉取依赖（flutter clean → flutter pub get）' }
+        'maint-get' { return '📥 刷新依赖（flutter pub get）' }
+        'maint-upgrade' { return '⬆️ 升级项目依赖（pub upgrade --major-versions）' }
+        'maint-repair' { return '🛠️ 修复全局缓存（flutter pub cache repair）' }
+        'maint-pub' { return '📦 清理 Pub 共享下载缓存（多个项目共用的下载包）' }
+        'maint-gradle' { return '🧱 清理 Gradle 共享缓存（多个项目共用的构建依赖）' }
+        'maint-sdk' { return '🧰 清理 FVM SDK 共享缓存（同版本项目共用的引擎产物，保留 Dart SDK）' }
+        default { throw ('未知的 Flutter 维护命令：' + $Action) }
+    }
+}
+
+function Test-JobsFlutterCommandEnabled {
+    param([string]$Action, $Settings)
+    $legacyPicker = $Action -ceq 'maintenance'
+    if ($Action -clike 'maint-*') {
+        [void](Get-JobsFlutterMaintenanceTitle -Action $Action)
+        $Action = if ($Action -ceq 'maint-clean') { 'clean-build-artifacts' } else { 'maintenance' }
+    }
+    $selected = @(Get-JobsFlutterStateActionIds -Settings $Settings)
+    # 旧交互式命令列出全部 16 项，只有两个开关同时启用时才能使用。
+    if ($legacyPicker) {
+        return 'maintenance' -cin $selected -and 'clean-build-artifacts' -cin $selected
+    }
+    return $Action -cin $selected
 }
 
 function Resolve-JobsFlutterActionIds {
@@ -80,6 +123,10 @@ function Get-JobsFlutterStateActionIds {
     if ($null -eq $Settings.PSObject.Properties['ActionIds']) { return @(Get-JobsFlutterActionCatalog | ForEach-Object { $_.Id }) }
     if ($Settings.ActionIds -isnot [Array]) { throw 'Flutter ActionIds 必须是数组。' }
     $selected = @(Resolve-JobsFlutterActionIds -ActionIds @($Settings.ActionIds))
+    # 旧设置的 maintenance 含 flutter clean。首次写入新格式后，两项始终独立。
+    if (-not $Settings.PSObject.Properties['CleanupSelectionVersion'] -and 'maintenance' -cin $selected -and 'clean-build-artifacts' -cnotin $selected) {
+        $selected = @(Resolve-JobsFlutterActionIds -ActionIds ($selected + 'clean-build-artifacts'))
+    }
     $platformDoctors = @('android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor')
     if ($null -eq $Settings.PSObject.Properties['PlatformDoctorsVersion'] -and 'native-doctor' -cin $selected -and
         @($selected | Where-Object { $_ -cin $platformDoctors }).Count -eq 0) {
@@ -88,4 +135,4 @@ function Get-JobsFlutterStateActionIds {
     return $selected
 }
 
-Export-ModuleMember -Function Get-JobsFlutterActionCatalog, Resolve-JobsFlutterActionIds, Get-JobsFlutterStateActionIds
+Export-ModuleMember -Function Get-JobsFlutterActionCatalog, Resolve-JobsFlutterActionIds, Get-JobsFlutterStateActionIds, Get-JobsFlutterMaintenanceTitle, Test-JobsFlutterCommandEnabled

@@ -366,7 +366,8 @@ try {
     $installer = Import-Module (Join-Path $root '【WindowsOS】Harmony 模拟器检测与修复/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
     $manifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】Harmony 模拟器检测与修复/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $plan = @(& $installer { param($Manifest) Get-JobsPackageRegistryPlan $Manifest '/temporary/release' 'powershell.exe' } $manifest)
-    Assert ($plan.Count -eq 2 -and $plan[0].Key -ceq 'Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Jobs.WindowsExtension.harmony-simulator-repair') 'desktop only independent registration'
+    Assert ($plan.Count -eq 3 -and $plan[0].Key -ceq 'Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Jobs.WindowsExtension.harmony-simulator-repair') 'includes original desktop registration'
+    Assert ($plan[1].Key -ceq 'Software\Classes\Directory\shellex\ContextMenuHandlers\Jobs.WindowsExtension.harmony-simulator-repair') '项目文件夹使用独立原生菜单'
     Write-Host ('PASS: HarmonySimulatorRepairer (' + $script:count + ' assertions)')
 } finally { Remove-Module $module -ErrorAction SilentlyContinue }
 

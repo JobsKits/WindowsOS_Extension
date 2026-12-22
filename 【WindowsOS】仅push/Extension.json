@@ -1,0 +1,13 @@
+{
+  "Id": "git-push",
+  "Name": "JobsGitPusher",
+  "Label": "⏫ 仅push",
+  "Description": "选择 origin 的分支，推送同名本地分支并设置上游。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "Invoke.ps1",
+    "SelectionPanel.psm1"
+  ]
+}

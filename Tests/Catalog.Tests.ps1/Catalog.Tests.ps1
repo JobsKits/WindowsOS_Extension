@@ -301,14 +301,18 @@ try {
         }
         $installer = @'
 function Invoke-JobsPackageChange {
-    param([string]$PackagePath, [string]$Mode)
+    param([string]$PackagePath, [ValidateSet("Install","Uninstall")][string]$Mode)
     [pscustomobject]@{ PackagePath = $PackagePath; Mode = $Mode }
+}
+function Clear-JobsPackageBuildArtifacts {
+    param([string]$PackagePath)
+    [IO.File]::WriteAllText((Join-Path $PackagePath 'cleanup.called'),'fixture')
 }
 Export-ModuleMember -Function Invoke-JobsPackageChange
 '@
         [IO.File]::WriteAllText((Join-Path $scripts 'PackageInstaller.psm1'), $installer)
     }
-    $module = Import-Module (Join-Path $sourceRoot 'Scripts/Catalog.psm1') -PassThru -DisableNameChecking
+    $module = Import-Module (Join-Path $sourceRoot '管理面板/Scripts/Catalog.psm1') -PassThru -DisableNameChecking
     $update = @($entries | Where-Object { $_.Id -ceq 'environment-update' })
     Assert-True ($update.Count -eq 1 -and $update[0].Name -ceq 'JobsEnvironmentUpdater' -and $update[0].Folder -ceq '【WindowsOS】更新开发环境（update）') '更新环境保留唯一安装身份和中文目录'
     $catalogPath = Join-Path $testRoot 'Extensions.json'
@@ -332,6 +336,28 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     Assert-True (@($nativePackages | Where-Object { $_ -is [Management.Automation.PSModuleInfo] }).Count -eq 0) '包清单输出没有模块对象'
     $harmony = @($nativePackages | Where-Object { $_.Id -ceq 'harmony-simulator-create' })
     Assert-True ($harmony.Count -eq 1 -and $harmony[0].Label -ceq '🌈 新建 Harmony 模拟器' -and $harmony[0].Console -eq $true) '总面板读取鸿蒙菜单名称并保留可见终端'
+    $realPackages = @(Get-JobsFeaturePackages -Root $sourceRoot)
+    $retiredRejected = $false
+    try { [void](Get-JobsPackageOperationPlan -Packages $realPackages -Selected @('open-sourcetree') -Mode Install) }
+    catch { $retiredRejected = $_.Exception.Message.Contains('未知功能标识') }
+    Assert-True $retiredRejected '退役项目不能用旧 ID 在总面板创建安装计划'
+    $allIds = @(Get-JobsSelectableFeatures -Packages $realPackages | ForEach-Object Id)
+    $cleanPlan = @(Get-JobsPackageOperationPlan -Packages $realPackages -Selected $allIds -Mode Cleanup)
+    Assert-True ($cleanPlan.Count -eq $realPackages.Count) '清理按实际安装包合并'
+    $cleanIds = @($cleanPlan | ForEach-Object FeatureIds)
+    Assert-True (($cleanIds -join ',') -ceq ($allIds -join ',')) '所有可选动作恰好映射一次且顺序稳定'
+    foreach ($wrong in @('unknown', 'flutter-no-such-action', 'frontend-fake', 'language-unknown', 'FLUTTER-run')) {
+        $rejected = $false
+        try { [void](Get-JobsPackageOperationPlan -Packages $realPackages -Selected @($allIds[0],$wrong) -Mode Cleanup) }
+        catch { $rejected = $_.Exception.Message.Contains('未知功能标识') }
+        Assert-True $rejected ('拒绝未知清理目标 ' + $wrong)
+    }
+    $distinct = @(Get-JobsPackageOperationPlan -Packages $realPackages -Selected @('flutter-run','flutter-run','flutter-codegen') -Mode Cleanup)
+    Assert-True ($distinct.Count -eq 1 -and ($distinct[0].FeatureIds -join ',') -ceq 'flutter-run,flutter-codegen') '同一清理动作只跟踪一次'
+    $cleanupPlan = @(Get-JobsPackageOperationPlan -Packages $nativePackages -Selected @($harmony[0].Id) -Mode Cleanup)
+    $cleanupResult = Invoke-JobsPackageOperations -Plan $cleanupPlan
+    Assert-True ($cleanupResult.Success -and ($cleanupResult.Completed -join ',') -ceq 'Cleanup:harmony-simulator-create') '清理调用包内清理函数，不走安装或卸载'
+    Assert-True ([IO.File]::Exists((Join-Path $harmony[0].PackagePath 'cleanup.called'))) '只调用隔离夹具中的清理函数'
     $harmonyPlan = @(Get-JobsPackageOperationPlan -Packages $nativePackages -Selected @('harmony-simulator-create') -Installed @() -Mode Install)
     Assert-True ($harmonyPlan.Count -eq 1 -and $harmonyPlan[0].Id -ceq 'harmony-simulator-create') '仅勾选鸿蒙时只编排本包'
     $harmonyResult = Invoke-JobsPackageOperations -Plan $harmonyPlan

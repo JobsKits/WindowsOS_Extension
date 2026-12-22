@@ -8,6 +8,7 @@
 <summary>📚 目录（点击展开 / 收起）</summary>
 
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、构建命令与参数](#%E6%9E%84%E5%BB%BA%E5%91%BD%E4%BB%A4%E4%B8%8E%E5%8F%82%E6%95%B0)
 
 </details>
 <!-- jobs-toc:end -->
@@ -15,6 +16,12 @@
 ---
 
 ## 🔥 <span id="前言">前言</span>
+
+> 当前总行数：9（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+本脚本只构建右键菜单组件，注册操作由安装器完成。
+
+## 一、<span id="构建命令与参数">构建命令与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 从完整功能目录运行，只构建不登记：
 

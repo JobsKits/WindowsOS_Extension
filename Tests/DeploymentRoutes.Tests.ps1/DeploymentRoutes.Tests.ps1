@@ -535,7 +535,7 @@ param($SourceRoot, $OutputRoot)
     Assert-Route ((Test-Path -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $installed.ReleasePath 'Scripts/Invoke.ps1'))) -and (Test-Path -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $build.ReleasePath 'Scripts/Invoke.ps1')))) '残留清理保留两条路线的既有运行文件'
     Assert-Route ((Get-FileHash -LiteralPath (Join-Path $installed.ReleasePath 'bin/JobsFileVolumesContextMenu.dll')).Hash -eq $dllHash) '卸载后的清理不改运行 DLL'
 
-    $worker = Resolve-JobsScriptLayoutPath (Join-Path $root 'Scripts/ManagementWorker.ps1')
+    $worker = Resolve-JobsScriptLayoutPath (Join-Path $root '管理面板/Scripts/ManagementWorker.ps1')
     $fake = @'
 function Invoke-JobsPackageChange {
     param($PackagePath, $Mode, $DeploymentMode)
@@ -566,12 +566,18 @@ Export-ModuleMember -Function Invoke-JobsPackageChange, Clear-JobsPackageBuildAr
         $requestPath = Join-Path $temp ('request-' + [guid]::NewGuid().ToString('N') + '.json')
         Write-Fixture $requestPath (ConvertTo-Json -InputObject @{ Plan = $plan; DeploymentMode = $Route; AutoCleanup = $Cleanup; StopRequestPath = $StopPath } -Depth 8)
         $previous = $ErrorActionPreference
+        $previousEncoding = [Console]::OutputEncoding
         try {
+            # Windows PowerShell 5.1 按父进程控制台编码读取原生命令，需与 worker 的 UTF-8 输出一致。
+            [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
             # 预期的失败诊断须先完整捕获，再由退出码与事件断言判定，不能被 PS5.1 的 stderr 转换提前中断。
             $ErrorActionPreference = 'Continue'
             $lines = @(& (Get-Process -Id $PID).Path -NoLogo -NoProfile -NonInteractive -File $worker -RequestPath $requestPath 2>&1)
             $code = $LASTEXITCODE
-        } finally { $ErrorActionPreference = $previous }
+        } finally {
+            $ErrorActionPreference = $previous
+            [Console]::OutputEncoding = $previousEncoding
+        }
         return [pscustomobject]@{ ExitCode = $code; Text = (($lines | ForEach-Object { [string]$_ }) -join "`n") }
     }
     $run = Invoke-IsolatedWorker build $true ''
@@ -609,7 +615,7 @@ Export-ModuleMember -Function Invoke-JobsPackageChange, Clear-JobsPackageBuildAr
     $plan[0].Mode = 'Cleanup'; $plan[1].Mode = 'Cleanup'
     $run = Invoke-IsolatedWorker installed $false ''
     Assert-Route ($run.ExitCode -eq 0 -and -not (Test-Path (Join-Path $temp 'worker-one/called'))) '独立清理不调用安装器事务'
-    $panel = Import-Module (Join-Path $root 'Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
+    $panel = Import-Module (Join-Path $root '管理面板/Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
     $progress = & $panel { Get-JobsManagementProgress ([pscustomobject]@{ FeatureStates = @{ first = 'Succeeded'; second = 'Skipped'; third = 'Skipped' } }) }
     Assert-Route ($progress.Finished -eq 1 -and $progress.Percent -eq '33.3') '未执行项目不计失败或完成百分比'
     $stopState = [pscustomobject]@{ Running = $true; Operation = 'Install'; StopRequested = $false; StopRequestPath = (Join-Path $temp 'panel-stop'); ConfirmButton = [pscustomobject]@{ Enabled = $true; Text = '停止安装' } }

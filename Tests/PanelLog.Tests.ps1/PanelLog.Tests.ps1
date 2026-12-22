@@ -4,7 +4,7 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$path = Join-Path $root 'Scripts/Installer.psm1'
+$path = Join-Path $root '管理面板/Scripts/Installer.psm1'
 $module = Import-Module $path -PassThru -Force -DisableNameChecking
 & $module { Initialize-JobsManagementLogFormat }
 $script:checks = 0
@@ -211,16 +211,20 @@ $invalidation = & $module {
     )) {
         $currentKey=$case[1]
         function Get-JobsPanelContrastKey { return $currentKey }
-        $form=[pscustomobject]@{Calls=0;IsHandleCreated=$false}
+        $form=[pscustomobject]@{Calls=0;IsHandleCreated=$false;WindowState='Minimized'}
         $form | Add-Member ScriptMethod SuspendLayout { $this.Calls++; throw 'appearance-probe-stop' }
         $s=[pscustomobject]@{Preferences=[pscustomobject]@{Language='zh-Hans';Theme='light'};Language='zh-Hans';Theme='light';ContrastKey=$case[0];GlassRequested=$false;GlassActive=$false;PreferenceUpdating=$false;Form=$form}
+        Update-JobsPanelPresentation $s -Force:$case[2]
+        $deferred = $form.Calls -eq 0 -and $s.ContrastKey -ceq $case[0]
+        $form.WindowState='Normal'
         $errorText=''
         try { Update-JobsPanelPresentation $s -Force:$case[2] } catch { $errorText=$_.Exception.Message }
-        $results += [pscustomobject]@{Calls=$form.Calls;Expected=$case[3];KeyKept=($s.ContrastKey -ceq $currentKey);OnlyBoundary=($errorText -eq '' -or $errorText.Contains('appearance-probe-stop'))}
+        $results += [pscustomobject]@{Deferred=$deferred;Calls=$form.Calls;Expected=$case[3];KeyKept=($s.ContrastKey -ceq $currentKey);OnlyBoundary=($errorText -eq '' -or $errorText.Contains('appearance-probe-stop'))}
     }
     $results
 }
 foreach ($item in $invalidation) {
+    Assert-Log $item.Deferred '最小化时推迟重排且保留上次生效的外观，恢复后继续检测'
     Assert-Log ($item.Calls -eq $item.Expected -and $item.OnlyBoundary) '现有timer仅外观未变时跳过，高对比度/系统色变更会触发更新'
     Assert-Log ($item.KeyKept) '外观失效键包含本轮高对比度和系统色'
 }
@@ -293,12 +297,12 @@ Assert-Log ($completion.Stop.Stopped -and $completion.Stop.Logs.Count -eq 1 -and
 Assert-Log ($completion.Stop.Logs[0].Text.Contains('退出码：130。') -and $completion.Stop.FeatureStates.b -ceq 'Skipped') '停止控制流保留原退出码和未执行状态'
 Assert-Log ($completion.Pump.Disposed -and $null -eq $completion.Stop.Pump -and -not $completion.Stop.Running) '停止收尾仍正确释放原后台句柄'
 
-$main = Join-Path $root 'Scripts/Installer.psm1'
+$main = Join-Path $root '管理面板/Scripts/Installer.psm1'
 $common = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
-$custom = @('【WindowsOS】前端开发相关辅助工具', '【WindowsOS】导出 Mermaid 图', '【WindowsOS】打开 README.md')
+$custom = @('【WindowsOS】编程语言开发辅助工具', '【WindowsOS】前端开发相关辅助工具', '【WindowsOS】导出 Mermaid 图', '【WindowsOS】打开 README.md', '【WindowsOS】新建Git本地仓并同步', '【WindowsOS】仅创建GitHub远程仓库', '【WindowsOS】创建GitHub仓库并同步', '【WindowsOS】配置 Git 过滤器', '【WindowsOS】仅push')
 $copies = @(Get-ChildItem -LiteralPath $root -Directory -Filter '【WindowsOS】*')
-Assert-Log ($copies.Count -eq 41) '覆盖全部在用与兼容源码目录'
-Assert-Log ((Get-FileHash -LiteralPath (Join-Path $root 'Scripts/SelectionPanel.psm1')).Hash -ceq (Get-FileHash -LiteralPath $common).Hash) '公共面板模板一致'
+Assert-Log ($copies.Count -eq 47) '覆盖全部在用与兼容源码目录'
+Assert-Log ((Get-FileHash -LiteralPath (Join-Path $root '管理面板/Scripts/SelectionPanel.psm1')).Hash -ceq (Get-FileHash -LiteralPath $common).Hash) '公共面板模板一致'
 foreach ($package in $copies) {
     $source = if ($package.Name -in $custom) { $main } else { $common }
     $copy = Join-Path $package.FullName 'Scripts/SelectionPanel.psm1'

@@ -12,24 +12,33 @@
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
 - [一、冲突三选项](#jobs-toc-heading-2)
 - [二、安装与卸载](#jobs-toc-heading-3)
-- [三、范围与依赖](#jobs-toc-heading-4)
-- [四、保护、日志与人工恢复](#jobs-toc-heading-5)
-- [五、文件与验证](#jobs-toc-heading-6)
+  - [2.1、兼容性与运行依赖](#%E5%85%BC%E5%AE%B9%E6%80%A7%E4%B8%8E%E8%BF%90%E8%A1%8C%E4%BE%9D%E8%B5%96)
+  - [2.2、管理面板与选择操作](#%E7%AE%A1%E7%90%86%E9%9D%A2%E6%9D%BF%E4%B8%8E%E9%80%89%E6%8B%A9%E6%93%8D%E4%BD%9C)
+  - [2.3、部署位置与停止安装](#%E9%83%A8%E7%BD%B2%E4%BD%8D%E7%BD%AE%E4%B8%8E%E5%81%9C%E6%AD%A2%E5%AE%89%E8%A3%85)
+- [三、范围与依赖](#jobs-toc-heading-7)
+- [四、保护、日志与人工恢复](#jobs-toc-heading-8)
+- [五、文件与验证](#jobs-toc-heading-9)
 
 </details>
 <!-- jobs-toc:end -->
 
 ---
 
-**管理操作：** 本目录以 `Manage.cmd` 为轻量启动入口，只唤起 GUI 后结束本次脚本；先在面板选择安装 / 更新或卸载。在面板确认安装 / 更新或卸载后立即执行，无二次终端确认。任务开始前关闭或取消面板不会启动操作；卸载保留日志、备份、运行文件和工具。
-
 ## 🔥 <span id="前言">前言</span>
 
-**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。非 Git 目录静默退出。有未提交改动时仍单独确认快照保护。
+> 当前总行数：65（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+**右键功能：拉取 Git 到最新。**
 
 **最低支持系统：Windows 10 64 位（x64）。** 这是当前最低支持目标；具体最低 build 尚未锁定，完整实机兼容性仍待验证。最低基线不等于所有功能已经实测通过。
 
-**右键功能：拉取 Git 到最新。** 将当前文件夹所属 [**Git**](https://git-scm.com/) 工作树的当前分支整合到其已配置 upstream 最新提交；保留本地已提交历史，不强制对齐远端。
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、冲突三选项 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。非 Git 目录静默退出。有未提交改动时仍单独确认快照保护。
+
+
+
+将当前文件夹所属 [**Git**](https://git-scm.com/) 工作树的当前分支整合到其已配置 upstream 最新提交；保留本地已提交历史，不强制对齐远端。
 
 这是可独立复制的 [**Windows**](https://www.microsoft.com/windows) 功能包。复制整个 `JobsGitPuller` 文件夹，双击 [`Manage.cmd`](./Manage.cmd) 安装本项；[`Manage.cmd`](./Manage.cmd) 只卸载本项。运行源码、安装器和基础模块都在包内，不依赖总目录或相邻功能包。
 
@@ -40,25 +49,6 @@
 | 有未提交内容 | 列出改动；直接回车确认，任意非空输入（包括空格）或 EOF 取消。 |
 | 拉取或恢复本地改动产生冲突 | 提供下列三个选项；提交后仍可能再次冲突。 |
 | 网络、认证、权限或快照失败 | 报错停止；不会误进入放弃改动菜单。 |
-
-**系统兼容性：** 当前目标为 [**Windows**](https://www.microsoft.com/windows) 10 / 11 图形桌面，要求系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 5.1 Desktop、.NET 与 STA；各系统版本和架构仍待实机验收，未锁定统一最低 build。XP / Vista / Windows 8 不支持当前入口；Windows 7 SP1 / 8.1 安装 [**WMF 5.1**](https://www.microsoft.com/en-us/download/details.aspx?id=54616)（要求 .NET Framework 4.5+）后，也仅可探索基础静态菜单，不构成对本包完整功能的支持承诺。Windows 11 使用“显示更多选项”或 `Shift+F10`；x86 / ARM64 均未获全功能实机兼容保证。
-
-**本包依赖与测试范围：** 本包采用静态菜单，安装无需 MSVC；Git for Windows、凭据组件和仓库 hooks 的系统 / 架构要求单独满足。虚拟机业务验证应使用临时仓库和临时远端，覆盖拉取、冲突与恢复，不能由菜单显示推定实际 Git 兼容。
-
-
-**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
-
-**管理面板关闭：** 空闲关闭时选择退到系统托盘或完全退出，默认回车为托盘、Esc 保留原窗；安装／卸载／构建清理进行中关闭直接后台，不询问、不终止任务。完工仍驻留，从托盘双击或“显示管理面板”恢复同一窗口；忙碌时不能完全退出。
-
-**整行选择：** 点击复选框、图标、功能文字、普通状态区或该功能行空白，仅切换该项一次，保留原 Tab／Space 复选框操作及勾选事件。任务执行中及不可用项禁止切换；失败日志链接和独立按钮优先执行自身动作，不连带勾选。组标题拖动、分组按钮和组尾空白不算功能行；移动、离开、滚动或触控滑动会取消本次点击候选，不接管原生滚动。选择本身不执行安装、卸载或清理，原默认空选、主题／语言切换保留勾选及持久化规则不变。
-
-**两种部署路线：** 源码管理面板默认使用“默认程序安装位置”，运行文件仍位于 `%LOCALAPPDATA%\Jobs\WindowsExtension\extensions\<功能ID>`。也可切换到“本地临时构建目录”，运行文件位于 `<功能包>\work\WindowsExtension\extensions\<功能ID>`；移走或清除该运行目录会使菜单失效。已部署副本的管理入口固定到自身真实路线，切换路线请从源码管理入口操作。菜单命令与 `deployment.json` 按当前路线定位配置，不依赖面板环境变量；提交失败恢复两侧状态。
-
-**构建产物清理：** 安装位置选择、显示中的自动清理复选框与红色“🧹 清除构建产物”按钮排在同一行，垂直居中、间隔统一。英文或窄窗空间不足时，该行可水平滚动，文字保持完整，不拆成两行。仅默认安装位置路线显示默认关闭的“安装成功后清除此轮构建产物”和红底白字的“🧹 清除构建产物”独立按钮。自动清理仅处理本次成功安装产生的编译 GUID 子目录；独立按钮按当前选择清理本包 `work\JobsExtensionBuild` 专用编译工作区，不需要重新安装。临时路线隐藏清理控件。清理验证运行文件、标记与路径边界并持有事务锁，保留已经安装的 `.exe`、`.dll`、`.cmd`、`.ps1`、配置和注册表；自动清理失败明确显示“安装成功，清理失败”，独立清理失败正常报错。
-
-**停止安装：** 安装进行中原按钮变为“停止安装”。点击只写停止请求，等待当前包事务完整结束，再把后续包标记为“未执行”；不强杀安装器、编译进程或资源管理器，未执行项不计失败或完成百分比。完成后可在同一面板继续清理、重试或关闭。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、冲突三选项 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 | 输入 | 执行结果 |
 | --- | --- |
@@ -72,13 +62,37 @@
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、安装与卸载 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
+**管理操作：** 本目录以 `Manage.cmd` 为轻量启动入口，只唤起 GUI 后结束本次脚本；先在面板选择安装 / 更新或卸载。在面板确认安装 / 更新或卸载后立即执行，无二次终端确认。任务开始前关闭或取消面板不会启动操作；卸载保留日志、备份、运行文件和工具。
+
 唯一管理入口直接放在包根目录，独立于总目录安装面板；本包可单独拷走安装，不依赖相邻功能包。
 
 在 [`Manage.cmd`](./Manage.cmd) 选择“安装 / 更新”，显示来源、包身份及目标，确认后仅复制本包，逐文件校验 SHA-256 并注册当前用户 `HKCU\Software\Classes` 下本包菜单。缺 [**Git for Windows**](https://git-scm.com/download/win) 时提示并停止，不自动安装工具。遇到未知同名注册键时停止；本包部署失败时恢复本包注册与配置。它不联网、不提权、不改永久执行策略。
 
 在 [`Manage.cmd`](./Manage.cmd) 唤起的面板选择“卸载”，点击按钮后仅移除本包菜单及卸载快捷方式，写入 `Enabled=false`，保留程序版本、日志与菜单备份；不会撤销 Git 拉取、提交或恢复锚点。入口从自身位置找文件，不依赖终端启动目录。
 
-## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、范围与依赖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+### 2.1、<span id="兼容性与运行依赖">兼容性与运行依赖</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**系统兼容性：** 当前目标为 [**Windows**](https://www.microsoft.com/windows) 10 / 11 图形桌面，要求系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 5.1 Desktop、.NET 与 STA；各系统版本和架构仍待实机验收，未锁定统一最低 build。XP / Vista / Windows 8 不支持当前入口；Windows 7 SP1 / 8.1 安装 [**WMF 5.1**](https://www.microsoft.com/en-us/download/details.aspx?id=54616)（要求 .NET Framework 4.5+）后，也仅可探索基础静态菜单，不构成对本包完整功能的支持承诺。Windows 11 使用“显示更多选项”或 `Shift+F10`；x86 / ARM64 均未获全功能实机兼容保证。
+
+**本包依赖与测试范围：** 本包采用静态菜单，安装无需 MSVC；Git for Windows、凭据组件和仓库 hooks 的系统 / 架构要求单独满足。虚拟机业务验证应使用临时仓库和临时远端，覆盖拉取、冲突与恢复，不能由菜单显示推定实际 Git 兼容。
+
+### 2.2、<span id="管理面板与选择操作">管理面板与选择操作</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `管理面板/Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
+
+**管理面板关闭：** 空闲关闭时选择退到系统托盘或完全退出，默认回车为托盘、Esc 保留原窗；安装／卸载／构建清理进行中关闭直接后台，不询问、不终止任务。完工仍驻留，从托盘双击或“显示管理面板”恢复同一窗口；忙碌时不能完全退出。
+
+**整行选择：** 点击复选框、图标、功能文字、普通状态区或该功能行空白，仅切换该项一次，保留原 Tab／Space 复选框操作及勾选事件。任务执行中及不可用项禁止切换；失败日志链接和独立按钮优先执行自身动作，不连带勾选。组标题拖动、分组按钮和组尾空白不算功能行；移动、离开、滚动或触控滑动会取消本次点击候选，不接管原生滚动。选择本身不执行安装、卸载或清理，原默认空选、主题／语言切换保留勾选及持久化规则不变。
+
+### 2.3、<span id="部署位置与停止安装">部署位置与停止安装</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**两种部署路线：** 源码管理面板默认使用“默认程序安装位置”，运行文件仍位于 `%LOCALAPPDATA%\Jobs\WindowsExtension\extensions\<功能ID>`。也可切换到“本地临时构建目录”，运行文件位于 `<功能包>\work\WindowsExtension\extensions\<功能ID>`；移走或清除该运行目录会使菜单失效。已部署副本的管理入口固定到自身真实路线，切换路线请从源码管理入口操作。菜单命令与 `deployment.json` 按当前路线定位配置，不依赖面板环境变量；提交失败恢复两侧状态。
+
+**构建产物清理：** 安装位置选择、显示中的自动清理复选框与红色“🧹 清除构建产物”按钮排在同一行，垂直居中、间隔统一。英文或窄窗空间不足时，该行可水平滚动，文字保持完整，不拆成两行。仅默认安装位置路线显示默认关闭的“安装成功后清除此轮构建产物”和红底白字的“🧹 清除构建产物”独立按钮。自动清理仅处理本次成功安装产生的编译 GUID 子目录；独立按钮按当前选择清理本包 `work\JobsExtensionBuild` 专用编译工作区，不需要重新安装。临时路线隐藏清理控件。清理验证运行文件、标记与路径边界并持有事务锁，保留已经安装的 `.exe`、`.dll`、`.cmd`、`.ps1`、配置和注册表；自动清理失败明确显示“安装成功，清理失败”，独立清理失败正常报错。
+
+**停止安装：** 安装进行中原按钮变为“停止安装”。点击只写停止请求，等待当前包事务完整结束，再把后续包标记为“未执行”；不强杀安装器、编译进程或资源管理器，未执行项不计失败或完成百分比。完成后可在同一面板继续清理、重试或关闭。
+
+## <span id="jobs-toc-heading-7" data-jobs-toc="v2">三、范围与依赖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 - Windows 10 / 11，系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) `5.1 Desktop`、系统 .NET 与图形桌面。
 - 仅文件夹及目录空白处，单选；选择工作树内的子目录时操作整个所属仓库。目标及父目录必须为普通目录。
@@ -86,7 +100,7 @@
 - 需要已有提交、正常本地分支及唯一远端 upstream；没有 upstream、detached HEAD、裸仓库、正在 merge / rebase / cherry-pick 的仓库均停止。
 - 稀疏检出、`assume-unchanged`、`skip-worktree`、变化中的子模块、未跟踪嵌套 Git、未跟踪符号链接不进入自动快照。子模块不递归拉取、更新、暂存或清理。
 
-## <span id="jobs-toc-heading-5" data-jobs-toc="v2">四、保护、日志与人工恢复 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-8" data-jobs-toc="v2">四、保护、日志与人工恢复 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 首次先 fetch 确认网络可用，不改变本地 index / 工作文件；随后创建 HEAD 锚点和原 index 副本，使用 `stash push --include-untracked` 保存父仓改动，并以独立引用固定 stash 对象。合并关闭自动 stash 和子模块递归，使用 `--no-overwrite-ignore` 拒绝覆盖忽略文件。恢复使用 `stash apply --index`，保留暂存 / 未暂存边界，**不 pop 或 drop 任何 stash**。Git hooks 按仓库原配置执行，提交失败时保留提交尝试后的现场与原恢复锚点。
 
@@ -103,7 +117,7 @@ git stash show --stat refs/jobs-git-puller/<会话ID>/worktree
 
 部分失败、进程中断或外部并发写入不能保证自动复原。恢复引用不会因本工具卸载而删除；也不会替代忽略文件、子仓或整个磁盘的备份。
 
-## <span id="jobs-toc-heading-6" data-jobs-toc="v2">五、文件与验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-9" data-jobs-toc="v2">五、文件与验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 ```text
 【WindowsOS】拉取 Git 到最新/

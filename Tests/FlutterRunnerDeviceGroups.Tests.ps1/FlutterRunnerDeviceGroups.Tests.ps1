@@ -266,7 +266,9 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$temporary = Join-Path ([IO.Path]::GetTempPath()) ('JobsRunnerGroups-' + [guid]::NewGuid().ToString('N'))
+# 为 Windows PowerShell 5.1 下多层 SDK 资源留出路径长度。
+$temporary = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+if (Test-Path -LiteralPath $temporary) { throw '临时夹具目录已存在。' }
 $script:checks = 0
 # 逐项断言行为与隔离边界。
 function Assert-Group {
@@ -652,7 +654,8 @@ try {
         $package = if ($relative.StartsWith('【WindowsOS】从终端运行 Flutter 项目/')) { '【WindowsOS】从终端运行 Flutter 项目' } else { '【WindowsOS】Flutter开发相关辅助工具' }
         $scriptsRelative = if ($package -ceq '【WindowsOS】从终端运行 Flutter 项目') { 'Scripts' } else { 'Scripts/Actions/run/Scripts' }
         $installer = Import-Module (Join-Path $root ($package + '/Scripts/PackageInstaller.psm1')) -Force -PassThru -DisableNameChecking
-        $release = Join-Path $temporary ($package + ' 移植 release')
+        $releaseName = if ($scriptsRelative -ceq 'Scripts') { '独立 release' } else { '聚合 release' }
+        $release = Join-Path $temporary $releaseName
         & $installer { param($Source, $Destination) New-JobsPackageRelease $Source $Destination } (Join-Path $root $package) $release | Out-Null
         foreach ($file in @('AndroidRuntime.ps1', 'RunPreflight.ps1/RunPreflight.ps1', 'RunPreflight.ps1/DoctorScope.dart', 'RunPreflight.ps1/README.md')) {
             $copy = Join-Path $release ($scriptsRelative + '/' + $file)

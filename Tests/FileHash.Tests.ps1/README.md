@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 FileHash.Tests.ps1 | JobsFileHasher 临时文件与假剪贴板；不注册菜单、不覆盖系统剪贴板。
 
 本包保存真正脚本 [FileHash.Tests.ps1](./FileHash.Tests.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。

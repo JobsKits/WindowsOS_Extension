@@ -9,3 +9,16 @@ HRESULT SHGetKnownFolderPath(REFIID, DWORD, HANDLE, PWSTR*);
 BOOL SHGetPathFromIDListEx(PCIDLIST_ABSOLUTE, wchar_t*, DWORD, UINT);
 void CoTaskMemFree(void*);
 
+
+constexpr UINT SIGDN_FILESYSPATH = 1;
+#define IID_PPV_ARGS(items) IID_IUnknown, reinterpret_cast<void**>(items)
+struct IShellItem {
+    HRESULT GetDisplayName(UINT, PWSTR*);
+    void Release() {}
+};
+struct IShellItemArray {
+    HRESULT GetCount(DWORD*);
+    HRESULT GetItemAt(DWORD, IShellItem**);
+    void Release() {}
+};
+HRESULT SHCreateShellItemArrayFromDataObject(IDataObject*, REFIID, void**);

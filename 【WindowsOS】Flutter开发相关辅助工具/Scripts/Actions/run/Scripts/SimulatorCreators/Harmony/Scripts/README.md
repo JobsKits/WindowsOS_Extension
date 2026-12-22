@@ -14,17 +14,19 @@
 </details>
 <!-- jobs-toc:end -->
 
-**Flutter 集成运行** 使用 `-RunAfterCreate`。选定机型和系统后可输入模拟器名称，直接回车采用提示中的默认名。提交有效名称即创建并启动，重名或格式不符只重问名称。直接从桌面新建仍沿用原有确认步骤。
-
 ---
 
-**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
-
 ## 🔥 <span id="前言">前言</span>
+
+> 当前总行数：32（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本目录为Runner随包保留的鸿蒙模拟器运行源码；独立安装、管理面板和完整模块职责见原功能包 [JobsHarmonySimulatorCreator](<../../../../../../../../【WindowsOS】新建 Harmony 模拟器/README.md>) 。运行代码和依赖内嵌，不在运行时引用兄弟功能包；下文的安装与管理模块说明属于原功能包。
 
 ## 一、<span id="files">文件职责</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**Flutter 集成运行** 使用 `-RunAfterCreate`。选定机型和系统后可输入模拟器名称，直接回车采用提示中的默认名。核对绿色清单中的机型、系统和模拟器名，阅读黄色提示后按回车确认创建并启动，重名或格式不符只重问名称。桌面新建入口也保留命名和清单确认。
+
+**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `管理面板/Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
 
 | 文件 | 职责 |
 | --- | --- |
@@ -41,7 +43,7 @@
 
 安装 / 卸载从上一层 `.cmd` 进行，业务可通过 `Run.cmd` 独立运行。华为官方下载中心获取模拟器配套工具需要登录；正常桌面入口回车授权后，缺工具时使用 [SDL 免登录替代源](https://libsdl.org/harmonyos-devtools/) 读取本轮 Windows x64 稳定制品。校验固定大小、SHA-256 与归档路径后解压，能力检查通过才发布独立目录；健康工具不升级。`HARMONY_CLT_ARCHIVE` 可离线复用已核验的本地 ZIP。缺系统镜像时读取官方清单，回车选最新稳定版手机镜像；展示随工具的两份协议原文，用户回车明确同意后才执行 `-license accept`，再用 `-install ... -force` 下载所选项。镜像复检失败就停止，不循环等待外部准备；不覆盖实例、不修改全局配置。创建和启动命令不含 `-force`；成功后通过详情回读验证唯一名称、产品类型和系统版本，不能解析或不匹配就保留现场并停止。启动由本人选择，未确认许可时先展示原文并等待本人同意；官方额外交互保留在终端内。 镜像若轮换到尚无可信摘要的新制品，则保留现有工具并停止自动安装。
 
-首屏确认后、依赖安装前开始写本包日志；只读 Check 不写状态或业务日志。原生工具输出留在控制台，工具自身日志沿用 DevEco 配置。依赖回归入口为 [HarmonySimulatorBootstrap.Tests.ps1](../../../../../../../../Tests/HarmonySimulatorBootstrap.Tests.ps1)，使用临时小 ZIP 与下载替身；业务回归入口为 [HarmonySimulatorCreator.Tests.ps1](../../../../../../../../Tests/HarmonySimulatorCreator.Tests.ps1/HarmonySimulatorCreator.Tests.ps1)，纯路径门禁探针为 [HarmonyDesktopProbe.cpp](../../../../../../../../Tests/HarmonyDesktopProbe.cpp)。不将 macOS 假工具回归当成 Windows 真机或 Explorer 验收。
+首屏确认后、依赖安装前开始写本包日志；只读 Check 不写状态或业务日志。原生工具输出留在控制台，工具自身日志沿用 DevEco 配置。依赖回归入口为 [HarmonySimulatorBootstrap.Tests.ps1](../../../../../../../../Tests/HarmonySimulatorBootstrap.Tests.ps1/HarmonySimulatorBootstrap.Tests.ps1)，使用临时小 ZIP 与下载替身；业务回归入口为 [HarmonySimulatorCreator.Tests.ps1](../../../../../../../../Tests/HarmonySimulatorCreator.Tests.ps1/HarmonySimulatorCreator.Tests.ps1)，纯路径门禁探针为 [HarmonyDesktopProbe.cpp](../../../../../../../../Tests/HarmonyDesktopProbe.cpp)。不将 macOS 假工具回归当成 Windows 真机或 Explorer 验收。
 
 本目录的 `Manage.ps1`、`SelectionPanel.psm1` 和 `ManagementWorker.ps1` 构成本包自包含管理面板；由上级 `Manage.vbs` 无控制台启动。安装 / 卸载在隐藏后台执行，逐项状态与可复制实时日志留在面板中。日志区上沿的分隔条可上下拖动，调节结果在当前窗口保留；上下限为功能行、操作按钮和日志工具栏留出空间。日志正文右键可“复制”或“全选”，也支持 Ctrl+A / Ctrl+C；全选仅针对当前可见缓冲区，完整输出使用“复制全部日志”。总进度按已处理项 / 本次所选项显示计数和百分比；成功、未安装无需卸载与失败计入已处理，等待中、执行中和未执行项不计入；“未安装，无需卸载”单独显示且不算成功，最终分别汇总成功、无需卸载、失败与未执行数量。100% 仅表示本轮全部处理完毕。安装 / 更新和卸载分别计时；点击时只清零并启动当前操作计时，后台全部结束或启动失败时只冻结当前耗时。右上角以绿色大号数字显示“安装用时”或“卸载用时”，每秒刷新，结束后显示对应的总用时。用时按秒、分秒或时分秒显示，如 `9`、`31:29`、`25:01:01`，小时持续累计。底部保留进度和结果。两份耗时只在当前面板会话内独立保留。安装成功显示绿色“✅ 安装成功”。不改变右键业务工具自己的交互方式。失败状态可点击，在独立 PowerShell 中只读显示本次完整会话日志；包失败不阻止其它所选包，日志不可用时在面板提示。
 

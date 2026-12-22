@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [测试脚本](./Update.Tests.ps1) 只加载[更新入口](../../Scripts/Update.ps1/README.md)的函数。真实子进程仅使用当前 PowerShell 解释器执行测试生成的输出夹具。WinGet 和 npm 使用内存模拟，不联网、不安装、不操作真实菜单。
 
 ## 一、<span id="entry">运行</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

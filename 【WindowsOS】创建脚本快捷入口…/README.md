@@ -22,7 +22,13 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-在 [**Windows 资源管理器**](https://support.microsoft.com/windows) 中，对包含同名普通脚本的 `.cmd`、`.bat` 或 `.ps1` 文件夹右键，选择 **🔗 创建脚本快捷入口…**，在该文件夹旁生成相同格式的相对路径转发脚本。功能由 Jobs 维护，标识为 `command-shortcut-create`，可通过本包或总面板独立安装、更新和卸载。
+> 当前总行数：60（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+在 [**Windows 资源管理器**](https://support.microsoft.com/windows) 中，对包含同名普通脚本的 `.cmd`、`.bat` 或 `.ps1` 文件夹右键，选择 **🔗 创建脚本快捷入口…**，在该文件夹旁生成相同格式的相对路径转发脚本。
+
+## 一、<span id="usage">操作方式</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+功能由 Jobs 维护，标识为 `command-shortcut-create`，可通过本包或总面板独立安装、更新和卸载。
 
 ```text
 当前目录/
@@ -33,8 +39,6 @@
 ```
 
 生成的是普通 `.cmd` / `.bat` / `.ps1` 文本入口，不是 `.lnk`、符号链接或目标脚本副本。它从自身位置定位同级功能包，再传递参数和退出码。创建时不执行目标，不改原脚本内容或权限，也不修改系统执行策略。入口与包一起移动后仍可用；仅移动入口、或给包 / 内部脚本改名，会使配套路径失效。
-
-## 一、<span id="usage">操作方式</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 1、双击 [Manage.cmd](./Manage.cmd)，或直接打开 [Manage.vbs](./Manage.vbs/Manage.vbs)，在 GUI 选择“安装 / 更新”、勾选“创建脚本快捷入口”，点击操作按钮。默认空选，空选或在任务开始前取消、关闭不会启动安装／卸载。
 
@@ -72,7 +76,6 @@
 | [Extension.json](./Extension.json) | 功能标识、名称、目录限制、GUI运行标记和安装器覆盖声明 |
 | [Manage.cmd](./Manage.cmd)、[Manage.vbs](./Manage.vbs/Manage.vbs) | 启动独立 GUI，不承载业务创建 |
 | [Scripts](./Scripts/README.md) | 原生菜单、脚本生成、命名对话框及管理基础设施 |
-| [Tests](./Tests/README.md) | 临时目录行为测试和原生菜单资格过滤测试 |
 
 `.cmd` / `.bat` 入口关闭延迟展开，通过 `%~dp0` 定位目标，避免 `CALL` 的第二次展开；参数以 `%*` 直接尾调用原批处理，不另启第二层 `cmd /c`，由目标脚本结束时返回原始退出码；转交前恢复进入时的控制台代码页。脚本内容使用 UTF-8，运行先切换 UTF-8 代码页；路径中的百分号在源文件中双写，中文、空格、单引号、`!`、`&` 和括号保持为路径内容。运行前通过系统 PowerShell 校验包和脚本仍为普通目标。
 
@@ -102,7 +105,7 @@ flowchart TD
 
 ## 四、<span id="validation">验证方式</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-按 [测试说明](./Tests/README.md) 运行临时目录行为及原生资格测试，并用 [参数专项测试](./Tests/NamedParameterTests.ps1/README.md) 核验命名参数、别名、开关、空字符串、剩余参数和保留名称冲突边界，不写注册表、不重启 Explorer，也不执行原始批处理业务。PowerShell 核心逻辑可在兼容 PowerShell 环境隔离验证；MSVC DLL、Explorer 真实菜单、WinForms 十语 / 主题和 `cmd.exe` 参数及代码页行为仍须 Windows 原生核验，不能以 macOS 上的语法或隔离测试代替。
+PowerShell 核心逻辑可在兼容 PowerShell 环境隔离验证；MSVC DLL、Explorer 真实菜单、WinForms 十语 / 主题和 `cmd.exe` 参数及代码页行为仍须 Windows 原生核验，不能以 macOS 上的语法或隔离测试代替。
 
 
 <!-- JOBS_SOURCE_SCRIPT_PACKAGES -->

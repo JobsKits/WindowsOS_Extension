@@ -482,7 +482,7 @@ try {
         function script:Select-JobsFlutterVersion { param($Fzf, $Choices, $Directory) return $Choices[0] }
         function script:Select-JobsFzfItems {
             param($Title, $Items, [switch]$ConfirmWithSpace, [switch]$Child)
-            if ($Title -cne '确认当前项目安装/切换（按空格确认）' -or -not $ConfirmWithSpace -or $Child -or
+            if ($Title -cne '确认当前项目安装/切换（按空格确认）' -or -not $ConfirmWithSpace -or -not $Child -or
                 $Items.Count -ne 1 -or $Items[0] -cne '应用以上准确版本与写入范围') {
                 throw 'fixture: unexpected Flutter project confirmation menu'
             }

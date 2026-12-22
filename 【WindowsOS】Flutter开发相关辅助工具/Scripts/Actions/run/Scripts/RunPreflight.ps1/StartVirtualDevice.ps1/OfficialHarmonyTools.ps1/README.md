@@ -17,6 +17,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：8（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 仅供同包运行器 source 的函数库，不注册独立菜单。先查询官方公开兼容 Release 的 Command Line 表行，再按实际 `version.txt` 比较；已有健康且满足兼容版本的工具无需下载授权。缺失或落后时校验官方正式 Windows x64 包元数据、可信 HTTPS URL、精确文件名、大小和 SHA-256，独立侧装、安全解压后复核实际版本与结构，不覆盖旧安装。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、授权与证据</span><!-- jobs-toc:heading-end -->

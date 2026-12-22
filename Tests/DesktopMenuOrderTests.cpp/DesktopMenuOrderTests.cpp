@@ -18,6 +18,8 @@
 #include <limits>
 #include <sstream>
 #include <iomanip>
+#include <map>
+#include <functional>
 #include "../../【WindowsOS】磁盘剩余空间/Scripts/DesktopMenuOrder.h"
 #ifndef _WIN32
 #define _WIN32 1
@@ -134,12 +136,69 @@ UINT GetDriveTypeW(LPCWSTR) { return DRIVE_FIXED; }
 BOOL GetVolumePathNamesForVolumeNameW(LPCWSTR, wchar_t*, DWORD, DWORD*) { return FALSE; }
 BOOL GetVolumeInformationW(LPCWSTR, wchar_t*, DWORD, DWORD*, DWORD*, DWORD*, wchar_t*, DWORD) { return FALSE; }
 LANGID GetUserDefaultUILanguage() { return 0x804; }
-DWORD GetModuleFileNameW(HMODULE, wchar_t*, DWORD) { throw std::runtime_error("menu generation must not route a process"); }
-UINT GetSystemDirectoryW(wchar_t*, UINT) { throw std::runtime_error("menu generation must not route a process"); }
-DWORD GetFileAttributesW(LPCWSTR) { throw std::runtime_error("menu generation must not inspect business scripts"); }
-BOOL CreateProcessW(LPCWSTR, wchar_t*, void*, void*, BOOL, DWORD, void*, LPCWSTR, STARTUPINFOW*, PROCESS_INFORMATION*) {
+static DWORD selectionCount = 0;
+static const std::wstring projectRoot = L"C:\\项目 & 100%";
+static std::wstring selectedPath = projectRoot;
+static std::map<std::wstring, std::string> files;
+static DWORD projectAttributes = FILE_ATTRIBUTE_DIRECTORY;
+static bool allowLaunch = false;
+static std::wstring commandLine;
+HRESULT SHCreateShellItemArrayFromDataObject(IDataObject*, REFIID, void** output) {
+    static IShellItemArray array;
+    *output = &array;
+    return S_OK;
+}
+HRESULT IShellItemArray::GetCount(DWORD* count) { *count = selectionCount; return S_OK; }
+HRESULT IShellItemArray::GetItemAt(DWORD index, IShellItem** output) {
+    Require(index == 0 && selectionCount == 1, "only a single selected item is read");
+    static IShellItem item;
+    *output = &item;
+    return S_OK;
+}
+HRESULT IShellItem::GetDisplayName(UINT kind, PWSTR* output) {
+    Require(kind == SIGDN_FILESYSPATH, "query filesystem path only");
+    *output = new wchar_t[selectedPath.size() + 1];
+    std::wcscpy(*output, selectedPath.c_str());
+    return S_OK;
+}
+BOOL PathIsUNCW(LPCWSTR path) { return path[0] == L'\\' && path[1] == L'\\'; }
+DWORD GetFileAttributesW(LPCWSTR path) {
+    const std::wstring name(path);
+    if (name == projectRoot) return projectAttributes;
+    if (files.count(name)) return 0;
+    return INVALID_FILE_ATTRIBUTES;
+}
+HANDLE FindFirstFileW(LPCWSTR, WIN32_FIND_DATAW*) { return INVALID_HANDLE_VALUE; }
+BOOL FindNextFileW(HANDLE, WIN32_FIND_DATAW*) { return FALSE; }
+BOOL FindClose(HANDLE) { return TRUE; }
+HANDLE CreateFileW(LPCWSTR path, DWORD access, DWORD, void*, DWORD mode, DWORD flags, HANDLE) {
+    Require(access == GENERIC_READ && mode == OPEN_EXISTING && flags == FILE_FLAG_OPEN_REPARSE_POINT,
+            "read metadata only without following links");
+    return &files.at(path);
+}
+BOOL GetFileInformationByHandle(HANDLE file, BY_HANDLE_FILE_INFORMATION* info) {
+    info->nFileSizeLow = static_cast<DWORD>(static_cast<std::string*>(file)->size());
+    return TRUE;
+}
+BOOL ReadFile(HANDLE file, void* output, DWORD length, DWORD* read, void*) {
+    std::memcpy(output, static_cast<std::string*>(file)->data(), length);
+    *read = length;
+    return TRUE;
+}
+DWORD GetModuleFileNameW(HMODULE, wchar_t* output, DWORD) {
+    Require(allowLaunch, "menu generation must not route a process");
+    std::wcscpy(output, L"C:\\release\\bin\\Simulator.dll");
+    return static_cast<DWORD>(std::wcslen(output));
+}
+UINT GetSystemDirectoryW(wchar_t* output, UINT) {
+    std::wcscpy(output, L"C:\\Windows\\System32");
+    return static_cast<UINT>(std::wcslen(output));
+}
+BOOL CreateProcessW(LPCWSTR, wchar_t* command, void*, void*, BOOL, DWORD, void*, LPCWSTR, STARTUPINFOW*, PROCESS_INFORMATION*) {
+    Require(allowLaunch, "menu generation must not execute business");
     ++processStarts;
-    throw std::runtime_error("menu generation must not execute business");
+    commandLine = command;
+    return TRUE;
 }
 BOOL CloseHandle(HANDLE) { return TRUE; }
 
@@ -247,6 +306,74 @@ int main() {
         Require(!JobsDesktopMenuOrder::ReadRank(static_cast<ULONG_PTR>(0x100000000ull | 0x4a4f420aull), rank), "upper pointer bits must also match the integer namespace");
     }
     Require(processStarts == 0, "every permutation and failure stays read only");
+
+    const auto expectProject = [&](const std::vector<int>& expected) {
+        const std::array<std::wstring, 4> titles = {{L"📱 新建Android模拟器", L"🌈 新建鸿蒙模拟器",
+            L"🩺 Android模拟器检测与修复", L"🧰 鸿蒙模拟器检测与修复"}};
+        initialize(L"C:\\", &selection);
+        std::array<int, 4> order = {{0, 1, 2, 3}};
+        do {
+            FakeMenu popup;
+            for (const int feature : order) {
+                const bool visible = std::find(expected.begin(), expected.end(), feature) != expected.end();
+                Require(handlers[feature]->QueryContextMenu(&popup, 0, 50 + feature, 50 + feature, 0) == (visible ? 1 : 0),
+                        "each simulator handler only contributes a top-level item on supported projects");
+            }
+            Require(popup.rows.size() == expected.size(), "exact project menu size");
+            for (size_t i = 0; i < expected.size(); ++i) {
+                Require(popup.rows[i].title == titles[expected[i]] && popup.rows[i].command == 50u + expected[i],
+                        "platform order, localized title and original command binding");
+            }
+        } while (std::next_permutation(order.begin(), order.end()));
+    };
+    selectionCount = 1;
+    expectProject({});
+    files[projectRoot + L"\\build.gradle.kts"] = "// id(\"com.android.application\")";
+    expectProject({});
+    files[projectRoot + L"\\build.gradle.kts"] = "plugins { id(\"com.android.application\") }";
+    expectProject({0, 2});
+    files[projectRoot + L"\\package.json"] = R"({"dependencies":{"react-native":"0.80"}})";
+    expectProject({});
+    files.clear();
+    files[projectRoot + L"\\build-profile.json5"] = "{}";
+    expectProject({});
+    files[projectRoot + L"\\oh-package.json5"] = "{}";
+    expectProject({1, 3});
+    files[projectRoot + L"\\pubspec.yaml"] = "dependencies:\n  flutter:\n    sdk: flutter\n";
+    expectProject({0, 2, 1, 3});
+    files.erase(projectRoot + L"\\oh-package.json5");
+    files.erase(projectRoot + L"\\build-profile.json5");
+    expectProject({0, 2, 1, 3});
+    architecture = PROCESSOR_ARCHITECTURE_ARM64;
+    expectProject({0, 2, 3});
+    architecture = PROCESSOR_ARCHITECTURE_AMD64;
+    selectionCount = 2;
+    expectProject({});
+    selectionCount = 1;
+    projectAttributes |= FILE_ATTRIBUTE_REPARSE_POINT;
+    expectProject({});
+    projectAttributes = 0;
+    expectProject({});
+    projectAttributes = FILE_ATTRIBUTE_DIRECTORY;
+    selectedPath = L"\\\\server\\share";
+    expectProject({});
+    selectedPath = projectRoot;
+    expectProject({0, 2, 1, 3});
+    CMINVOKECOMMANDINFO invoke = {};
+    files.clear();
+    for (int feature = 0; feature < 4; ++feature) {
+        Require(handlers[feature]->InvokeCommand(&invoke) == E_INVALIDARG, "project markers rechecked on click");
+    }
+    Require(processStarts == 0, "invalid clicks and project menu queries never launch tools");
+    files[projectRoot + L"\\pubspec.yaml"] = "dependencies: {flutter: {sdk: flutter}}";
+    expectProject({0, 2, 1, 3});
+    allowLaunch = true;
+    for (int feature = 0; feature < 4; ++feature) {
+        Require(handlers[feature]->InvokeCommand(&invoke) == S_OK, "valid click reaches packaged launcher");
+        Require(commandLine.find(LR"(-File "C:\release\Scripts\OpenCmd.ps1" -Target "C:\Users\Jobs\Desktop")") != std::wstring::npos &&
+                commandLine.find(projectRoot) == std::wstring::npos, "only the trusted desktop target reaches the original action");
+    }
+    Require(processStarts == 4, "one launch per valid action");
     for (auto* handler : handlers) Require(handler->Release() == 0, "releases all production handlers");
     std::cout << "PASS: DesktopMenuOrderTests (" << cases << " subset/callback/position cases, " << checks << " assertions)\n";
 }

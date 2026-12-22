@@ -15,7 +15,7 @@ function New-JobsTerminalStyleState {
     foreach ($key in [Environment]::GetEnvironmentVariables().Keys) {
         if ([string]$key -match '^(?i:SOURCE_?TREE)') { return $null }
     }
-    if (-not ('Jobs.TerminalStyleV1.Native' -as [type])) {
+    if (-not ('Jobs.ContextMenu.TerminalStyleV1.Native' -as [type])) {
         try {
         Add-Type -ErrorAction Stop -TypeDefinition @'
 using System;
@@ -25,7 +25,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
-namespace Jobs.TerminalStyleV1 {
+namespace Jobs.ContextMenu.TerminalStyleV1 {
     public static class Native {
         [StructLayout(LayoutKind.Explicit, Size=20, CharSet=CharSet.Unicode)]
         public struct InputRecord {
@@ -125,7 +125,7 @@ namespace Jobs.TerminalStyleV1 {
             }
             state.Fallback = true;
         }
-        public static void Enter(State state) {
+        public static void Enter(State state, bool textOnly) {
             try {
                 state.Input = GetStdHandle(-10); state.Output = GetStdHandle(-11);
                 uint inputMode;
@@ -141,11 +141,12 @@ namespace Jobs.TerminalStyleV1 {
                         try { if (Process.GetProcessById(pid).StartTime.ToUniversalTime().Ticks == started) { return; } } catch {}
                     }
                 }
-                state.Foreground = Console.ForegroundColor; state.Background = Console.BackgroundColor;
                 if ((state.OutputMode & 4) == 0) {
                     if (!SetConsoleMode(state.Output,state.OutputMode | 4)) { Plain(state); return; }
                     state.ModeChanged = true;
                 }
+                if (textOnly) { return; }
+                state.Foreground = Console.ForegroundColor; state.Background = Console.BackgroundColor;
                 state.Original = Query(state);
                 if (state.Original == null) { Restore(state); Plain(state); return; }
                 state.Applied = new Dictionary<string,string>();
@@ -231,11 +232,11 @@ namespace Jobs.TerminalStyleV1 {
             return @{ JobsTerminalPlainFallback = $true; Before = @{} }
         }
     }
-    return New-Object Jobs.TerminalStyleV1.Native+State
+    return New-Object Jobs.ContextMenu.TerminalStyleV1.Native+State
 }
 # Guard setup is optional; failure keeps business behavior and the user's original terminal settings.
 function Start-JobsTerminalStyle {
-    param($State)
+    param($State, [switch]$TextOnly)
     if ($State -is [Collections.IDictionary] -and $State.Contains('JobsTerminalPlainFallback')) {
         foreach ($key in @('NO_COLOR', 'PLAIN_OUTPUT', 'FORCE_COLOR', 'CLICOLOR', 'ANSI_COLORS_DISABLED')) {
             $State.Before[$key] = [Environment]::GetEnvironmentVariable($key)
@@ -243,7 +244,7 @@ function Start-JobsTerminalStyle {
         }
         return
     }
-    if ($null -ne $State) { [Jobs.TerminalStyleV1.Native]::Enter($State) }
+    if ($null -ne $State) { [Jobs.ContextMenu.TerminalStyleV1.Native]::Enter($State, [bool]$TextOnly) }
 }
 # A finally block also runs for script exit and Ctrl+C; direct .NET calls avoid stopped pipelines.
 function Stop-JobsTerminalStyle {
@@ -255,7 +256,7 @@ function Stop-JobsTerminalStyle {
         }
         return
     }
-    if ($null -ne $State) { [Jobs.TerminalStyleV1.Native]::Restore($State) }
+    if ($null -ne $State) { [Jobs.ContextMenu.TerminalStyleV1.Native]::Restore($State) }
 }
 # END JOBS_TERMINAL_STYLE_V1
 
@@ -706,7 +707,9 @@ function Confirm-EnvironmentUpdate([string]$Path) {
         throw [OperationCanceledException]::new()
     }
     do {
-        [Console]::Write('按回车继续，Ctrl+C 取消：')
+        $prompt = '按回车继续，Ctrl+C 取消：'
+        if ($script:Color) { $prompt = [string][char]27 + '[1;31m' + $prompt + [char]27 + '[0m' }
+        [Console]::Write($prompt)
         $answer = [Console]::ReadLine()
         if ($null -eq $answer) { throw [OperationCanceledException]::new() }
     } while ($answer.Length -gt 0)
@@ -751,7 +754,7 @@ $resultCode = 130
 try {
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw '请在 Windows 上运行此入口。' }
     $styleState = New-JobsTerminalStyleState
-    Start-JobsTerminalStyle $styleState
+    Start-JobsTerminalStyle $styleState -TextOnly
     $script:Interactive = $Host.Name -eq 'ConsoleHost' -and ![Console]::IsOutputRedirected -and
         !(Test-Path Env:NO_COLOR) -and $env:TERM -ne 'dumb' -and $env:PLAIN_OUTPUT -ne '1'
     $script:Color = $script:Interactive -and $styleState -and $Host.UI.PSObject.Properties['SupportsVirtualTerminal'] -and $Host.UI.SupportsVirtualTerminal

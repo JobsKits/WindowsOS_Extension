@@ -459,7 +459,7 @@ function New-JobsPackageRelease {
     }
     foreach ($name in @('【WindowsOS】导出Mermaid图.ps1', '【WindowsOS】导出Mermaid图.cmd', 'export.cjs', 'README.md')) {
         $relative = $bundle + '/' + $name
-        Assert-JobsPackageSourceFile -Path (Join-Path $package $relative)
+        Assert-JobsPackageSourceFile -Path (Resolve-JobsScriptLayoutPath (Join-Path $package $relative))
         $files += $relative
     }
     [void][IO.Directory]::CreateDirectory((Join-Path $destinationPath $bundle))

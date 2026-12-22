@@ -301,7 +301,7 @@ try {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $script:Assertions = 0
-$scripts = Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) 'Scripts'
+$scripts = Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) '管理面板/Scripts'
 Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) '【WindowsOS】复制绝对路径/Scripts/Common.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $scripts 'Catalog.psm1') -Force -DisableNameChecking
 $packageInstaller = Import-Module (Join-Path (Split-Path -Parent ${script:JobsLayoutInstallerTestsRoot}) '【WindowsOS】复制绝对路径/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
@@ -335,6 +335,13 @@ Assert-JobsTest ($features.Count -eq $expectedCount) '提供登记的独立功�
 Assert-JobsTest (@($features.Id | Select-Object -Unique).Count -eq $expectedCount) '功能标识唯一'
 $release = Join-Path ([IO.Path]::GetTempPath()) 'Jobs 中文 & 100% release'
 $powerShell = Join-Path $PSHOME 'powershell.exe'
+$gitMenuClasses = @{
+    'git-init' = '{9CCA7BD0-BC53-4706-BD4F-FB759E7B3931}'
+    'git-push' = '{F47ACC41-A0E6-4719-9888-AE53295815E2}'
+    'github-create' = '{D9F76485-F5AB-49A2-8965-0608B32CE5D9}'
+    'github-init-push' = '{488D2312-788E-4521-8A19-9E45933249C7}'
+    'git-filter' = '{98304B0B-3E8D-4386-B3CB-389163BB8ACB}'
+}
 $all = @(Get-JobsRegistryPlan -Features @($features.Id) -ReleasePath $release -PowerShellPath $powerShell)
 Assert-JobsTest ($all.Count -gt 0) '注册计划非空'
 Assert-JobsTest (@($all.Key | Select-Object -Unique).Count -eq $all.Count) '每个菜单键唯一'
@@ -392,6 +399,18 @@ foreach ($feature in $features) {
         Assert-JobsTest ($server.Count -eq 1 -and $server[0].InProcServer -ceq (Join-Path $release 'bin/JobsSourcetreeOpenerContextMenu.dll')) 'Sourcetree CLSID 精确归属于本包 DLL'
         continue
     }
+    if ($gitMenuClasses.ContainsKey($feature.Id)) {
+        $clsid = $gitMenuClasses[$feature.Id]
+        $native = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.' + $feature.Id) -or $_.Key.EndsWith('CLSID\' + $clsid) })
+        Assert-JobsTest ($native.Count -eq 3) ($feature.Id + ' 只注册两个所选项处理器与独立 CLSID')
+        foreach ($class in @('Directory','lnkfile')) {
+            $key = 'Software\Classes\' + $class + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $feature.Id
+            Assert-JobsTest (@($native | Where-Object { $_.Key -ceq $key -and $_.Values[''] -ceq $clsid }).Count -eq 1) ($feature.Id + ' 仅所选项 ' + $class)
+        }
+        $server = @($native | Where-Object { $_.Key.EndsWith('CLSID\' + $clsid) })
+        Assert-JobsTest ($server.Count -eq 1 -and $server[0].InProcServer -ceq (Join-Path $release ('bin/' + $feature.Name + 'ContextMenu.dll'))) ($feature.Id + ' 绑定本包 DLL')
+        continue
+    }
     if ($feature.Id -eq 'git-rollback') {
         $clsid = '{E58D6868-A650-42EB-9629-E97338918229}'
         $native = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.git-rollback') -or $_.Key.EndsWith('CLSID\' + $clsid) })
@@ -434,9 +453,11 @@ foreach ($feature in $features) {
         if ($feature.Id -eq 'harmony-simulator-repair') { $clsid = '{C91A8F93-CA7B-4F28-B705-A0AC90C5F231}' }
         if ($feature.Id -eq 'harmony-simulator-create') { $clsid = '{95E5B535-2EB8-48CA-98B5-A14D17A0A859}' }
         $native = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.' + $feature.Id) -or $_.Key.EndsWith('CLSID\' + $clsid) })
-        Assert-JobsTest ($native.Count -eq 2) ('模拟器桌面 handler 与 CLSID 独立：' + $feature.Id)
-        Assert-JobsTest (@($native | Where-Object { $_.Key -eq ('Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $feature.Id) }).Count -eq 1) ('只登记系统桌面背景 handler：' + $feature.Id)
-        Assert-JobsTest (@($native | Where-Object { $_.Key -match '\\Directory|\\Drive|\\\*|\\shell\\' }).Count -eq 0) ('模拟器不注册普通目录与选中项：' + $feature.Id)
+        Assert-JobsTest ($native.Count -eq 3) ('模拟器共用本包 CLSID，登记两个上下文：' + $feature.Id)
+        foreach ($class in @('DesktopBackground', 'Directory')) {
+            $key = 'Software\Classes\' + $class + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $feature.Id
+            Assert-JobsTest (@($native | Where-Object { $_.Key -ceq $key -and $_.Values[''] -ceq $clsid }).Count -eq 1) ('模拟器原生菜单：' + $feature.Id + '/' + $class)
+        }
         continue
     }
     if ($feature.Id -in @('flutter-run', 'flutter-package', 'flutter-doctor', 'flutter-codegen')) {
@@ -483,6 +504,21 @@ foreach ($feature in $features) {
         Assert-JobsTest ($native.Count -eq 3) '快捷入口包登记目录、快捷方式 handler 和本包 CLSID'
         Assert-JobsTest (@($native | Where-Object { $_.Key.StartsWith('Software\Classes\lnkfile\shellex\') }).Count -eq 1) '快捷入口根据原生目录校验筛选快捷方式'
         Assert-JobsTest (@($native | Where-Object { $_.Key -match '\\shell\\|DesktopBackground|\\Drive|\\Directory\\Background' }).Count -eq 0) '快捷入口不注册始终可见的静态或背景菜单'
+        continue
+    }
+    if ($feature.Id -ceq 'language-tools') {
+        $clsid = '{17E0AB68-8A1A-41A6-B53A-908FFB7BCD3D}'
+        $clsidKey = 'Software\Classes\CLSID\' + $clsid
+        $suffix = '\Jobs.WindowsExtension.language-tools'
+        $native = @($all | Where-Object { $_.Key.EndsWith($suffix) -or $_.Key -ceq $clsidKey })
+        Assert-JobsTest ($native.Count -eq 3) '编程语言工具只登记两个选中项原生 handler 和独立 CLSID'
+        foreach ($class in @('Directory', 'lnkfile')) {
+            $key = 'Software\Classes\' + $class + '\shellex\ContextMenuHandlers' + $suffix
+            Assert-JobsTest (@($native | Where-Object { $_.Key -ceq $key -and $_.Values[''] -ceq $clsid -and $_.Enabled }).Count -eq 1) ('编程语言工具精确上下文：' + $class)
+        }
+        $server = @($native | Where-Object { $_.Key -ceq $clsidKey })
+        Assert-JobsTest ($server.Count -eq 1 -and $server[0].InProcServer -ceq (Join-Path $release 'bin/JobsLanguageToolsContextMenu.dll')) '编程语言工具 CLSID 精确归属于本包 DLL'
+        Assert-JobsTest (@($native | Where-Object { $_.Owner -cne 'Jobs.WindowsExtension.v1' -or $null -ne $_.PSObject.Properties['Command'] }).Count -eq 0) '编程语言工具保留注册归属且不启用静态执行命令'
         continue
     }
     if ($feature.Id -ceq 'frontend-tools') {

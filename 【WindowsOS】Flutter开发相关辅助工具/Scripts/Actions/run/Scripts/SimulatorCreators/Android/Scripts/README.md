@@ -9,21 +9,21 @@
 
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
 - [一、调用与验证](#jobs-toc-heading-2)
+- [二、项目运行与获取工具](#%E9%A1%B9%E7%9B%AE%E8%BF%90%E8%A1%8C%E4%B8%8E%E8%8E%B7%E5%8F%96%E5%B7%A5%E5%85%B7)
+- [三、管理面板与日志](#%E7%AE%A1%E7%90%86%E9%9D%A2%E6%9D%BF%E4%B8%8E%E6%97%A5%E5%BF%97)
 
 </details>
 <!-- jobs-toc:end -->
 
-**Flutter 集成运行** 使用 `-RunAfterCreate`。选定机型和系统后可输入模拟器名称，直接回车采用提示中的默认名。提交有效名称即创建并启动，重名或格式不符只重问名称。直接从桌面新建仍沿用原有确认步骤。
-
 ---
-
-**SDK 获取策略：** Java、Android Command-Line Tools、SDK 组件和模拟器系统镜像的下载／远程清单获取失败后持续自动重试，直到成功或按 Ctrl+C／停止主动结束，无须确认重试；等待逐步延长且最多 30 秒。实时显示真实输出，重试日志追加到系统临时目录的 `JobsSdkAcquisition-进程号.log`。归档校验失败仅重取本次私有文件；成功后清理本次暂存，失败／取消保留未提交暂存并显示位置，不删除已有健康 SDK。许可证、架构／参数／权限等确定的本地问题单独处理；创建和启动 AVD 不在重试循环中。
-
-**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：37（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 > 本目录为Runner随包保留的Android模拟器运行源码；下文安装、管理入口与模块职责对应原独立功能包，完整说明见功能README。用户入口为上级目录的 `Manage.cmd`、`Manage.cmd`、`Run.cmd`；单包复制到任意目录后仍可独立安装。
+
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、调用与验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 | 文件 | 职责 |
 | --- | --- |
@@ -36,8 +36,6 @@
 | `SdkDownloadOutput.ps1/SdkDownloadOutput.ps1` | SDK 获取持续重试、续传、真实输出与追加日志；仅包围环境获取。 |
 | `Common.psm1` | 当前用户路径、进程参数、日志与通用基础设施。 |
 
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、调用与验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
-
 在本目录使用 Windows PowerShell 5.1：
 
 ```powershell
@@ -46,7 +44,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass `
   -Check
 ```
 
-只读体检不安装、卸载或创建 SDK 根目录。两个运行入口统一在首屏说明自动下载和修复边界，回车后体检整条依赖链，健康复用，缺失依赖自动补齐，损坏组件修复后立即复检（获取过程持续重试）。Java 21 从 [**Adoptium**](https://adoptium.net/installation/archives) 官方元数据及 ZIP 安装到用户目录，SHA-256 校验，采用与最终目录同卷的私有 stage；Command-Line Tools 同样保留旧版本并同卷安装。没有镜像时自动查询官方清单，选中后直接安装；编号列表 `q` / EOF 可取消。SDK 官方许可证仍由用户本人处理，不自动回答 `yes`。仅重装损坏 Emulator / ADB 包，保留映像及 AVD，失败停止；创建 AVD 前回车确认，不覆盖已有设备。
+只读体检不安装、卸载或创建 SDK 根目录。两个运行入口统一在首屏说明自动下载和修复边界，回车后体检整条依赖链，健康复用，缺失依赖自动补齐，损坏组件修复后立即复检（获取过程持续重试）。Java 21 从 [**Adoptium**](https://adoptium.net/installation/archives) 官方元数据及 ZIP 安装到用户目录，SHA-256 校验，采用与最终目录同卷的私有 stage；Command-Line Tools 同样保留旧版本并同卷安装。没有镜像时自动查询官方清单，核对并确认创建清单后才安装，取消或 EOF 不创建。SDK 官方许可证仍由用户本人处理，不自动回答 `yes`。仅重装损坏 Emulator / ADB 包，保留映像及 AVD，失败停止；创建 AVD 前回车确认，不覆盖已有设备。
 
 日志位于本功能当前用户数据目录的 `logs/`。详细依赖、安装边界、日志及隔离测试见[功能 README](<../../../../../../../../【WindowsOS】新建 Android 模拟器/README.md>)。本机 macOS 下的 Parser / PowerShell / C++ 夹具不能替代 Windows MSVC 与 Explorer 实机验收。
 
@@ -59,7 +57,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass `
 由 Flutter Runner 调用且设置本轮 `JOBS_FLUTTER_CREATED_DEVICE_FILE` 时，仅在新建 AVD 并确认系统启动完成后写入 `Android<TAB>serial`；取消、失败和普通只启动入口不写结果。此变量仅在调用子进程时临时传入，不改全局环境。
 
 
-
 <!-- JOBS_TERMINAL_STYLE_V1:BEGIN -->
 
 > Windows 终端配色保护：支持完整颜色查询的交互控制台会先保存当前会话默认前景、背景与16色色表，再临时使用黑底白字和统一强调色；正常结束、业务失败及可捕获中断后恢复。用户运行中自行改动的颜色保留并提示，不修改用户主题、共享 Profile、注册表或全局策略。快照不包含进入前任意叠加的临时文字样式。非控制台、重定向、`NO_COLOR`、Sourcetree 及无法可靠保存／恢复颜色的环境保持原状态或降级为纯文本。
@@ -70,9 +67,18 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass `
 
 <!-- JOBS_TERMINAL_STYLE_V1:END -->
 
-
 <!-- JOBS_SOURCE_SCRIPT_PACKAGES -->
 **同名脚本包：** [CreateAndroidSimulator.ps1](./CreateAndroidSimulator.ps1/README.md)、[SdkDownloadOutput.ps1](./SdkDownloadOutput.ps1/README.md)。源码路径与发布目录的 flat 资源名分开维护。
 <!-- /JOBS_SOURCE_SCRIPT_PACKAGES -->
+
+## 二、<span id="项目运行与获取工具">项目运行与获取工具</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**Flutter 集成运行** 使用 `-RunAfterCreate`。选定机型和系统后可输入模拟器名称，直接回车采用提示中的默认名。核对清单后确认创建并启动，重名或格式不符只重问名称。桌面入口沿用同一流程。带返回行的 fzf 菜单默认选中第一项业务。按 `←` 可从确认页依次返回命名、系统和机型，独立入口继续返回自述，重新按回车进入。按 `Esc` 取消菜单，`Ctrl+C` 中止。
+
+**SDK 获取策略：** Java、Android Command-Line Tools、SDK 组件和模拟器系统镜像的下载／远程清单获取失败后持续自动重试，直到成功或按 Ctrl+C／停止主动结束，无须确认重试；等待逐步延长且最多 30 秒。实时显示真实输出，重试日志追加到系统临时目录的 `JobsSdkAcquisition-进程号.log`。归档校验失败仅重取本次私有文件；成功后清理本次暂存，失败／取消保留未提交暂存并显示位置，不删除已有健康 SDK。许可证、架构／参数／权限等确定的本地问题单独处理；创建和启动 AVD 不在重试循环中。
+
+## 三、<span id="管理面板与日志">管理面板与日志</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**面板外观与语言：** 总面板和独立功能面板右上角均可选择“黑夜 / 白天 / 跟随系统 / 液态玻璃”以及“简体中文 / 繁體中文 / བོད་ཡིག / English / 日本語 / Français / Español / Deutsch / Русский / 한국어 / 跟随系统”，默认均跟随系统，切换立即生效并保留当前勾选、任务和日志。窄窗或长文案放不下时，工具组移至标题下一行并保持右对齐；极窄窗口将主题、语言分两行，下拉控件右边缘对齐。选择保存在当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\panel-preferences.json`，下次打开自动恢复；保存失败在面板显示原因。跟随系统每秒检查应用主题和当前用户显示语言，繁体中文界面使用繁体、其它中文使用简体，其余已支持语种按系统语言匹配，未支持语言回退英文；Windows 显示语言通常须重新登录才生效。切换涵盖面板正文、功能说明、状态与动态计数、操作提示和辅助名称；藏文优先使用已安装 Microsoft Himalaya / Noto Sans Tibetan，日韩使用对应系统字体，缺失时回退。语言名称始终显示自称，图标、功能名和状态列独立，长文字换行；切换只影响管理面板，已安装右键菜单标题及后台工具的原始日志保持各自语言。共享完整译文以 `管理面板/Scripts/ManagerPanelTranslations.json` 为编辑来源，发布时内嵌到同源面板模块，独立包无需访问兄弟目录或联网翻译。
 
 <a id="🔚" href="#前言">回到首页</a>

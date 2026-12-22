@@ -4,7 +4,8 @@
 #include <cassert>
 int main() {
     using namespace JobsFlutterTools;
-    assert(Count == 45);
+    assert(Count == 55);
+    assert(MaintenanceIndex == 30 && CommandCount == Count + 16);
     const auto emoji = [](wchar_t c) { return (c >= 0x2300 && c <= 0x27ff) || c == 0x2b06 || (c >= 0x1f000 && c <= 0x1ffff) || (c >= 0xd800 && c <= 0xdbff); };
     for (const auto& entry : Entries) assert(emoji(entry.label[0]));
     for (unsigned group = 0; group < GroupCount; ++group) assert(emoji(GroupLabel(group)[0]));
@@ -41,7 +42,7 @@ int main() {
     assert(ParseSelection("build-harmony\n", selected));
     for (unsigned i = 0; i < Count; ++i) {
         const std::wstring action(Entries[i].action);
-        assert(IsActionVisible(i));
+        assert(IsActionVisible(i) == (i != MaintenanceIndex && i != CleanIndex));
         assert(IsActionAvailable(i, true));
         assert(IsActionAvailable(i, false) == (action != L"build-harmony"));
         assert(ActionGroup(i) < GroupCount);
@@ -52,15 +53,27 @@ int main() {
     assert(std::wstring(GroupLabel(FetchDependencies)) == L"📥 拉取Flutter项目工程相关依赖");
     assert(std::wstring(GroupLabel(UpgradeDependencies)) == L"⬆️ 升级 Flutter 项目依赖");
     for (const auto action : {L"upgrade-dependencies", L"upgrade-pub", L"upgrade-android", L"upgrade-harmony",
-                              L"upgrade-web", L"upgrade-windows", L"upgrade-native"}) {
+                              L"upgrade-web", L"upgrade-windows", L"upgrade-native", L"upgrade-linux"}) {
         assert(ActionGroup(indexOf(action)) == UpgradeDependencies);
     }
-    for (const auto action : {L"upgrade-ios", L"upgrade-macos", L"upgrade-linux"}) assert(indexOf(action) == Count);
+    for (const auto action : {L"upgrade-ios", L"upgrade-macos"}) assert(indexOf(action) == Count);
     assert(std::wstring(GroupLabel(ExportDependencies)) == L"🧩 提取Flutter项目工程依赖");
     assert(std::wstring(GroupLabel(ImportDependencies)) == L"📤 导入Flutter项目工程依赖");
     assert(std::wstring(GroupLabel(Runtime)) == L"🔀 安装/切换Flutter运行环境");
     assert(std::wstring(GroupLabel(Resources)) == L"🧱 Flutter 资源与构建依赖");
     assert(std::wstring(GroupLabel(Doctors)) == L"🏥 Flutter项目体检");
+    assert(std::wstring(GroupLabel(Maintenance)) == L"🧹 Flutter清理维护");
+    const std::vector<std::wstring> maintenanceActions = {
+        L"maint-global", L"maint-clean", L"maint-ios", L"maint-android",
+        L"maint-ohos", L"maint-web", L"maint-macos", L"maint-windows", L"maint-linux",
+        L"maint-clean-get", L"maint-get", L"maint-upgrade", L"maint-repair",
+        L"maint-pub", L"maint-gradle", L"maint-sdk"
+    };
+    assert(!CommandEntry(MaintenanceIndex) && !CommandEntry(CleanIndex) && !CommandEntry(CommandCount));
+    assert(InstallationIndex(CommandCount) == Count);
+    for (const auto& action : maintenanceActions) {
+        assert(!ParseSelection(std::string(action.begin(), action.end()), selected));
+    }
     assert(ActionGroup(indexOf(L"native-dependencies")) == Resources);
     assert(std::wstring(Entries[indexOf(L"native-dependencies")].label) == L"🧱 准备原生库与构建依赖（组合操作）");
     for (const auto action : {L"sdk-manage", L"ohos-sdk-manage", L"java-manage"}) assert(ActionGroup(indexOf(action)) == Runtime);
@@ -84,16 +97,27 @@ int main() {
         assert(layout.size() == 1);
         assert(layout[0].group == (group != Development));
         assert(layout[0].value == (group == Development ? index : group));
-        if (group != Development) {
+        if (group == Maintenance) {
+            const auto children = SelectedGroupEntries(group, selected);
+            assert(children.size() == (index == CleanIndex ? 1u : 15u));
+            for (const auto command : children) {
+                const auto* entry = CommandEntry(command);
+                assert(entry && emoji(entry->label[0]) && entry->action == maintenanceActions[command-Count]);
+                assert(InstallationIndex(command) == index);
+                assert((std::wstring(entry->action) == L"maint-clean") == (index == CleanIndex));
+            }
+            selected[index] = false;
+            assert(DevelopmentLayout(selected).empty() && SelectedGroupEntries(group, selected).empty());
+        } else if (group != Development) {
             const auto children = SelectedGroupEntries(group, selected);
             assert(children.size() == 1 && children[0] == index);
         }
     }
     selected.fill(true);
     const auto layout = DevelopmentLayout(selected);
-    const std::vector<unsigned> expectedParents = {FetchDependencies, UpgradeDependencies, ExportDependencies, ImportDependencies, Runtime, Resources, Doctors};
+    const std::vector<unsigned> expectedParents = {FetchDependencies, UpgradeDependencies, ExportDependencies, ImportDependencies, Runtime, Resources, Doctors, Maintenance};
     std::vector<unsigned> parents;
-    std::array<unsigned, Count> seen{};
+    std::array<unsigned, CommandCount> seen{};
     for (const auto& node : layout) {
         if (node.group) {
             parents.push_back(node.value);
@@ -102,10 +126,31 @@ int main() {
     }
     assert(parents == expectedParents);
     for (const auto index : SelectedGroupEntries(Repairs, selected)) ++seen[index];
-    for (const auto count : seen) assert(count == 1);
+    for (unsigned i = 0; i < CommandCount; ++i) {
+        assert(seen[i] == ((i == MaintenanceIndex || i == CleanIndex) ? 0u : 1u));
+        if (i < Count && i != MaintenanceIndex && i != CleanIndex) {
+            assert(CommandEntry(i) == &Entries[i] && InstallationIndex(i) == i);
+        }
+    }
     assert(SelectedGroupEntries(ExportDependencies, selected).front() == indexOf(L"export-all-dependencies"));
     assert(SelectedGroupEntries(ImportDependencies, selected).front() == indexOf(L"import-all-dependencies"));
     assert(SelectedGroupEntries(UpgradeDependencies, selected).front() == indexOf(L"upgrade-dependencies"));
+    const auto order = JobsPanelOrder::Parse("JobsPanelOrder-v1\nflutter-project-setup\nflutter-native-dependencies\nflutter-run");
+    assert(order.size() == 3);
+    assert(SelectedGroupEntries(Resources, selected, order).front() == indexOf(L"native-dependencies"));
+    const auto reordered = DevelopmentLayout(selected, order);
+    assert(!reordered.front().group && reordered.front().value == indexOf(L"project-setup"));
+    for (size_t i = 0; i < layout.size(); ++i) {
+        if (layout[i].group && layout[i].value != Maintenance)
+            assert(reordered[i].group && reordered[i].value == layout[i].value);
+    }
+    selected[indexOf(L"project-setup")] = false;
+    assert(DevelopmentLayout(selected, order).front().value == indexOf(L"run"));
+    selected[indexOf(L"project-setup")] = true;
+    for (auto invalid : {"JobsPanelOrder-v1\nrun\nrun", "JobsPanelOrder-v1\ninvalid action", "JobsPanelOrder-v1\nA", "JobsPanelOrder-v1\nrun\n", "JobsPanelOrder-v2\nrun"}) {
+        assert(JobsPanelOrder::Parse(invalid).empty());
+    }
+    assert(JobsPanelOrder::Parse("JobsPanelOrder-v1\n" + std::string(16384, 'a')).empty());
     const auto resources = SelectedGroupEntries(Resources, selected);
     assert(resources.size() == 3 && resources[0] == indexOf(L"gradle-download") && resources[1] == indexOf(L"flutter-precache") && resources[2] == indexOf(L"native-dependencies"));
     selected.fill(false); selected[indexOf(L"build-harmony")] = true;

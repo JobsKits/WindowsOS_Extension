@@ -905,7 +905,7 @@ function Invoke-JobsHarmonySdkAction {
                 (Resolve-JobsHarmonyCommit $refs $choice.Ref -RawTag) -cne $choice.TagObject) { throw '所选 tag 在选择期间改变，请重新选择。' }
             Write-JobsEnterChoiceText ('计划：' + $choice.Ref + ' → ' + $choice.Commit + '；缓存：' + $cache)
             Write-JobsEnterChoiceText 'FVM 先在影子项目初始化并核验；真实项目仅更新 .fvmrc 和 .fvm/flutter_sdk。IDE、ignore、业务源码及其它元数据保持原样。'
-            $confirmation = & $script:HarmonyManager { param($Child) Select-JobsFzfItems '确认安装/切换 OpenHarmony SDK（按空格确认）' @('按以上精确 tag、commit 与写入范围继续') -ConfirmWithSpace -Child:$Child } ($choices.Count -gt 1)
+            $confirmation = & $script:HarmonyManager { Select-JobsFzfItems '确认安装/切换 OpenHarmony SDK（按空格确认）' @('按以上精确 tag、commit 与写入范围继续') -ConfirmWithSpace -Child }
             if ($confirmation.Action -ceq 'back') { continue }
             if ($confirmation.Action -cne 'selected') { if ($RequireCompletion) { throw '已取消鸿蒙 SDK 准备，未继续依赖操作。' }; Write-JobsEnterChoiceText '已取消，项目未修改。'; return }
             break
@@ -998,7 +998,7 @@ function Invoke-JobsNativeSdkFromHarmony {
             $choice = & $script:HarmonyManager { param($Fzf,$Choices,$Path,$State) Select-JobsFlutterVersion $Fzf $Choices $Path -State $State } $chain.Fzf $choices $inspection $versionState
             if ($null -eq $choice) { Write-JobsEnterChoiceText '已取消，OpenHarmony 绑定保持原样。'; return }
             Write-JobsEnterChoiceText ('计划：OpenHarmony → 官方 Flutter ' + $choice.Version + '；来源：' + $official + '；缓存：' + $cache)
-            $confirmation = & $script:HarmonyManager { param($Child) Select-JobsFzfItems '确认切回原生 Flutter（按空格确认）' @('按以上精确版本、来源与写入范围继续') -ConfirmWithSpace -Child:$Child } ($choices.Count -gt 1)
+            $confirmation = & $script:HarmonyManager { Select-JobsFzfItems '确认切回原生 Flutter（按空格确认）' @('按以上精确版本、来源与写入范围继续') -ConfirmWithSpace -Child }
             if ($confirmation.Action -ceq 'back') { continue }
             if ($confirmation.Action -cne 'selected') { Write-JobsEnterChoiceText '已取消，OpenHarmony 绑定保持原样。'; return }
             break

@@ -308,7 +308,7 @@ $different = @()
 $panelSource = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
 $shortcutSource = Join-Path $root 'Infrastructure/ShortcutTarget.h'
 $shortcutHash = (Get-FileHash -LiteralPath $shortcutSource).Hash
-foreach ($relative in @('Scripts/SelectionPanel.psm1')) {
+foreach ($relative in @('管理面板/Scripts/SelectionPanel.psm1')) {
     $destination = Join-Path $root $relative
     if ($Write) { Copy-Item -LiteralPath $panelSource -Destination $destination -Force }
     if (-not (Test-Path -LiteralPath $destination -PathType Leaf) -or
@@ -335,10 +335,19 @@ foreach ($package in $packages) {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '所选项目隐藏属性包只覆盖独立安装器及显式 Hide/Show 入口。' }
         } elseif ($package.Id -ceq 'permanent-delete' -and $package.Name -ceq 'JobsPermanentDeleter') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '永久删除包只覆盖原生安装器及确认入口。' }
-        } elseif ($package.Id -ceq 'frontend-tools' -and $package.Name -ceq 'JobsFrontendTools') {
-            if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,Manage.ps1,SelectionPanel.psm1,ManagementWorker.ps1') { throw '前端工具包的分项管理覆盖必须与固定白名单一致。' }
+        } elseif (($package.Id -ceq 'frontend-tools' -and $package.Name -ceq 'JobsFrontendTools') -or
+                  ($package.Id -ceq 'language-tools' -and $package.Name -ceq 'JobsLanguageTools')) {
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,Manage.ps1,SelectionPanel.psm1,ManagementWorker.ps1') { throw '分项管理覆盖必须与固定白名单一致。' }
         } elseif ($package.Id -ceq 'environment-update' -and $package.Name -ceq 'JobsEnvironmentUpdater') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1') { throw '开发环境更新只覆盖桌面安装器和运行入口。' }
+        } elseif (($package.Id -ceq 'git-init' -and $package.Name -ceq 'JobsGitInitializer') -or
+                  ($package.Id -ceq 'github-init-push' -and $package.Name -ceq 'JobsGitHubInitializer') -or
+                  ($package.Id -ceq 'git-push' -and $package.Name -ceq 'JobsGitPusher')) {
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1') { throw '带推送的 Git 菜单只覆盖原生安装器、终端确认入口和面板词库。' }
+        } elseif ($package.Id -ceq 'git-filter' -and $package.Name -ceq 'JobsGitFilter') {
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,SelectionPanel.psm1') { throw '「配置 Git 过滤器」只覆盖原生菜单安装器和面板词库。' }
+        } elseif ($package.Id -ceq 'github-create' -and $package.Name -ceq 'JobsGitHubCreator') {
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,SelectionPanel.psm1') { throw '「仅创建GitHub远程仓库」只覆盖原生菜单安装器和面板词库。' }
         } elseif ($package.Id -ceq 'open-readme' -and $package.Name -ceq 'JobsReadmeOpener') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,SelectionPanel.psm1') { throw '打开 README.md 只覆盖原生菜单安装器和面板词库。' }
         } elseif ($package.Id -ceq 'mermaid-export' -and $package.Name -ceq 'JobsMermaidExporter') {

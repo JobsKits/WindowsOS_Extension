@@ -389,9 +389,17 @@ try {
                 $script:FixtureFetches++
                 $Arguments = @($Arguments | ForEach-Object { if ($_ -ceq $script:HarmonyRepository) { $script:FixtureOrigin } else { $_ } })
             }
-            $output = & $Git @Arguments 2>$null
-            if ($AllowMissingObject -and $LASTEXITCODE -eq 1) { return '' }
-            if ($LASTEXITCODE -ne 0) { throw ('Git fixture failed: ' + ($Arguments -join ' ')) }
+            # Windows PowerShell 5.1 会把 Git 写入 stderr 的进度当成 NativeCommandError。
+            $savedPreference = $ErrorActionPreference
+            try {
+                $ErrorActionPreference = 'Continue'
+                $output = & $Git @Arguments 2>$null
+                $gitExit = $LASTEXITCODE
+            } finally {
+                $ErrorActionPreference = $savedPreference
+            }
+            if ($AllowMissingObject -and $gitExit -eq 1) { return '' }
+            if ($gitExit -ne 0) { throw ('Git fixture failed (exit code {0}): {1}' -f $gitExit, ($Arguments -join ' ')) }
             return $output -join "`n"
         }
     } $origin
@@ -470,7 +478,7 @@ try {
                     '确认切回原生 Flutter（按空格确认）' { '按以上精确版本、来源与写入范围继续' }
                     default { throw ('fixture: unexpected SDK menu: ' + $Title) }
                 }
-                if (-not $ConfirmWithSpace -or $Child -or $Items.Count -ne 1 -or $Items[0] -cne $expected) {
+                if (-not $ConfirmWithSpace -or -not $Child -or $Items.Count -ne 1 -or $Items[0] -cne $expected) {
                     throw 'fixture: unexpected SDK confirmation menu'
                 }
                 if ($script:CancelSdkConfirmation) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
@@ -569,7 +577,7 @@ try {
         Assert-HarmonySdk ([IO.File]::ReadAllText((Join-Path $root ('【WindowsOS】Flutter开发相关辅助工具/Scripts/' + $name))).Contains("'ohos-sdk-manage'")) ('dispatch whitelist includes OH: ' + $name)
     }
     $native = [IO.File]::ReadAllText((Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ContextMenu.cpp'))
-    Assert-HarmonySdk ($native.Contains('JobsFlutterTools::DevelopmentLayout(selected)') -and $native.Contains('JobsFlutterTools::SelectedGroupEntries(group, selected)')) 'native menus consume the shared hierarchy while retaining leaf indices'
+    Assert-HarmonySdk ($native.Contains('const auto order = JobsPanelOrder::Load()') -and $native.Contains('JobsFlutterTools::DevelopmentLayout(selected, order)') -and $native.Contains('JobsFlutterTools::SelectedGroupEntries(group, selected, order)')) 'native menus consume the shared hierarchy while retaining leaf indices'
     Assert-HarmonySdk ($menu.Contains('selected[index] && IsActionVisible(index)') -and $native.Contains('!selected[index]')) 'selected actions are checked both while displaying and invoking'
     Assert-HarmonySdk ($native.Contains('JobsFlutterTools::IsActionAvailable(index, IsHarmonyProject(target))') -and $native.Contains('return E_ACCESSDENIED;')) 'Harmony build remains visible while invocation rechecks adaptation and rejects unavailable targets'
     Assert-HarmonySdk ($menu.Contains('!SelectedGroupEntries(group, selected).empty()') -and $native.Contains('GetMenuItemCount(repairs) > 0')) 'empty diagnostic and repair submenus stay hidden'

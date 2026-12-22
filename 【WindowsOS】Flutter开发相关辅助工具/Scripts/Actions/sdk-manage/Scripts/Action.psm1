@@ -401,10 +401,10 @@ function Select-JobsFzfItems {
     foreach ($key in $environment.Keys) { if ([string]$key -match '^(?i:SOURCE_?TREE)') { throw 'Sourcetree 动作进程不能等待菜单；请按已声明的终端入口或明确参数执行。' } }
     $fzf = Ensure-JobsFzf
     $selected = New-Object 'Collections.Generic.HashSet[int]'
-    $query = ''; $position = if ($Child -and $env:JOBS_SETUP_SESSION) { 2 } else { 1 }
+    $query = ''; $position = if ($Child) { 2 } else { 1 }
     if ($null -ne $State) {
         if ($State.ContainsKey('Query')) { $query = [string]$State.Query }
-        if ($State.ContainsKey('Position')) { $position = [Math]::Max(1, [int]$State.Position) }
+        if ($query) { $position = 1 }
         if ($State.ContainsKey('Checked')) {
             foreach ($savedIndex in @($State.Checked)) {
                 if ([int]$savedIndex -ge 0 -and [int]$savedIndex -lt $Items.Count) { [void]$selected.Add([int]$savedIndex) }
@@ -1181,9 +1181,18 @@ function Get-JobsFlutterReleaseChoices {
 function Select-JobsFlutterVersion {
     param([string]$Fzf, [object[]]$Choices, [string]$Directory, [hashtable]$State = $null)
     $labels = @($Choices | ForEach-Object { [string]$_.Label })
-    $child=$null -ne $State -and $State['SetupMenu']
-    $selection = Select-JobsFzfItems -Title 'Flutter SDK' -Items $labels -State $State -Child:$child -RequireConfirmation:$child
-    if ($child -and $selection.Action -ceq 'back') { $State.SetupMenu.Back=$true }
+    while ($true) {
+        $selection = Select-JobsFzfItems -Title 'Flutter SDK' -Items $labels -State $State -Child -RequireConfirmation
+        if ($selection.Action -cne 'back') { break }
+        if ($State -and $State['SetupMenu']) { $State.SetupMenu.Back = $true; return $null }
+        Write-JobsEnterChoiceText '安装或切换 Flutter SDK' -ForegroundColor Green
+        Write-JobsEnterChoiceText '回车选择项目版本，核对来源和写入范围后按空格确认。Esc 或 Ctrl+C 可取消。' -ForegroundColor Green
+        do {
+            $reply = Read-JobsEnterChoiceHost '按回车重新选择'
+            if ($null -eq $reply) { return $null }
+        } until ($reply.Length -eq 0)
+        if ($null -ne $State) { $State.Query = '' }
+    }
     if ($selection.Action -cne 'selected') { return $null }
     $choice = @($Choices | Where-Object { $_.Label -ceq $selection.Items[0] })
     if ($choice.Count -ne 1) { throw 'fzf 返回了未知或不唯一的选择，已停止。' }
@@ -1384,7 +1393,7 @@ function Invoke-JobsFlutterVersionAction {
             if ($null -eq $choice) { if ($RequireCompletion) { throw '已取消 SDK 准备，未继续依赖操作。' }; Write-JobsFvmMessage '已取消选择，项目未修改。'; return }
             Write-JobsFvmMessage ("计划：{0} → {1}；{2}" -f $current, $choice.Version, $choice.Label)
             Write-JobsFvmMessage '写入范围：当前根 .fvmrc（保留其它字段、关闭向父 Melos 同步）、.fvm/、可能的 .gitignore、.vscode/settings.json 和根 *.code-workspace；不获取项目 pub 依赖。未缓存版本将下载 SDK。'
-            $confirmation = Select-JobsFzfItems '确认当前项目安装/切换（按空格确认）' @('应用以上准确版本与写入范围') -ConfirmWithSpace -Child:($choices.Count -gt 1 -or $null -ne $versionState['SetupMenu'])
+            $confirmation = Select-JobsFzfItems '确认当前项目安装/切换（按空格确认）' @('应用以上准确版本与写入范围') -ConfirmWithSpace -Child
             if ($confirmation.Action -ceq 'back') { continue }
             if ($confirmation.Action -cne 'selected') { if ($RequireCompletion) { throw '已取消 SDK 准备，未继续依赖操作。' }; Write-JobsFvmMessage '已取消，项目未修改。'; return }
             break

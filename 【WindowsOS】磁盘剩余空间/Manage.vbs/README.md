@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：9（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 使用 WScript 隐藏启动本包 PowerShell GUI，严格引用参数并保留取消和启动错误；不承担安装业务。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、调用与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->

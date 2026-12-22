@@ -21,6 +21,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 要把长流程图放大查看，右键单击 `.md` 文件，选择「🧜 导出 Mermaid 图」，在输出目录提示处按回车，再选择 SVG。核对计划并输入 `y` 后，完整矢量图会保存到系统桌面。Windows 11 可在「显示更多选项」中查找该入口。
 
 ## 一、<span id="manage">管理菜单</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

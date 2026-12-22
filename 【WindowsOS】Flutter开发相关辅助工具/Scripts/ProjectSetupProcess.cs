@@ -12,6 +12,7 @@ namespace Jobs {
  // Only the terminal writer sees these styles. Logs, parsers and the machine queue keep their original strings.
  public sealed class SetupDisplay : TextWriter {
   readonly TextWriter sink;
+  readonly bool pubVersion;
   public static volatile bool FlutterVersion;
   static readonly Regex gradle = new Regex(@"^\s*(?:Gradle\s+\d[\w.-]*\s*$|(?:Build time|Revision|Kotlin|Groovy|Ant|(?:Daemon |Launcher )?JVM|OS)\s*:)", RegexOptions.IgnoreCase);
   static readonly Regex flutter = new Regex(@"^\s*\{?\s*""(?:frameworkVersion|frameworkRevision|frameworkCommitDate|repositoryUrl|engineRevision|engineCommitDate|engineContentHash|engineBuildDate|dartSdkVersion|devToolsVersion|flutterVersion|flutterRoot)""\s*:");
@@ -20,12 +21,24 @@ namespace Jobs {
   const string Blue = "\x1b[94;4m", Green = "\x1b[92m", Normal = "\x1b[0m";
 
   public SetupDisplay(TextWriter writer) { sink = writer; }
+  public SetupDisplay(TextWriter writer, bool pubVersion) : this(writer) { this.pubVersion = pubVersion; }
   public override Encoding Encoding { get { return sink.Encoding; } }
   public override void Flush() { sink.Flush(); }
   public override void Write(char value) { sink.Write(value); }
   public override void Write(char[] buffer, int offset, int count) { Write(new string(buffer, offset, count)); }
-  public override void Write(string value) { sink.Write(Render(value)); }
-  public override void WriteLine(string value) { sink.WriteLine(Render(value)); }
+  public override void Write(string value) { sink.Write(Display(value)); }
+  public override void WriteLine(string value) { sink.WriteLine(Display(value)); }
+
+  // Pub uses one green JSON block, including its URL. The dashboard keeps its own link colors.
+  string Display(string value) {
+   if (!pubVersion) return Render(value);
+   if (String.IsNullOrEmpty(value)) return value;
+   return rows.Replace(value, delegate(Match row) {
+    string line = row.Value;
+    if (!Regex.IsMatch(line, @"^\s*(?:[{}]|""[^""]+""\s*:)")) return line;
+    return Green + urls.Replace(line, "\x1b[4m$&\x1b[24m") + Normal;
+   });
+  }
 
   public static bool VersionLine(string line) {
    if (gradle.IsMatch(line) || flutter.IsMatch(line)) return true;

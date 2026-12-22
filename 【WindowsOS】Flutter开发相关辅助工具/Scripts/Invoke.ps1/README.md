@@ -19,11 +19,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-Invoke.ps1 | WindowsOS@Extension 单功能运行入口 Jobs enter-choice emphasis is display-only; input and business decisions stay with callers.
+> 当前总行数：21（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本包保存真正脚本 [Invoke.ps1](./Invoke.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
 ## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+Invoke.ps1 | WindowsOS@Extension 单功能运行入口 Jobs enter-choice emphasis is display-only; input and business decisions stay with callers.
+
+[Flutter清理维护](../../README.md#清理维护) 接受旧 `maintenance` 和 16 个固定的 `maint-*` 动作。执行前按原维护开关复核权限，终端中由 Dart 检查 fzf 并确认范围。
 
 - 文件夹与真正脚本完整同名，整体复制时保留上级功能目录的资源与模块；本内部脚本包不等于脱离功能目录后的独立软件。
 - 当前项目最低系统目标为 Windows 10 64 位（x64）；解释器、宿主与 SDK 依赖继续服从脚本原有要求，跨端运行结果另行验证。VBS 使用系统 WScript，CMD 使用系统命令解释器，PowerShell 入口延续原宿主和版本约束。
@@ -33,7 +37,7 @@ Invoke.ps1 | WindowsOS@Extension 单功能运行入口 Jobs enter-choice emphasi
 | --- | --- | --- |
 | `Target` | `[Parameter(Mandatory = $true)] [string]` | `未显式设置；是否必需由原参数约束决定` |
 | `Action` | `[Parameter(Mandatory = $true)] [ValidateSet('run','pub-get','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','maintenance','repair-android','repair-imports','repair-namespace')] [string]` | `未显式设置；是否必需由原参数约束决定` |
-| `Check` | `[switch]` | `未显式设置；是否必需由原参数约束决定` |
+| `Check` | `[switch]` | 默认关闭。`-Action pub-get -Check` 只读列出全工程解析计划，不运行 SDK、不安装、不写业务日志，检查失败返回非零。 |
 
 ## 二、<span id="paths">路径、输出与恢复</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

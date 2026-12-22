@@ -292,7 +292,8 @@ function Stop-JobsTerminalStyle {
 
 $__jobsTerminalStyleState = $null
 try {
-    if ($MyInvocation.InvocationName -ne '.') {
+    # Explorer 的隐藏转交进程不控制新 CMD 的显示方式。
+    if ($MyInvocation.InvocationName -ne '.' -and [Environment]::CommandLine -notmatch '\s-WindowStyle\s+Hidden\s+-File\s') {
         $__jobsTerminalStyleState = New-JobsTerminalStyleState
         Start-JobsTerminalStyle $__jobsTerminalStyleState
     }

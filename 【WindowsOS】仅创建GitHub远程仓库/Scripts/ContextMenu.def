@@ -1,0 +1,4 @@
+LIBRARY JobsGitHubCreatorContextMenu
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

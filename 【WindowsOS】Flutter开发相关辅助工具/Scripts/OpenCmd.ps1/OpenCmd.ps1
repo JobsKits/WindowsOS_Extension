@@ -2,7 +2,7 @@
 # Created by Jobs on 2026年10月20日，星期二.
 # 路径通过进程环境传递，CMD 仅执行固定的 PowerShell 引导行。
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$Target, [Parameter(Mandatory = $true)][ValidateSet('run','pub-get','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor','maintenance','repair-android','repair-imports','repair-namespace','upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native')][string]$Action)
+param([Parameter(Mandatory = $true)][string]$Target, [Parameter(Mandatory = $true)][ValidateSet('run','pub-get','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor','maintenance','maint-global','maint-clean','maint-ios','maint-android','maint-ohos','maint-web','maint-macos','maint-windows','maint-linux','maint-clean-get','maint-get','maint-upgrade','maint-repair','maint-pub','maint-gradle','maint-sdk','repair-android','repair-imports','repair-namespace','upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native','repair-package-imports','upgrade-linux','package-android')][string]$Action)
 # 源包装与已发布 flat 布局共用路径，兼容旧收据且不跟随包装目录链接。
 function Resolve-JobsScriptLayoutPath {
     param([Parameter(Mandatory=$true)][string]$Path)
@@ -292,8 +292,8 @@ function Stop-JobsTerminalStyle {
 
 $__jobsTerminalStyleState = $null
 try {
-    # 升级动作在实际运行 Dart 的 CMD 内独立探测文字样式。
-    if ($MyInvocation.InvocationName -ne '.' -and -not $Action.StartsWith('upgrade-', [StringComparison]::Ordinal)) {
+    # Explorer 的隐藏转交进程不控制新 CMD 的显示方式。
+    if ($MyInvocation.InvocationName -ne '.' -and -not $Action.StartsWith('upgrade-', [StringComparison]::Ordinal) -and [Environment]::CommandLine -notmatch '\s-WindowStyle\s+Hidden\s+-File\s') {
         $__jobsTerminalStyleState = New-JobsTerminalStyleState
         Start-JobsTerminalStyle $__jobsTerminalStyleState
     }

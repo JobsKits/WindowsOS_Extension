@@ -304,7 +304,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $project = Split-Path -Parent ${script:JobsLayoutCoreTestsRoot}
 Import-Module (Join-Path $project '【WindowsOS】复制绝对路径/Scripts/Common.psm1') -Force -DisableNameChecking
-Import-Module (Join-Path $project 'Scripts/Catalog.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $project '管理面板/Scripts/Catalog.psm1') -Force -DisableNameChecking
 $tokens = $null
 $errors = $null
 $gitAction = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project '【WindowsOS】打开 Git 远程地址/Scripts/Action.psm1'), [ref]$tokens, [ref]$errors)

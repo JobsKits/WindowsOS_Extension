@@ -1,0 +1,32 @@
+# 鸿蒙 SDK 下载输出
+
+![Jobs出品，必属精品](https://picsum.photos/1500/400)
+
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、创建参数与工具来源](#%E5%88%9B%E5%BB%BA%E5%8F%82%E6%95%B0%E4%B8%8E%E5%B7%A5%E5%85%B7%E6%9D%A5%E6%BA%90)
+
+</details>
+<!-- jobs-toc:end -->
+
+---
+
+## 🔥 <span id="前言">前言</span>
+
+> 当前总行数：9（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[鸿蒙 模拟器创建器](../CreateHarmonySimulator.ps1/README.md) 的内部依赖，由包内模块载入，无需单独运行。
+
+## 一、<span id="创建参数与工具来源">创建参数与工具来源</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+工具展示初始化与下载命令输出，同时保留解析所需的响应。下载失败时先核对原生命令错误和 [下载源选择](../SdkDownloadRoute.ps1/README.md)。请通过创建器重试。
+
+[查看脚本](./SdkDownloadOutput.ps1) · [前端开发辅助工具](../../../../../README.md)
+
+源码位于 `SdkDownloadOutput.ps1/SdkDownloadOutput.ps1`。安装时沿用原位置的单层文件 `SdkDownloadOutput.ps1`，请保留所在功能包的其他依赖。
+
+<a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：9（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 接受面板已确认计划，处理本包安装事务、结果和日志；不增加终端重复确认。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、调用与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->

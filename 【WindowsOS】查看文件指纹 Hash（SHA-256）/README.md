@@ -21,18 +21,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。确认后才读取文件，计算成功后复制摘要。
+> 当前总行数：34（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-右键任意一个普通文件 → **🔎 查看文件指纹 Hash（SHA-256）**，在新开的 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 窗口显示文件路径、字节数和 SHA-256，同时将 **64 位小写十六进制纯摘要**复制到系统剪贴板，不含文件名、标签或换行。空文件、无扩展名、二进制和大文件都支持；计算采用 .NET 流式 SHA-256，不把整个文件装入内存，不执行文件、不修改内容。
-
-| 操作 / 条件 | 结果 |
-| --- | --- |
-| 单个普通文件 | 提供菜单；点击后重新核验并计算、显示、复制。 |
-| 目录、背景、多选、链接或设备 | 菜单隐藏；运行端拒绝不适用对象。 |
-| 路径含中文、空格、`&`、`%`、单引号或方括号 | 原生 argv 与 LiteralPath 传输，不拼入 CMD 命令。 |
-| 无法读取、写共享冲突、目标消失 | 显示错误，不更新剪贴板；不复制上次或不完整摘要。 |
-| 剪贴板被占用或不可用 | 有限重试后明确失败；本次摘要仍显示在终端可手动复制。 |
-| 大文件计算中 | 终端提示正在计算，可 `Ctrl+C` 中止；完成后提示回车关闭。 |
+右键任意一个普通文件 → **🔎 查看文件指纹 Hash（SHA-256）**，在新开的 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 窗口显示文件路径、字节数和 SHA-256，同时将 **64 位小写十六进制纯摘要**复制到系统剪贴板，不含文件名、标签或换行。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、安装 / 更新与卸载 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -45,6 +36,19 @@
 安装先复制并校验独立 release、编译 DLL，再事务登记当前用户的文件 handler 与 CLSID：`HKCU\Software\Classes\*\shellex\ContextMenuHandlers\Jobs.WindowsExtension.file-hash`、`HKCU\Software\Classes\CLSID\{CD2D9483-9017-4717-96E3-B7153427F0C6}`。失败精确恢复本包状态；卸载仅关闭本包菜单，保留日志、备份和运行版本，用户文件及其它功能不变。
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、计算与剪贴板 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+**终端启动**　绿色自述后按空回车继续，文字和空格会重新等待，输入结束或中断时停止。确认后才读取文件，计算成功后复制摘要。
+
+空文件、无扩展名、二进制和大文件都支持；计算采用 .NET 流式 SHA-256，不把整个文件装入内存，不执行文件、不修改内容。
+
+| 操作 / 条件 | 结果 |
+| --- | --- |
+| 单个普通文件 | 提供菜单；点击后重新核验并计算、显示、复制。 |
+| 目录、背景、多选、链接或设备 | 菜单隐藏；运行端拒绝不适用对象。 |
+| 路径含中文、空格、`&`、`%`、单引号或方括号 | 原生 argv 与 LiteralPath 传输，不拼入 CMD 命令。 |
+| 无法读取、写共享冲突、目标消失 | 显示错误，不更新剪贴板；不复制上次或不完整摘要。 |
+| 剪贴板被占用或不可用 | 有限重试后明确失败；本次摘要仍显示在终端可手动复制。 |
+| 大文件计算中 | 终端提示正在计算，可 `Ctrl+C` 中止；完成后提示回车关闭。 |
 
 文件流只授予读共享，Windows 上存在不兼容写入者时失败；计算期间排除新的写入 / 删除共享。菜单静态预检不能代替运行时复核。终端转义路径中的控制字符，文件内容始终作为字节读取。读取失败或中断不调用剪贴板写入；成功后在 STA 桌面线程用系统 Unicode 文本格式写入纯摘要，系统占用时最多五次尝试。
 

@@ -433,7 +433,7 @@ function Get-JobsDependencyPlatforms {
 
 # 记录只用于本机的显式系统选择；没有记录时仅认工程自身 FVM，不借用 PATH Flutter。
 function Get-JobsDependencyFlutter {
-    param([string]$Project, [string]$Fzf, [switch]$Ohos)
+    param([string]$Project, [string]$Fzf, [switch]$Ohos, [switch]$PubDisplay)
     $modern = Join-Path $Project '.fvmrc'
     $legacy = Join-Path $Project '.fvm/fvm_config.json'
     $failure = ''
@@ -445,13 +445,13 @@ function Get-JobsDependencyFlutter {
             $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
             $pin = if ($config.PSObject.Properties['flutter']) { $config.flutter } elseif ($config.PSObject.Properties['flutterSdkVersion']) { $config.flutterSdkVersion } else { $null }
             if ($pin -isnot [string] -or [string]::IsNullOrWhiteSpace($pin)) { throw 'FVM 版本声明无效。' }
-            return Get-JobsSetupFlutter (Join-Path $Project '.fvm/flutter_sdk/bin/flutter.bat') $Project 'fvm'
+            return Get-JobsSetupFlutter (Join-Path $Project '.fvm/flutter_sdk/bin/flutter.bat') $Project 'fvm' -PubDisplay:$PubDisplay
         }
         $profile = Get-JobsSetupProfile $Project
-        if ($profile -and $profile.FlutterMode -ceq 'system') { return Get-JobsSetupFlutter $profile.FlutterPath $Project 'system' }
+        if ($profile -and $profile.FlutterMode -ceq 'system') { return Get-JobsSetupFlutter $profile.FlutterPath $Project 'system' -PubDisplay:$PubDisplay }
         throw '目标工程没有已确认的 Flutter SDK 绑定。'
     } catch { $failure = $_.Exception.Message }
-    Write-JobsSetupMessage ('项目 SDK 尚未就绪：' + $failure + '；进入现有安装/切换流程，成功后复检。')
+    Write-JobsSetupMessage ('项目 SDK 尚未就绪：' + $failure + '；进入现有安装/切换流程，成功后复检。') -Warning:$PubDisplay
 if ($Ohos -or $pin -cmatch '^custom_jobs_ohos_') {
     $manager = Import-Module (Join-Path ${script:JobsLayoutProjectDependenciesRoot} 'HarmonySdk.psm1') -PassThru -DisableNameChecking
     & $manager { param($p) Invoke-JobsHarmonySdkAction -Target $p -RequireCompletion } $Project
@@ -463,7 +463,7 @@ if ($Ohos -or $pin -cmatch '^custom_jobs_ohos_') {
     $configPath = if ([IO.File]::Exists($modern)) { $modern } else { $legacy }
     Assert-JobsSetupFile $configPath
     if (-not [IO.File]::Exists($configPath)) { throw 'SDK 准备后没有项目 FVM 声明，未继续。' }
-    return Get-JobsSetupFlutter (Join-Path $Project '.fvm/flutter_sdk/bin/flutter.bat') $Project 'fvm'
+    return Get-JobsSetupFlutter (Join-Path $Project '.fvm/flutter_sdk/bin/flutter.bat') $Project 'fvm' -PubDisplay:$PubDisplay
 }
 
 # Java 沿本机已确认记录或工程声明复用；不健康才进入既有选择器。
@@ -692,16 +692,26 @@ function Invoke-JobsProjectDependencyAction {
     Assert-JobsSetupDirectory $project
     $identity = Import-Module (Join-Path ${script:JobsLayoutProjectDependenciesRoot} 'Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
     & $identity { param($p) Assert-JobsFlutterProject $p } $project
-    $platforms = @(Get-JobsDependencyPlatforms $project)
+    if ($Check -or $Action -ne 'pub-get') { $platforms = @(Get-JobsDependencyPlatforms $project) }
     $introStyle = @{}
+    if ($Action -eq 'pub-get') {
+        $pub = Import-Module (Join-Path ${script:JobsLayoutProjectDependenciesRoot} 'Actions/pub-get/Scripts/Action.psm1') -PassThru -DisableNameChecking -Scope Local
+        if ($Check) { $units = @(& $pub { param($p) Get-JobsPubPlan $p } $project) }
+    }
     if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
     if ($Check) {
         Write-Host @introStyle ('只读计划：' + $Action + '；工程：' + $project + '；Windows可处理已有平台：' + ($platforms -join ', '))
+        if ($Action -eq 'pub-get') {
+            Write-Host @introStyle '实际执行时先询问是否删除根目录 pubspec.lock，再按现有约束逐包执行 flutter pub upgrade --no-example 和 flutter pub get --no-example。'
+            foreach ($unit in $units) { Write-Host @introStyle ('  ' + $unit) }
+        }
         Write-Host @introStyle '未运行工具、联网、安装、写日志或修改工程。Apple 平台须 macOS，Linux 须 Linux 宿主。'
         return
     }
     Write-Host @introStyle ('Flutter 分层依赖准备：' + $Action)
-    if ($Action -cin @('flutter-precache','native-dependencies')) {
+    if ($Action -eq 'pub-get') {
+        Write-Host @introStyle '先询问是否直接删除根目录 pubspec.lock，再用根项目 SDK 逐包执行 pub upgrade 和 pub get。按现有约束取最新兼容版本，可能联网并更新各包的 pubspec.lock 和 .dart_tool。'
+    } elseif ($Action -cin @('flutter-precache','native-dependencies')) {
         Show-JobsDependencyActionDetails $Action
         Write-Host @introStyle '  SDK 前提：缺少可用绑定时进入现有安装/切换，复检成功后继续；保留工程版本、认证、仓库和全局代理。'
     } else {
@@ -713,6 +723,14 @@ function Invoke-JobsProjectDependencyAction {
         $introAnswer = Read-JobsEnterChoiceHost '按回车继续，Ctrl+C 取消'
         if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
     } until ($introAnswer.Length -eq 0)
+    if ($Action -eq 'pub-get') {
+        & $pub { param($p,$read) Confirm-JobsPubLock $p $read } $project {
+            param($prompt)
+            Read-JobsEnterChoiceHost $prompt
+        }
+        $units = @(& $pub { param($p) Get-JobsPubPlan $p } $project)
+        foreach ($unit in $units) { Write-Host @introStyle ('  ' + $unit) }
+    }
     if ($Action -eq 'web-dependencies' -and -not @(@($project,(Join-Path $project 'web')) | Where-Object { [IO.File]::Exists((Join-Path $_ 'package.json')) }).Count) { Invoke-JobsDependencyWeb $project; return }
     if ($Action -eq 'android-dependencies' -and 'Android' -cnotin $platforms) { throw '工程没有 Android 平台。' }
     if ($Action -eq 'ohos-dependencies' -and 'Ohos' -cnotin $platforms) { throw '工程没有 ohos 平台。' }
@@ -720,11 +738,32 @@ function Invoke-JobsProjectDependencyAction {
     try {
         $logs = Join-Path (Get-JobsInstallRoot) 'logs'; [void][IO.Directory]::CreateDirectory($logs)
         $script:SetupLog = Join-Path $logs ('dependencies-' + [guid]::NewGuid().ToString('N') + '.log')
-        Write-JobsSetupMessage ('工程：' + $project + '；动作：' + $Action + '；日志：' + $script:SetupLog)
+        $message = '工程：' + $project + '；动作：' + $Action + '；日志：' + $script:SetupLog
+        if ($Action -eq 'pub-get') {
+            Write-JobsSetupMessage $message -HighlightPath $project
+            $previous = if (Test-JobsEnterChoiceColor) { & $pub { Start-JobsPubOutput } }
+            try {
+                $flutter = Get-JobsDependencyFlutter $project '' -PubDisplay
+                & $pub {
+                    param($targets,$sdk,$run,$report)
+                    Invoke-JobsPubPlan $targets $sdk $run $report
+                } $units $flutter.Flutter {
+                    param($sdk,$arguments,$path)
+                    [void](Invoke-JobsSetupProcess $sdk $arguments $path 900)
+                } {
+                    param($text, [bool]$completed, [bool]$failed)
+                    Write-JobsSetupMessage $text -Success:$completed -Warning:$failed -Running:(-not ($completed -or $failed))
+                }
+            } finally {
+                & $pub { param($original) Stop-JobsPubOutput $original } $previous
+            }
+            Write-JobsSetupMessage '✔ 完成：flutter pub get' -Success
+            return
+        }
+        Write-JobsSetupMessage $message
         $fzf = $null
-        if ($Action -notin @('pub-get','web-dependencies','ohos-dependencies')) { $fzf = Get-JobsSetupFzf $project }
+        if ($Action -notin @('web-dependencies','ohos-dependencies')) { $fzf = Get-JobsSetupFzf $project }
         if ($Action -eq 'web-dependencies') { Invoke-JobsDependencyWeb $project; return }
-        if ($Action -eq 'pub-get') { $flutter = Get-JobsDependencyFlutter $project $fzf; [void](Invoke-JobsSetupProcess $flutter.Flutter @('pub','get') $project 900); return }
         $platform = switch ($Action) { 'android-dependencies' { 'Android' } 'ohos-dependencies' { 'Ohos' } default { Select-JobsSetupChoice $fzf '选择工程已有的目标平台' $platforms } }
         $flutter = Get-JobsDependencyFlutter $project $fzf -Ohos:($platform -ceq 'Ohos')
         if ($Action -eq 'flutter-precache') { Invoke-JobsDependencyPrecache $project $flutter $platform; return }

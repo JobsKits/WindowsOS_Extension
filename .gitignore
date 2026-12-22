@@ -1,11 +1,15 @@
+# Windows 右键扩展目录排除跨平台浏览时生成的桌面元数据及本机工作文件。
 .DS_Store
 Thumbs.db
 Desktop.ini
+# 工作目录、测试结果和运行日志只反映本机操作。
 /work/
 /TestResults/
 *.log
 
+# 从终端运行 Flutter 的工具会在自己的目录生成编译文件和可执行文件。
 /【WindowsOS】从终端运行 Flutter 项目/build/
 /【WindowsOS】从终端运行 Flutter 项目/bin/
 
+# 其他扩展也会创建临时工作目录，按各级目录名 work 统一排除。
 **/work/

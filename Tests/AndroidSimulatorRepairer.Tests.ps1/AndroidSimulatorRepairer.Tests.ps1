@@ -496,9 +496,10 @@ try {
     $manifest = Get-Content -LiteralPath (Join-Path $root '【WindowsOS】Android 模拟器检测与修复/Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $installer = Import-Module (Join-Path $root '【WindowsOS】Android 模拟器检测与修复/Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking -Force
     $plan = @(& $installer { param($Manifest,$Release) Get-JobsPackageRegistryPlan $Manifest $Release 'powershell.exe' } $manifest (Join-Path $temporary 'release'))
-    Assert-Repairer ($plan.Count -eq 2) '安装仅包含一个桌面handler与独立CLSID'
+    Assert-Repairer ($plan.Count -eq 3) '仅登记两处原生菜单和独立 CLSID'
+    Assert-Repairer ($plan[1].Key -ceq 'Software\Classes\Directory\shellex\ContextMenuHandlers\Jobs.WindowsExtension.android-simulator-repair') '项目文件夹使用独立原生菜单'
     Assert-Repairer ($plan[0].Key -ceq 'Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Jobs.WindowsExtension.android-simulator-repair') '不注册所有目录背景'
-    Assert-Repairer ($plan[1].InProcServer -like '*JobsAndroidSimulatorRepairerContextMenu.dll') '原生DLL属于独立修复包'
+    Assert-Repairer ($plan[2].InProcServer -like '*JobsAndroidSimulatorRepairerContextMenu.dll') '原生DLL属于独立修复包'
     Remove-Module $installer
     foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $root '【WindowsOS】Android 模拟器检测与修复/Scripts') -File | Where-Object { $_.Extension -in @('.ps1','.psm1') })) {
         $bytes = [IO.File]::ReadAllBytes($file.FullName)

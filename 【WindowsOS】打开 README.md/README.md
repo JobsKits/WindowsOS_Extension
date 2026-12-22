@@ -20,7 +20,11 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：19（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 右键一个文件夹、指向文件夹的 `.lnk` 快捷方式，或在文件夹的空白处右键，选择 **📖 打开 README.md**。Windows 11 可先选「显示更多选项」。系统用默认应用打开这一层的文件，菜单本身不会启动终端。
+
+## 一、<span id="manage">安装、更新与卸载</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 | 右键目标 | 菜单行为 |
 | --- | --- |
@@ -31,8 +35,6 @@
 
 展开菜单时解析真实目录。点击时再次核对注册状态、路径、文件类型、卷序列号和文件索引。文件已移除或身份发生变化时停止打开。关联应用不可用时按系统提示选择用于打开 Markdown 文件的应用。
 
-## 一、<span id="manage">安装、更新与卸载</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
-
 1. 在 Windows 10 或 11 上准备系统 PowerShell 5.1 和 [**Visual Studio Build Tools**](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 的 C++ 桌面开发组件、Windows SDK 及对应架构的编译工具。
 2. 双击 [Manage.cmd](./Manage.cmd)，由 [Manage.vbs](./Manage.vbs/README.md) 打开本项管理面板。也可从 Windows 总管理面板勾选「📖 打开 README.md」。初始空选，确认前可直接关闭。
 3. 选择安装或更新，按下主按钮后才开始构建。默认部署至当前用户目录 `%LOCALAPPDATA%\Jobs\WindowsExtension\extensions\open-readme`。也可选择本包的 `work\WindowsExtension` 路线。缺少编译工具时先停止，错误和执行进度见面板日志。
@@ -40,6 +42,6 @@
 
 ## 二、<span id="implementation">源码与验证</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-[源码和管理入口](./Scripts/README.md)随包提供。复制或改名时保留整个目录。[隔离测试](./Tests/README.md)可核对路径范围，Windows 原生安装和资源管理器实点需在目标系统验证。
+[源码和管理入口](./Scripts/README.md)随包提供。复制或改名时保留整个目录。Windows 原生安装和资源管理器实点需在目标系统验证。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

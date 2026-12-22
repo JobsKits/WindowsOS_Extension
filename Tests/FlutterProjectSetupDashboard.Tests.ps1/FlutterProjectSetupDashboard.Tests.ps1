@@ -363,7 +363,7 @@ try{
  $menuEvents=@([IO.File]::ReadAllLines((Join-Path $temp 'events.jsonl')) | Select-Object -Last 6 | ForEach-Object { $_|ConvertFrom-Json })
  Assert (($menuEvents.state -join ',') -ceq 'waiting,running,waiting,running,waiting,running') '重进和取消恢复阶段等待状态'
  $menuCore=&$module{(Get-Command Select-JobsFzfItems).ScriptBlock.ToString()}
- Assert ($menuCore.Contains('if ($Child -and $env:JOBS_SETUP_SESSION) { 2 }') -and $menuCore -match '(?s)Wait-JobsSetupMenu\s+\$query=.*?continue') '有返回行时焦点落在第二项，根层只重开选择器'
+ Assert ($menuCore.Contains('if ($Child) { 2 } else { 1 }') -and $menuCore -match '(?s)Wait-JobsSetupMenu\s+\$query=.*?continue') '有返回行时焦点落在第二项，根层只重开选择器'
  $menuLoop=&$module {
     $trace=[Collections.Generic.List[string]]::new()
     function Find-JobsExecutable { return $null }

@@ -18,7 +18,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-[PanelRowSelection.Tests.ps1](./PanelRowSelection.Tests.ps1) 以合成控件和事件序列运行生产 [Installer.psm1](../../Scripts/Installer.psm1) 的行命中、按下／移动／抬起控制器及模块作用域回调，不安装、卸载、清理或操作真实用户窗口。
+> 当前总行数：17（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[PanelRowSelection.Tests.ps1](./PanelRowSelection.Tests.ps1) 以合成控件和事件序列运行生产 [Installer.psm1](../../管理面板/Scripts/Installer.psm1) 的行命中、按下／移动／抬起控制器及模块作用域回调，不安装、卸载、清理或操作真实用户窗口。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与覆盖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -33,7 +35,7 @@ pwsh -NoLogo -NoProfile -File ./PanelRowSelection.Tests.ps1
 - 链接区域非空的失败状态和独立按钮保留自身动作；忙碌时日志仍可读，普通行选择锁定。
 - GroupBox 的平铺子控件按当前实际行边界命中，组头、组尾、边界外和相邻行不混淆；不把整个大分组当作某行。
 - 拖动阈值按 DPI 缩放；移动后回到原点、离开、滚轮、滚动事件、位置快照变化、失焦、跨源释放，以及按下后变忙／禁用／进入分组拖动均不误选。
-- 生产回调返回后仍可调用所属模块；38 份主面板、模板与随包副本保持同字节。
+- 生产回调返回后仍可调用所属模块；各独立面板与对应模板保持同字节。
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、实现与验证边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

@@ -10,6 +10,10 @@ function Invoke-JobsFeature {
         [string]$ContextMenuTitle
     )
     $script = Join-Path (Split-Path -Parent $PSScriptRoot) 'Support/JobsFrontendTools.ps1'
+    if ([IO.Directory]::Exists($script)) {
+        if ([IO.File]::GetAttributes($script) -band [IO.FileAttributes]::ReparsePoint) { throw '前端工具脚本目录不能是链接。' }
+        $script = Join-Path $script 'JobsFrontendTools.ps1'
+    }
     if (-not [IO.File]::Exists($script)) { throw '缺少本包的前端工具脚本。' }
     & $script -Project $Target -Kind $Kind -Action $Action -ContextMenuTitle $ContextMenuTitle
     $code = $global:LASTEXITCODE

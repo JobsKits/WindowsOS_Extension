@@ -301,7 +301,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Write-Host 'CHECKPOINT: entering management execution suite'
 $root = Split-Path -Parent ${script:JobsLayoutManagementExecutionTestsRoot}
-$panel = Import-Module (Join-Path $root 'Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
+$panel = Import-Module (Join-Path $root '管理面板/Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
 Initialize-JobsManagementProcess
 Write-Host 'CHECKPOINT: management process type initialized'
 $script:Assertions = 0
@@ -327,7 +327,7 @@ function Invoke-TestWorker {
     Write-TestFile $request (ConvertTo-Json -InputObject @{ Plan = @($Plan) } -Depth 8)
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = (Get-Process -Id $PID).Path
-    $start.Arguments = '-NoLogo -NoProfile -NonInteractive -File "' + (Resolve-JobsScriptLayoutPath (Join-Path $root 'Scripts/ManagementWorker.ps1')) + '" -RequestPath "' + $request + '"'
+    $start.Arguments = '-NoLogo -NoProfile -NonInteractive -File "' + (Resolve-JobsScriptLayoutPath (Join-Path $root '管理面板/Scripts/ManagementWorker.ps1')) + '" -RequestPath "' + $request + '"'
     $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
     $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
     $pump = New-Object JobsManagement.OutputPump
@@ -407,6 +407,41 @@ Export-ModuleMember -Function Invoke-JobsPackageChange
     $empty = Invoke-TestWorker @()
     Assert-Management ($empty.ExitCode -ne 0 -and $empty.Events.Count -eq 0) '全局计划为空时立即停止，不开始任何包'
     Write-Host 'CHECKPOINT: isolated workers completed, checking launchers'
+    # 在隔离目录调用交付程序集本身，验证相对路径、进程内宿主和旧入口参数。
+    $exe = Join-Path $root '管理面板/JobsExplorerManager.exe'
+    $pe = [IO.File]::ReadAllBytes($exe)
+    $header = [BitConverter]::ToInt32($pe, 0x3c)
+    Assert-Management ([BitConverter]::ToUInt32($pe, $header) -eq 0x4550) '有效 PE 头'
+    Assert-Management ([BitConverter]::ToUInt16($pe, $header + 24 + 68) -eq 2) 'GUI 子系统'
+    $assembly = [Reflection.Assembly]::LoadFile($exe)
+    $references = @($assembly.GetReferencedAssemblies().Name)
+    Assert-Management ('System.Management.Automation' -cin $references -and 'System.Windows.Forms' -cin $references) '引用系统 PowerShell 和 WinForms'
+    $entry = $assembly.GetType('Jobs.ExplorerManager.Program').GetMethod('RunPanel', [Reflection.BindingFlags]'Static,NonPublic')
+    $fixture = Join-Path $temp '总面板 迁移'
+    $panelDir = Join-Path $fixture '管理面板'
+    Write-TestFile (Join-Path $fixture 'Extensions.json') '[]'
+    foreach ($file in @('Installer.psm1','SelectionPanel.psm1','Catalog.psm1','ManagerPanelTranslations.json','ManagementWorker.ps1/ManagementWorker.ps1')) {
+        Write-TestFile (Join-Path $panelDir ('Scripts/' + $file)) ''
+    }
+    $mock = @'
+param([switch]$GuiHost, [switch]$Preview, [string]$Mode)
+[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'result'), "$PID/$GuiHost/$Preview/$Mode")
+'@
+    $mockDir = Join-Path $panelDir 'Scripts/Manage.ps1'
+    Write-TestFile (Join-Path $mockDir 'Manage.ps1') $mock
+    $result = Join-Path $mockDir 'result'
+    foreach ($preview in @($true, $false)) {
+        $entry.Invoke($null, @([string]$panelDir,[bool]$preview))
+        Assert-Management ([IO.File]::ReadAllText($result) -ceq "$PID/True/$preview/") 'EXE 进程内进入面板并保留预览参数'
+    }
+    $old = Join-Path $fixture 'Scripts/Manage.ps1/Manage.ps1'
+    Write-TestFile $old ([IO.File]::ReadAllText((Join-Path $root 'Scripts/Manage.ps1/Manage.ps1')))
+    & $old -Mode Uninstall -Preview
+    Assert-Management ([IO.File]::ReadAllText($result) -ceq "$PID/False/True/Uninstall") '旧 PS 入口保留 Mode、Preview 并复用同一面板'
+    $vbsPath = Resolve-JobsScriptLayoutPath (Join-Path $root '【Windows】🧩管理资源管理器扩展.vbs')
+    $mainVbs = [IO.File]::ReadAllText($vbsPath)
+    Assert-Management ($mainVbs.Contains('JobsExplorerManager.exe') -and $mainVbs.Contains('shell.Run command, 1, False') -and $mainVbs.Contains('shell.Run command, 0, False')) '普通启动优先 EXE，可回退脚本'
+
     foreach ($folder in Get-ChildItem $root -Directory | Where-Object { $_.Name -like '【WindowsOS】*' -and (Test-Path (Resolve-JobsScriptLayoutPath (Join-Path $_.FullName 'Scripts/Manage.ps1'))) }) {
         $vbs = Get-Content -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $folder.FullName 'Manage.vbs')) -Raw
         $cmd = Get-Content -LiteralPath (Join-Path $folder.FullName 'Manage.cmd') -Raw
@@ -457,11 +492,28 @@ while (-not [IO.File]::Exists((Join-Path $directory 'release')) -and [DateTime]:
             while (-not (Test-Path -LiteralPath (Join-Path $launcherRoot 'finished')) -and [DateTime]::UtcNow -lt $deadline) { [Threading.Thread]::Sleep(25) }
             $launch.Dispose()
         }
+        # 只运行隔离副本及其假面板，真实 EXE 应从 CMD/VBS 收到预览参数。
+        Copy-Item -LiteralPath $exe,($exe + '.config') -Destination $panelDir
+        Copy-Item -LiteralPath (Join-Path $root $launcherCmd),(Join-Path $root $launcherVbs) -Destination $fixture -Recurse
+        [IO.File]::Delete($result)
+        $launchStart.Arguments = '/d /c ""' + (Join-Path $fixture $launcherCmd) + '" -Preview"'
+        $launch = [Diagnostics.Process]::Start($launchStart)
+        try {
+            Assert-Management ($launch.WaitForExit(10000) -and $launch.ExitCode -eq 0) 'CMD 唤起 GUI 程序'
+            $deadline = [DateTime]::UtcNow.AddSeconds(20)
+            while (-not [IO.File]::Exists($result) -and [DateTime]::UtcNow -lt $deadline) { [Threading.Thread]::Sleep(50) }
+            Assert-Management ([IO.File]::ReadAllText($result) -cmatch '^[0-9]+/True/True/$') '经 WScript 优先进入真实 EXE 预览'
+        } finally { $launch.Dispose() }
         Write-Host 'CHECKPOINT: CMD and WScript fixture completed, creating form'
         $features = @([pscustomobject]@{ Id = 'alpha'; Label = '假安装功能'; Description = '隔离测试'; Group = '测试' })
         $plan = @($operation)
         $factory = { param($Choice) $plan }.GetNewClosure()
-        $state = & $panel { param($Features, $BuildPlan, $Worker) New-JobsFeatureSelectionForm -Packages $Features -Selected @('alpha') -BuildPlan $BuildPlan -WorkerPath $Worker } $features $factory (Resolve-JobsScriptLayoutPath (Join-Path $root 'Scripts/ManagementWorker.ps1'))
+        $worker = Resolve-JobsScriptLayoutPath (Join-Path $root '管理面板/Scripts/ManagementWorker.ps1')
+        $state = & $panel {
+            param($Features, $BuildPlan, $Worker, $PreferencesPath)
+            Save-JobsPanelPreferences -Theme light -Language zh-Hans -Path $PreferencesPath
+            New-JobsFeatureSelectionForm -Packages $Features -Selected @('alpha') -BuildPlan $BuildPlan -WorkerPath $Worker -PreferencesPath $PreferencesPath
+        } $features $factory $worker (Join-Path $temp 'panel-preferences.json')
         try {
             Assert-Management ($state.LogView.ReadOnly -and $state.LogView.ShortcutsEnabled) 'GUI 日志只读且允许键盘复制'
             Assert-Management (-not $state.Form.TopMost) '任务面板是普通窗口，不在其它应用之上置顶'

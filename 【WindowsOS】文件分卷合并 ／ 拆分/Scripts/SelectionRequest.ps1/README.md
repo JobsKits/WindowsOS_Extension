@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 SelectionRequest.ps1 | JobsFileVolumes 仅解析本包临时目录中的独占清单；路径始终作为数据。
 
 本包保存真正脚本 [SelectionRequest.ps1](./SelectionRequest.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。

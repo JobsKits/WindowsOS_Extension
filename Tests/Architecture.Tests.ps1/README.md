@@ -19,11 +19,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-用 `-PackageId open-readme` 验证[打开 README.md](<../../【WindowsOS】打开 README.md/README.md>)的独立发布、安装与卸载计划、三种菜单位置和原生 DLL 路径。
-
-用 `-PackageId mermaid-export` 可隔离验证[Mermaid 导出](<../../【WindowsOS】导出 Mermaid 图/README.md>)的独立发布、四项资源摘要、桌面与文档参数、特殊文件名和取消。测试只替换临时目录内的导出器，不注册菜单。
-
-Architecture.Tests.ps1 | WindowsOS@Extension 独立包架构回归
+> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本包保存真正脚本 [Architecture.Tests.ps1](./Architecture.Tests.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
@@ -41,6 +37,18 @@ Architecture.Tests.ps1 | WindowsOS@Extension 独立包架构回归
 - 原业务可能涉及的文件、进程、网络或菜单副作用，以首屏说明、计划与原确认门禁为准；查询参数不等于授权执行安装、构建、下载、清理或卸载。
 
 ## 三、<span id="verification">验证范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+用 `-PackageId github-create` 和 `-PackageId github-init-push` 分别验证[🐙 仅创建GitHub远程仓库](../../【WindowsOS】仅创建GitHub远程仓库/README.md)、[🚀 创建GitHub仓库并同步](../../【WindowsOS】创建GitHub仓库并同步/README.md)的独立注册和分发，比较发布包的 `GitInitTarget.h` 与 `git-init` 的源文件是否完全相同。`-PackageId git-filter` 检查[配置 Git 过滤器](<../../【WindowsOS】配置 Git 过滤器/README.md>)的独立安装与十种语言。两种本地建仓入口和过滤器菜单还会核对随包发布的三份目录资源。
+
+用 `-PackageId git-push` 核对[仅push](<../../【WindowsOS】仅push/README.md>)的独立部署、原生菜单和安装／卸载计划。四项均核对专用入口覆盖清单，检查发布版 `Invoke.ps1`、`Action.psm1` 与源码逐字节一致，并按十种语言对照原生菜单与面板标题。
+
+用 `-PackageId git-init` 验证[新建Git本地仓并同步](../../【WindowsOS】新建Git本地仓并同步/README.md)的独立发布、终端入口、文件夹与快捷方式注册、安装和卸载计划。
+
+用 `-PackageId open-readme` 验证[打开 README.md](<../../【WindowsOS】打开 README.md/README.md>)的独立发布、安装与卸载计划、三种菜单位置和原生 DLL 路径。
+
+用 `-PackageId mermaid-export` 可隔离验证[Mermaid 导出](<../../【WindowsOS】导出 Mermaid 图/README.md>)的独立发布、四项资源摘要、桌面与文档参数、特殊文件名和取消。测试只替换临时目录内的导出器，不注册菜单。
+
+Architecture.Tests.ps1 | WindowsOS@Extension 独立包架构回归
 
 源路径包装、原参数声明、双布局寻址与语法在本机隔离目录核对；34 个功能包的只读发布构造前后文件清单一致。该结果不代表 Windows 原生 CMD／VBS、GUI、注册表、UAC、真实 SDK 下载、构建、安装或卸载已验收。修改后的脚本尚未替换用户已安装资源。
 

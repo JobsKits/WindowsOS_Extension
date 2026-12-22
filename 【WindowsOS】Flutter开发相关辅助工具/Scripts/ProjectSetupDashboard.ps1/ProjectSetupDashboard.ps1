@@ -291,7 +291,8 @@ function Stop-JobsTerminalStyle {
 
 $__jobsTerminalStyleState = $null
 try {
-    if ($MyInvocation.InvocationName -ne '.') {
+    # 由右键启动的无窗口仪表盘将终端检测留给实际控制台中的 Worker。
+    if ($MyInvocation.InvocationName -ne '.' -and [string]::IsNullOrEmpty($env:JOBS_SETUP_TARGET)) {
         $__jobsTerminalStyleState = New-JobsTerminalStyleState
         Start-JobsTerminalStyle $__jobsTerminalStyleState
     }

@@ -1,0 +1,13 @@
+{
+  "Id": "git-init",
+  "Name": "JobsGitInitializer",
+  "Label": "🌱 新建Git本地仓并同步",
+  "Description": "为本层没有 .git 的文件夹创建首次提交，确认后推送。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "Invoke.ps1",
+    "SelectionPanel.psm1"
+  ]
+}

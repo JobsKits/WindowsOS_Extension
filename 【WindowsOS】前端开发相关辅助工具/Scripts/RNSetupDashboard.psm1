@@ -141,6 +141,10 @@ function Read-JobsRNSetupEvents {
 function New-JobsRNSetupConsoleInfo {
     param([string]$Project, [string]$Id)
     $worker = Join-Path (Split-Path -Parent $PSScriptRoot) 'Support/JobsFrontendTools.ps1'
+    if ([IO.Directory]::Exists($worker)) {
+        if ([IO.File]::GetAttributes($worker) -band [IO.FileAttributes]::ReparsePoint) { throw '前端工具脚本目录不能是链接。' }
+        $worker = Join-Path $worker 'JobsFrontendTools.ps1'
+    }
     if (-not [IO.File]::Exists($worker)) { throw '缺少本包的前端工具脚本。' }
     # 真实控制台负责原有自述、回车确认及所有后续输入，工程路径不经过 cmd.exe。
     $start = New-Object Diagnostics.ProcessStartInfo

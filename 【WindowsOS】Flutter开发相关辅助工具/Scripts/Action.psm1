@@ -444,7 +444,7 @@ function Confirm-JobsScriptStart {
 }
 
 function Invoke-JobsFeature {
-    param([string]$Target, [ValidateSet('run','pub-get','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor','maintenance','repair-android','repair-imports','repair-namespace','upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native')][string]$Action)
+    param([string]$Target, [ValidateSet('run','pub-get','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor','maintenance','maint-global','maint-clean','maint-ios','maint-android','maint-ohos','maint-web','maint-macos','maint-windows','maint-linux','maint-clean-get','maint-get','maint-upgrade','maint-repair','maint-pub','maint-gradle','maint-sdk','repair-android','repair-imports','repair-namespace','upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native','repair-package-imports','upgrade-linux','package-android')][string]$Action)
     $project = Resolve-JobsTarget $Target
     if ($Action -eq 'run') {
         $runner = Import-Module (Join-Path $PSScriptRoot 'Actions/run/Scripts/Action.psm1') -PassThru -DisableNameChecking
@@ -453,15 +453,22 @@ function Invoke-JobsFeature {
     }
     if (-not [IO.File]::Exists((Join-Path $project 'pubspec.yaml')) -or ($Action -notin @('import-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies') -and -not [IO.Directory]::Exists((Join-Path $project 'lib')))) { throw '请选择 Flutter 工程根目录。' }
     # 直接交给命令行引擎的动作在此等待，独立脚本自行展示和确认。
+    $menuTitle = 'Flutter 开发辅助工具'
+    if ($Action -like 'maint-*') {
+        Import-Module (Join-Path $PSScriptRoot 'FeatureActions.psm1') -DisableNameChecking -Scope Local
+        $menuTitle = Get-JobsFlutterMaintenanceTitle -Action $Action
+    }
     $intro = switch -Wildcard ($Action) {
+        'maint-*' { '用 fzf 核对本次命令和范围。共享缓存（多个项目共用的依赖包或 SDK 文件）清理后可能需要重新下载。' }
         'upgrade-*' { '检查可升级的依赖并列出计划，输入大写 YES 后才按计划修改工程。' }
         'ohos-sdk-manage' { '为当前项目选择鸿蒙 Flutter SDK，可能下载工具并切换项目绑定。' }
-        'repair-imports' { '检查 Dart 导入，确认后可能改写项目源码。' }
+        'repair-imports' { '检查 Dart URI 中的中文路径，确认后可能改写项目源码。' }
+        'repair-package-imports' { '检查 Dart 相对 import，确认后改用 package 引用。' }
         'repair-namespace' { '检查 Android 命名空间，修复前核对变更。' }
         'repair-android' { '修复当前工程所需的 Android 工具链，可能下载和安装组件。' }
-        'maintenance' { '选择维护动作。可能清理构建文件、获取依赖或更新工程。' }
+        'maintenance' { '用 fzf 选择依赖维护或缓存清理。共享缓存（多个项目共用的依赖包或 SDK 文件）清理后可能需要重新下载。执行前请核对范围。' }
     }
-    if ($intro -and -not (Confirm-JobsScriptStart @('Flutter 开发辅助工具', $intro))) { return }
+    if ($intro -and -not (Confirm-JobsScriptStart @($menuTitle, $intro))) { return }
     if ($Action.StartsWith('upgrade-', [StringComparison]::Ordinal)) {
         $group = if ($Action -ceq 'upgrade-dependencies') { 'all' } else { $Action.Substring('upgrade-'.Length) }
         return (Invoke-JobsDependencyUpgrade -Project $project -Group $group)
@@ -492,6 +499,11 @@ function Invoke-JobsFeature {
         & $setup { param($p,$a) Invoke-JobsProjectSetupAction -Target $p -Action $a } $project $Action
         return
     }
+    if ($Action -eq 'package-android') {
+        $packager = Import-Module (Join-Path $PSScriptRoot 'Actions/package/Scripts/Action.psm1') -PassThru -DisableNameChecking
+        & $packager { param($Path) Invoke-JobsFlutterPackageAction -Target $Path -AndroidOnly } $project
+        return
+    }
     if ($Action -eq 'build-harmony') {
         $packager = Import-Module (Join-Path $PSScriptRoot 'Actions/package/Scripts/Action.psm1') -PassThru -DisableNameChecking
         & $packager { param($Path) Invoke-JobsFlutterHarmonyAction -Target $Path } $project
@@ -511,8 +523,15 @@ function Invoke-JobsFeature {
         }
     }
     if ($Action.EndsWith('-doctor', [StringComparison]::Ordinal)) { Invoke-JobsDoctor $project $Action; return }
+    if ($Action -ceq 'repair-package-imports') {
+        $dart = Find-JobsDoctorRunner $project
+        if (-not $dart) { $dart = (Get-JobsToolsFvm $project).Dart }
+        & $dart (Join-Path $PSScriptRoot 'RepairPackageImports.dart/RepairPackageImports.dart') $Action $project
+        if ($LASTEXITCODE -ne 0) { throw ('Dart 导入修复失败，退出码 ' + $LASTEXITCODE) }
+        return
+    }
     if ($Action -ne 'sdk-manage') { $sdk = Get-JobsToolsFvm $project }
-    if ($Action -in @('repair-imports','repair-namespace','maintenance')) {
+    if ($Action -in @('repair-imports','repair-namespace','maintenance') -or $Action -clike 'maint-*') {
         & $sdk.Dart (Join-Path $PSScriptRoot 'FlutterProjectTools.dart') $Action $project
         if ($LASTEXITCODE -ne 0) { throw ('Flutter 工具返回失败：' + $LASTEXITCODE) }
         return

@@ -386,7 +386,7 @@ function Get-JobsPackageRegistryPlan {
     if ($Manifest.Id -cnotmatch '^[a-z][a-z0-9-]+$' -or $Manifest.Name -cnotmatch '^Jobs[A-Za-z0-9]+$') { throw '功能清单标识不合法。' }
     $clsid = '{C91A8F93-CA7B-4F28-B705-A0AC90C5F231}'
     $owner = 'Jobs.WindowsExtension.v1'
-    foreach ($class in @('DesktopBackground')) {
+    foreach ($class in @('DesktopBackground', 'Directory')) {
         [pscustomobject]@{
             Key = 'Software\Classes\' + $class + '\shellex\ContextMenuHandlers\Jobs.WindowsExtension.' + $Manifest.Id
             Enabled = $Enabled; Owner = $owner

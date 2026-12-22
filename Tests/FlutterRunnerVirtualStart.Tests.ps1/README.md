@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：11（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 运行 `pwsh -NoProfile -File Tests/FlutterRunnerVirtualStart.Tests.ps1/FlutterRunnerVirtualStart.Tests.ps1`；Windows CI 同时以系统 PowerShell 5.1 执行。仅运行官方 HTTP 重试与菜单边界时，在同一命令末尾加 `-BoundaryOnly`。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、覆盖</span><!-- jobs-toc:heading-end -->

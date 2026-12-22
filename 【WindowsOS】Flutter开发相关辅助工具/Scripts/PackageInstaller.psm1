@@ -458,6 +458,7 @@ function New-JobsPackageRelease {
         }
     }
     $files += 'Scripts/FlutterDependencyMigration.psm1/FlutterDependencyMigration.psm1'
+    $files += 'Scripts/RepairPackageImports.dart/RepairPackageImports.dart'
     $files += 'Scripts/DependencyUpgrade/FlutterDependencyUpgrade.dart'
     $files += 'Scripts/DependencyUpgrade/AndroidDependencyUpgrade.dart'
     $actionsPath = Join-Path $scripts 'Actions'
@@ -690,7 +691,7 @@ function Invoke-JobsPackageChange {
             Build-JobsPackageNativeRelease -PackagePath $PackagePath -ReleasePath $release -DeploymentMode $DeploymentMode
         }
         # 卸载保留 v2 禁用墓碑；旧版全局清单随后仍存在也不能重新启用本包。
-        $settings = [ordered]@{ Version = 2; PlatformDoctorsVersion = 1; Id = $manifest.Id; Enabled = ($Mode -eq 'Install'); DeploymentMode = $DeploymentMode; ReleasePath = $release; ActionIds = @($ActionIds) }
+        $settings = [ordered]@{ Version = 2; PlatformDoctorsVersion = 1; CleanupSelectionVersion = 1; Id = $manifest.Id; Enabled = ($Mode -eq 'Install'); DeploymentMode = $DeploymentMode; ReleasePath = $release; ActionIds = @($ActionIds) }
         $encoding = New-Object System.Text.UTF8Encoding($true)
         $newSettings = $encoding.GetPreamble() + $encoding.GetBytes(($settings | ConvertTo-Json -Depth 4))
         $nativeActions = @()

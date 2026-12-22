@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：8（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [Invoke.ps1](./Invoke.ps1) 是[更新开发环境](../../README.md)菜单的内部入口。直接调用已启用的发布副本会触发真实升级。
 
 ## 一、<span id="launch">调用条件</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

@@ -273,8 +273,8 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $script:Assertions = 0
 $root = Split-Path -Parent ${script:JobsLayoutSelectionPanelTestsRoot}
-$installer = Import-Module (Join-Path $root 'Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
-Import-Module (Join-Path $root 'Scripts/Catalog.psm1') -Force -DisableNameChecking
+$installer = Import-Module (Join-Path $root '管理面板/Scripts/Installer.psm1') -PassThru -Force -DisableNameChecking
+Import-Module (Join-Path $root '管理面板/Scripts/Catalog.psm1') -Force -DisableNameChecking
 
 function Assert-Selection {
     param([bool]$Condition, [string]$Message)
@@ -431,10 +431,155 @@ Assert-Selection $lifecycleChecks.Empty '没有操作计划时停止计时且不
 Assert-Selection $lifecycleChecks.StopsOnlyActive '安装结束只停止安装时钟，不修改卸载时钟'
 Assert-Selection $lifecycleChecks.IndependentUninstall '卸载单独重置与停止自己的时钟，不覆盖已冻结的安装时长'
 
+# 用真实按钮事件、计划和输出泵完成逻辑核对卸载及清理。假进程只报告退出和排空状态。
+$paired = & $installer {
+    function Add-JobsManagementLog { param($State, $Text, $Level) [void]$State.Logs.Add($Text) }
+    function Get-JobsManagementRouteInstalled { param($Packages, $DeploymentMode) return $Packages }
+    function Invoke-PairFixture([string]$first, [int]$exitCode, [bool]$stillInstalled) {
+        $pump = [pscustomobject]@{
+            Process = [pscustomobject]@{ HasExited = $true; ExitCode = $exitCode }
+            Drained = $false; Lines = [pscustomobject]@{IsEmpty = $true}; Disposed = $false
+        }
+        $pump | Add-Member ScriptMethod Take { return $null }
+        $pump | Add-Member ScriptMethod Dispose { $this.Disposed = $true }
+        $timer = [pscustomobject]@{}
+        $timer | Add-Member ScriptMethod Stop {}
+        $state = [pscustomobject]@{
+            Mode = 'Manage'; Operation = $first; Preview = $false; Running = $true; Started = $true
+            FollowUp = $null; Installed = @('alpha'); Packages = @(); Checks = @(); PreferenceUpdating = $false
+            DeploymentMode = 'installed'; DeploymentLocked = $false; RouteBox = [pscustomobject]@{ Enabled = $false }
+            OperationBox = [pscustomobject]@{ SelectedIndex = 0; Enabled = $false }
+            CleanupButton = [pscustomobject]@{ Enabled = $false }; ConfirmButton = [pscustomobject]@{ Enabled = $false; Text = '' }
+            SelectAllButton = [pscustomobject]@{ Enabled = $false }; ClearButton = [pscustomobject]@{ Enabled = $false }
+            Progress = [pscustomobject]@{ Style = ''; Value = 0; Maximum = 1 }; FeatureStates = @{alpha='Succeeded'}
+            Form = [pscustomobject]@{CancelButton=$null}; CancelButton = [pscustomobject]@{ Enabled = $false; Text = '' }
+            StatusSource = ''; StatusLabel = [pscustomobject]@{ Text = '' }; Language = 'zh-Hans'
+            Pump = $pump; Timer = $timer; LogPath = 'fixture.log'; RequestPath = $null
+            RunClocks = @{ Uninstall = (New-Object Diagnostics.Stopwatch); Cleanup = (New-Object Diagnostics.Stopwatch) }
+            Logs = (New-Object 'Collections.Generic.List[string]'); Refresh = {}; Calls = 0; Submitted = ''
+            BuildPlan = { param($choice)
+                $state.Calls++
+                $state.Submitted = $choice.Mode + '/' + ($choice.Features -join ',')
+                @()
+            }
+        }
+        if ($first -eq 'Uninstall') { $state.OperationBox.SelectedIndex = 1 }
+        if ($stillInstalled) { $state.Packages = @('alpha') }
+        $state.RunClocks[$first].Start()
+        $choice = [pscustomobject]@{ Features = @('alpha'); Mode = $first; DeploymentMode = 'installed' }
+        if ($first -eq 'Cleanup') { $choice.Features += 'not-installed' }
+        $state.FollowUp = New-JobsPanelFollowUp $state $choice
+        $choice.Features[0] = 'changed-after-launch'
+        Update-JobsPanelFollowUp $state
+        $requestFollowUp = ${function:Request-JobsPanelFollowUp}
+        $constructor = ${function:New-JobsFeatureSelectionForm}.Ast
+        $handlers = @($constructor.FindAll({ param($n)
+            $n -is [Management.Automation.Language.InvokeMemberExpressionAst] -and
+            $n.Member.Value -eq 'Add_Click' -and $n.Expression.Extent.Text -in @('$buttons[2]', '$cleanupButton')
+        }, $true))
+        $clicks = @{}
+        foreach ($item in $handlers) {
+            $clicks[$item.Expression.Extent.Text] = . ([scriptblock]::Create($item.Arguments[0].Extent.Text))
+        }
+        $enabled = $state.CleanupButton.Enabled -and -not $state.ConfirmButton.Enabled
+        $click = $clicks['$cleanupButton']
+        if ($first -eq 'Cleanup') {
+            $click = $clicks['$buttons[2]']
+            & $click
+            $blocked = -not $state.FollowUp.Submitted -and -not $state.ConfirmButton.Enabled
+            $state.OperationBox.SelectedIndex = 1
+            Set-JobsPanelOperation $state Uninstall
+            $enabled = $blocked -and $state.ConfirmButton.Enabled -and $state.Operation -eq 'Cleanup'
+        }
+        & $click
+        & $click
+        $queued = $state.FollowUp.Submitted -and $state.Logs.Count -eq 1 -and $state.StatusLabel.Text.Contains('等待中') -and
+            -not $state.CleanupButton.Enabled -and -not $state.ConfirmButton.Enabled
+        Read-JobsManagementOutput $state
+        $waiting = $state.Running -and $state.Calls -eq 0 -and $state.RunClocks[$first].IsRunning
+        $pump.Drained = $true
+        Read-JobsManagementOutput $state
+        [pscustomobject]@{
+            Enabled = $enabled; Queued = $queued; Waiting = $waiting; Calls = $state.Calls; Submitted = $state.Submitted
+            Canceled = $state.Logs[-1].Contains('未执行')
+            Released = $pump.Disposed -and -not $state.Running -and -not $state.RunClocks[$first].IsRunning -and
+                $state.OperationBox.Enabled -and $state.SelectAllButton.Enabled -and $state.ClearButton.Enabled
+        }
+    }
+    Invoke-PairFixture Uninstall 0 $false
+    Invoke-PairFixture Cleanup 0 $true
+    Invoke-PairFixture Uninstall 1 $true
+    Invoke-PairFixture Cleanup 0 $false
+}
+foreach ($pair in $paired) {
+    Assert-Selection $pair.Enabled '只开放另一个操作，清理期间不能安装，切换下拉不抢占进度'
+    Assert-Selection $pair.Queued '重复点击只排一次，两个按钮立即禁用并显示等待状态'
+    Assert-Selection $pair.Waiting '进程退出且输出尚未排空时不启动下一项'
+    Assert-Selection $pair.Released '计时、输出泵和选择控件在任务结束后恢复'
+}
+Assert-Selection ($paired[0].Calls -eq 1 -and $paired[0].Submitted -eq 'Cleanup/alpha') '卸载后按原提交项清理，保留已卸载目标'
+Assert-Selection ($paired[1].Calls -eq 1 -and $paired[1].Submitted -eq 'Uninstall/alpha') '清理后仅卸载原选择中的已安装项'
+Assert-Selection ($paired[2].Calls -eq 0 -and $paired[2].Canceled) '卸载失败时保留现场并明确未执行清理'
+Assert-Selection ($paired[3].Calls -eq 0 -and $paired[3].Canceled) '重新核验安装状态，目标已变化时不执行卸载'
+
+# 总面板、独立包及部分卸载视图共用顺序，仅接受本组可见的动作。
+$orderPath = Join-Path ([IO.Path]::GetTempPath()) ('panel-order-' + [guid]::NewGuid().ToString('N') + '.txt')
+try {
+    $orderChecks = & $installer {
+        param($Path)
+        $rows = @(
+            [pscustomobject]@{ Tag='run'; Checked=$true; Top=0; Height=20; Bottom=20 }
+            [pscustomobject]@{ Tag='package'; Checked=$false; Top=20; Height=20; Bottom=40 }
+            [pscustomobject]@{ Tag='codegen'; Checked=$false; Top=40; Height=20; Bottom=60 }
+        )
+        $group = [pscustomobject]@{ Checks=$rows; OrderPath=$Path; OrderPrefix='flutter-'; LanguageOrder=$false; Editing=$true }
+        Move-JobsLanguageRow $group 'run' -1
+        Move-JobsLanguageRow $group 'codegen' 3
+        $bounds = $group.Checks.Tag -join ','
+        Move-JobsLanguageRow $group 'package' 0
+        $up = $group.Checks.Tag -join ','
+        Move-JobsLanguageRow $group 'run' 2
+        $down = $group.Checks.Tag -join ','
+        $drop = Get-JobsLanguageInsertion $group 'codegen' 80
+        Move-JobsLanguageRow $group 'codegen' $drop.Index
+        Save-JobsPanelRowOrder $group
+        $all = @(Read-JobsPanelRowOrder $Path)
+        $features = @('flutter-run','flutter-package','flutter-codegen' | ForEach-Object { [pscustomobject]@{ Tag=$_ } })
+        $main = @(Get-JobsOrderedPanelChecks $features '' $all)
+        $group.OrderPrefix = ''
+        $group.Checks = @([pscustomobject]@{ Tag='frontend-rn-run' }, [pscustomobject]@{ Tag='frontend-rn-clean' })
+        Save-JobsPanelRowOrder $group
+        $group.Checks = @($features[2], $features[1])
+        Save-JobsPanelRowOrder $group
+        $merged = @(Read-JobsPanelRowOrder $Path)
+        $defaults = @('permanent-delete','open-terminal','open-readme','command-shortcut-create' | ForEach-Object { [pscustomobject]@{ Tag=$_ } })
+        Write-JobsPanelOrderFile $Path ("JobsPanelOrder-v1`nopen-terminal`nopen-terminal")
+        $corrupt = @(Read-JobsPanelRowOrder $Path)
+        Write-JobsPanelOrderFile $Path ("JobsPanelOrder-v1`nUPPERCASE")
+        $malformed = @(Read-JobsPanelRowOrder $Path)
+        [pscustomobject]@{
+            Bounds=$bounds; Up=$up; Down=$down; Main=$main.Tag -join ','
+            Merged=$merged -join ','; Selected=($rows | Where-Object { $_.Checked }).Tag
+            Fallback=(@(Get-JobsOrderedPanelChecks $defaults '' $corrupt).Tag -join ',')
+            Rejected=($corrupt.Count -eq 0 -and $malformed.Count -eq 0)
+        }
+    } $orderPath
+    Assert-Selection ($orderChecks.Bounds -ceq 'run,package,codegen') '只禁止首行上移和尾行下移'
+    Assert-Selection ($orderChecks.Up -ceq 'package,run,codegen' -and $orderChecks.Down -ceq 'package,codegen,run') '中间行均可双向移动'
+    Assert-Selection ($orderChecks.Main -ceq 'flutter-package,flutter-run,flutter-codegen' -and $orderChecks.Selected -ceq 'run') '移动和拖动不更改选择，独立包保存的顺序在总面板重载'
+    Assert-Selection ($orderChecks.Merged -ceq 'flutter-codegen,flutter-run,flutter-package,frontend-rn-run,frontend-rn-clean') '部分卸载视图保留隐藏项及其它组'
+    Assert-Selection ($orderChecks.Rejected -and $orderChecks.Fallback -ceq 'command-shortcut-create,open-readme,open-terminal,permanent-delete') '异常顺序回到固定默认值'
+} finally {
+    if ([IO.File]::Exists($orderPath)) { [IO.File]::Delete($orderPath) }
+}
+
 # 运行实际布局/操作函数，验证图标列独立于文本宽度，操作切换保留选择且不越过卸载边界。
 $columnChecks = & $installer {
     $parts = Split-JobsFeatureLabel '⚙️ Flutter 自动化生产代码'
     $plain = Split-JobsFeatureLabel '没有图标的功能'
+    $joined = Split-JobsFeatureLabel '👩‍💻 打开工程'
+    $standalone = Get-JobsFeatureIconKind -Id 'run'
+    $bundled = Get-JobsFeatureIconKind -Id 'flutter-run'
     $checks = @([pscustomobject]@{Tag='alpha';Checked=$true;Enabled=$true},[pscustomobject]@{Tag='gamma';Checked=$true;Enabled=$true})
     $state = [pscustomobject]@{Operation='Install';Preview=$false;Language='zh-Hans';Installed=@('alpha');Checks=$checks;ConfirmButton=[pscustomobject]@{Text=''}}
     Set-JobsPanelOperation $state Uninstall
@@ -443,10 +588,12 @@ $columnChecks = & $installer {
     $checks[0].Checked = $false
     $empty = @(Get-JobsPanelActiveSelection $state).Count -eq 0
     Set-JobsPanelOperation $state Install
-    [pscustomobject]@{ Parts=$parts; Plain=$plain; Retained=$retained; Uninstall=$uninstall; Empty=$empty; Restored=($checks[1].Checked-and$checks[1].Enabled-and-not$checks[0].Checked); Columns=@(foreach($scale in @(1.0,1.25,1.5,2.0)){Get-JobsFeatureRowColumns -Left ([int](8*$scale)) -Width ([int](360*$scale)) -Scale $scale}) }
+    [pscustomobject]@{ Parts=$parts; Plain=$plain; Joined=$joined; Standalone=$standalone; Bundled=$bundled; Retained=$retained; Uninstall=$uninstall; Empty=$empty; Restored=($checks[1].Checked-and$checks[1].Enabled-and-not$checks[0].Checked); Columns=@(foreach($scale in @(1.0,1.25,1.5,2.0)){Get-JobsFeatureRowColumns -Left ([int](8*$scale)) -Width ([int](360*$scale)) -Scale $scale}) }
 }
 Assert-Selection ($columnChecks.Parts.Icon-ceq'⚙️'-and$columnChecks.Parts.Title-ceq'Flutter 自动化生产代码') '图标字素与文字独立，保留VS16样式'
 Assert-Selection ($columnChecks.Plain.Icon-ceq''-and$columnChecks.Plain.Title-ceq'没有图标的功能') '没有图标时保留原文，不制造占位素材'
+Assert-Selection ($columnChecks.Joined.Icon -ceq '👩‍💻' -and $columnChecks.Joined.Title -ceq '打开工程') '组合图标完整拆分，连接符不残留在标题中'
+Assert-Selection ($columnChecks.Bundled -and $columnChecks.Bundled -ine 'Default' -and $columnChecks.Standalone -ceq $columnChecks.Bundled) 'Flutter 独立包和总面板的运行入口使用同一专用图标'
 Assert-Selection $columnChecks.Retained '切换卸载保留所有勾选，只禁用未安装项'
 Assert-Selection (($columnChecks.Uninstall-join',')-ceq'alpha') '未安装但保留勾选的功能不会进入卸载计划'
 Assert-Selection $columnChecks.Empty '只有禁用项被勾选时没有可执行目标'
@@ -459,7 +606,7 @@ Assert-Selection ((Get-JobsPanelText '自定义Explorer右键菜单' en)-ceq'Cus
 $selectionCallbacks = & $installer {
     $state = [pscustomobject]@{
         Checks = @([pscustomobject]@{Tag='alpha';Checked=$true;Enabled=$true},[pscustomobject]@{Tag='gamma';Checked=$true;Enabled=$true})
-        Running=$false; Started=$false; Mode='Manage'; Preview=$false; Language='zh-Hans'
+        Running=$false; Started=$false; BatchSelecting=$false; Mode='Manage'; Preview=$false; Language='zh-Hans'
         Operation='Install'; Installed=@('alpha'); Groups=@(); PreferenceUpdating=$false
         ConfirmButton=[pscustomobject]@{Enabled=$false;Text=''}; CleanupButton=[pscustomobject]@{Enabled=$false}
         AutoCleanup=[pscustomobject]@{Enabled=$false}; Form=[pscustomobject]@{AcceptButton=$null}
@@ -776,6 +923,8 @@ if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
                 $row = $State.FeatureRows[[string]$check.Tag]
                 Assert-SelectionTextFits $row.Title ($Context + ' 功能标题')
                 Assert-SelectionTextFits $row.Icon ($Context + ' 功能图标') -SingleLine
+                $expectedKind = & $installer { param($Id) Get-JobsFeatureIconKind -Id $Id } $check.Tag
+                Assert-Selection ($row.Icon -is [JobsExtensionPanel.FeatureIcon] -and $expectedKind -and $row.Icon.Kind -ceq $expectedKind) ($Context + ' 图标按功能 ID 绑定 ' + $check.Tag)
                 Assert-Selection ($check.Right -le $row.Icon.Left -and $row.Icon.Right -lt $row.Title.Left) ($Context + ' 复选框、图标和文字分别对齐不重叠')
                 $featureStatus = $State.FeatureLabels[[string]$check.Tag]
                 Assert-SelectionTextFits $featureStatus ($Context + ' 逐项状态')
@@ -918,8 +1067,8 @@ if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
             Assert-Selection (-not $state.CopySelectionItem.Enabled -and -not $state.SelectLogItem.Enabled) '空日志菜单禁用复制与全选'
         } finally { $state.LogView.Text = $savedLog }
 
-        Assert-Selection (-not $state.Form.AutoScroll -and $state.ContentPanel.AutoScroll -and -not $state.Form.MaximizeBox) '只滚动分组内容，操作区固定可见'
-        Assert-Selection ($state.Form.FormBorderStyle -in @([Windows.Forms.FormBorderStyle]::FixedDialog, [Windows.Forms.FormBorderStyle]::FixedSingle)) '窗口按内容定尺寸并保持固定边框'
+        Assert-Selection (-not $state.Form.AutoScroll -and $state.ContentPanel.AutoScroll -and $state.Form.MaximizeBox -and $state.Form.MinimizeBox) '窗口可缩放，只滚动分组内容，操作区固定可见'
+        Assert-Selection ($state.Form.FormBorderStyle -eq [Windows.Forms.FormBorderStyle]::Sizable -and $state.Form.MinimumSize.Height -gt 0) '缩放窗口有保留底栏和日志的最小尺寸'
         for ($i = 0; $i -lt $packages.Count; $i++) {
             $row = $state.FeatureRows[[string]$state.Checks[$i].Tag]
             $parts = & $installer { param($Text) Split-JobsFeatureLabel $Text } $packages[$i].Label

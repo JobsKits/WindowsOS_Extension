@@ -5,6 +5,7 @@
 #define JOBS_FRONTEND_MENU_H
 
 #include "FrontendProject.h"
+#include "PanelRowOrder.h"
 #include <array>
 #include <string>
 
@@ -76,10 +77,16 @@ struct VisibleMenuActions {
     size_t count = 0;
 };
 
-inline VisibleMenuActions VisibleActions(const MenuSelection& selected, size_t group) {
+inline VisibleMenuActions VisibleActions(const MenuSelection& selected, size_t group, const JobsPanelOrder::Order& order = {}) {
     VisibleMenuActions visible;
     for (size_t index = 0; index < MenuActions.size(); ++index) {
         if (selected[group][index]) visible.indices[visible.count++] = index;
+    }
+    if (!order.empty() && visible.count > 1) {
+        const auto prefix = std::string("frontend-") + Categories[group].id + "-";
+        std::stable_sort(visible.indices.begin(), visible.indices.begin() + visible.count, [&](size_t a, size_t b) {
+            return JobsPanelOrder::Rank(order, prefix + MenuActions[a].id) < JobsPanelOrder::Rank(order, prefix + MenuActions[b].id);
+        });
     }
     return visible;
 }

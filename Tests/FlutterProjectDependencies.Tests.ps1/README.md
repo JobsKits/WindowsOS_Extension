@@ -19,7 +19,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-FlutterProjectDependencies.Tests.ps1 | 分层依赖、取消与真实解析门禁隔离回归。覆盖初始输入结束时取消、主变体与测试配置过滤、严格下载检查，以及一键配置和独立原生组合构建的边界。
+> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本包保存真正脚本 [FlutterProjectDependencies.Tests.ps1](./FlutterProjectDependencies.Tests.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
@@ -37,6 +37,8 @@ FlutterProjectDependencies.Tests.ps1 | 分层依赖、取消与真实解析门�
 - 原业务可能涉及的文件、进程、网络或菜单副作用，以首屏说明、计划与原确认门禁为准；查询参数不等于授权执行安装、构建、下载、清理或卸载。
 
 ## 三、<span id="verification">验证范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+FlutterProjectDependencies.Tests.ps1 | 分层依赖、取消与真实解析门禁隔离回归。验证根目录 `pubspec.lock` 在 SDK 检查前完成选择，覆盖回车保留、非空删除、子包保留、链接、确认期间新增和输入结束。另覆盖初始输入结束时取消、主变体与测试配置过滤、严格下载检查，以及一键配置和独立原生组合构建的边界。使用临时多包工程验证两个入口的目录范围、工作区去重、链接与供应商排除、预览只读、逐包升级后拉取、失败继续与取消停止。模拟 `pub-get` 终端检查蓝色路径、绿色版本 JSON 与 Dart 版本行、黄色执行步骤、红色失败汇总、禁色输出、纯文本日志和双流恢复。即使工具先输出完成文字，失败仍按原错误传播。
 
 源路径包装、原参数声明、双布局寻址与语法在本机隔离目录核对；34 个功能包的只读发布构造前后文件清单一致。该结果不代表 Windows 原生 CMD／VBS、GUI、注册表、UAC、真实 SDK 下载、构建、安装或卸载已验收。修改后的脚本尚未替换用户已安装资源。
 

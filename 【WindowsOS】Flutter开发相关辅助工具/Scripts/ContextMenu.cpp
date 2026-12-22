@@ -166,7 +166,7 @@ public:
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE QueryContextMenu(HMENU menu, UINT position, UINT first, UINT last, UINT flags) override {
-        if ((flags & CMF_DEFAULTONLY) || first > last || last - first + 1 < JobsFlutterTools::Count || (!IsProject(target) && !IsDartTarget(target))) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
+        if ((flags & CMF_DEFAULTONLY) || first > last || (!IsProject(target) && !IsDartTarget(target))) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         JobsFlutterTools::Selection selected;
         if (!ReadSelection(selected)) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         if (IsDartTarget(target)) {
@@ -175,6 +175,9 @@ public:
             if (!InsertMenuW(menu, position, MF_BYPOSITION | MF_STRING, first + run, L"▶️ 从终端运行 Flutter Demo")) return E_FAIL;
             return MAKE_HRESULT(SEVERITY_SUCCESS, 0, run + 1);
         }
+        const auto order = JobsPanelOrder::Load();
+        const unsigned commandCount = (selected[JobsFlutterTools::MaintenanceIndex] || selected[JobsFlutterTools::CleanIndex]) ? JobsFlutterTools::CommandCount : JobsFlutterTools::Count;
+        if (last - first < commandCount - 1) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         std::array<HMENU, JobsFlutterTools::GroupCount> groups{};
         std::array<bool, JobsFlutterTools::GroupCount> attached{};
         const auto cleanup = [&]() {
@@ -188,14 +191,15 @@ public:
             if (!group) { cleanup(); return E_OUTOFMEMORY; }
         }
         for (unsigned group = 1; group < JobsFlutterTools::GroupCount; ++group) {
-            for (const auto index : JobsFlutterTools::SelectedGroupEntries(group, selected)) {
-                if (!AppendMenuW(groups[group], MF_STRING, first + index, JobsFlutterTools::Entries[index].label)) {
+            for (const auto index : JobsFlutterTools::SelectedGroupEntries(group, selected, order)) {
+                const auto* entry = JobsFlutterTools::CommandEntry(index);
+                if (!entry || !AppendMenuW(groups[group], MF_STRING, first + index, entry->label)) {
                     cleanup(); return E_FAIL;
                 }
             }
         }
         const HMENU development = groups[JobsFlutterTools::Development];
-        for (const auto& node : JobsFlutterTools::DevelopmentLayout(selected)) {
+        for (const auto& node : JobsFlutterTools::DevelopmentLayout(selected, order)) {
             if (node.group) {
                 if (!AppendMenuW(development, MF_POPUP, reinterpret_cast<UINT_PTR>(groups[node.value]), JobsFlutterTools::GroupLabel(node.value))) {
                     cleanup(); return E_FAIL;
@@ -224,14 +228,17 @@ public:
                 cleanup(); return E_FAIL;
             }
         } else { DestroyMenu(repairs); }
-        return MAKE_HRESULT(SEVERITY_SUCCESS, 0, JobsFlutterTools::Count);
+        return MAKE_HRESULT(SEVERITY_SUCCESS, 0, commandCount);
     }
 
     HRESULT STDMETHODCALLTYPE InvokeCommand(CMINVOKECOMMANDINFO* info) override {
-        if (!info || HIWORD(info->lpVerb) || LOWORD(info->lpVerb) >= JobsFlutterTools::Count || (!IsProject(target) && !IsDartTarget(target))) return E_INVALIDARG;
+        if (!info || HIWORD(info->lpVerb) || (!IsProject(target) && !IsDartTarget(target))) return E_INVALIDARG;
         JobsFlutterTools::Selection selected;
         std::wstring folder;
-        const unsigned index = LOWORD(info->lpVerb);
+        const unsigned commandIndex = LOWORD(info->lpVerb);
+        const auto* entry = JobsFlutterTools::CommandEntry(commandIndex);
+        const unsigned index = JobsFlutterTools::InstallationIndex(commandIndex);
+        if (!entry || index >= JobsFlutterTools::Count) return E_INVALIDARG;
         if (IsDartTarget(target) && index != JobsFlutterTools::ActionIndex(L"run")) return E_ACCESSDENIED;
         if (!ReadSelection(selected, &folder) || !selected[index]) return E_ACCESSDENIED;
         if (!JobsFlutterTools::IsActionAvailable(index, IsHarmonyProject(target))) {
@@ -244,7 +251,7 @@ public:
         wchar_t system[32768];
         if (!GetSystemDirectoryW(system, 32768)) return E_FAIL;
         const std::wstring powershell = std::wstring(system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-        std::wstring command = Quote(powershell) + L" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File " + Quote(script) + L" -Target " + Quote(target) + L" -Action " + Quote(JobsFlutterTools::Entries[LOWORD(info->lpVerb)].action);
+        std::wstring command = Quote(powershell) + L" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File " + Quote(script) + L" -Target " + Quote(target) + L" -Action " + Quote(entry->action);
         STARTUPINFOW startup = {};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION process = {};

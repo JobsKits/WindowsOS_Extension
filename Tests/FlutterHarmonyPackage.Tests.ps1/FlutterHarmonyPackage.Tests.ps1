@@ -379,6 +379,22 @@ try {
     Remove-HarmonyFixtureDirectoryLink $buildLink
     Assert-Harmony (-not [IO.Directory]::Exists($buildLink) -and [IO.File]::ReadAllText((Join-Path $external 'ohos/external.hap')) -ceq 'external only' -and [IO.File]::ReadAllText((Join-Path $external 'build/default/outputs/default/external.hap')) -ceq 'external only') '删除 build 链接不触及外部目录及两处产物'
 
+    $android = & $worker {
+        param($Path)
+        function Wait-JobsPackagerIntro { return $true }
+        function Select-JobsFzfItems {
+            param($Title, $Items, [switch]$Child, [switch]$ConfirmWithSpace, $State)
+            if ($Child -and $Title -ceq '选择构建产物' -and ($Items -join ',') -ceq 'APK,AAB,APK + AAB') {
+                return @{ Action='selected'; Items=@('APK + AAB') }
+            }
+            if ($Child -and $ConfirmWithSpace) { return @{ Action='selected'; Items=@($Items[0]) } }
+            throw 'Android 快捷入口错误展示平台选择或遗漏空格确认'
+        }
+        function Invoke-JobsPackagerBuild { param($Project,$Type) [pscustomobject]@{ Project=$Project; Type=$Type } }
+        Invoke-JobsFlutterPackageAction -Target $Path -AndroidOnly
+    } $project
+    Assert-Harmony ($android.Type -ceq 'all' -and $android.Project -ceq $project) 'Android 快捷入口跳过平台选择，确认后传递 APK 和 AAB 到构建内核'
+
     # 运行真实聚合调度，只替换临时包中的最终构建 worker，验证无需全局 SDK/兄弟包。
     $dispatch = Join-Path $temporary 'Dispatch'
     $scripts = Join-Path $dispatch 'Scripts'
@@ -391,11 +407,18 @@ function Invoke-JobsFlutterHarmonyAction {
     param($Target)
     [IO.File]::WriteAllText((Join-Path $Target 'dispatched.txt'), $Target)
 }
-Export-ModuleMember -Function Invoke-JobsFlutterHarmonyAction
+function Invoke-JobsFlutterPackageAction {
+    param($Target, [switch]$AndroidOnly)
+    if (-not $AndroidOnly) { throw '没有启用 Android 专用选择' }
+    [IO.File]::WriteAllText((Join-Path $Target 'android.txt'), $Target)
+}
+Export-ModuleMember -Function Invoke-JobsFlutterHarmonyAction,Invoke-JobsFlutterPackageAction
 '@
     [IO.File]::WriteAllText((Join-Path $packageScripts 'Action.psm1'), $stub)
     $router = Import-Module (Join-Path $scripts 'Action.psm1') -PassThru -DisableNameChecking -Force
     & $router { param($Path) Invoke-JobsFeature -Target $Path -Action 'build-harmony' } $project
+    & $router { param($Path) Invoke-JobsFeature -Target $Path -Action 'package-android' } $project
+    Assert-Harmony ([IO.File]::ReadAllText((Join-Path $project 'android.txt')) -ceq $project) '聚合 package-android 精确传递当前项目和 AndroidOnly'
     Assert-Harmony ([IO.File]::ReadAllText((Join-Path $project 'dispatched.txt')) -ceq $project) '聚合 build-harmony 正确传递精确工程，直接进入同包双产物 worker'
 } finally {
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }

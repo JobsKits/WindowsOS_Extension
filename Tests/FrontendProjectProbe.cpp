@@ -104,6 +104,9 @@ int main() {
     assert(visible.count == 2 && visible.indices[0] == 1 && visible.indices[1] == 9);
     assert(JobsFrontend::VisibleActions(selected, JobsFrontend::CategoryIndex(Kind::Android)).count == 0);
     const auto rn = JobsFrontend::CategoryIndex(Kind::RN);
+    const auto order = JobsPanelOrder::Parse("JobsPanelOrder-v1\nfrontend-rn-clean\nfrontend-rn-setup\nfrontend-rn-run");
+    const auto reordered = JobsFrontend::VisibleActions(selected, rn, order);
+    assert(reordered.count == 2 && reordered.indices[0] == 9 && reordered.indices[1] == 1);
     assert(JobsFrontend::ParseMenuState(header + "rn-project-setup", release, selected));
     const auto setupOnly = JobsFrontend::VisibleActions(selected, rn);
     assert(setupOnly.count == 1);

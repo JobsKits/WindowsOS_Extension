@@ -25,7 +25,7 @@ try {
             return ConvertTo-Json -InputObject @($script:Installed) -Compress
         }
         function script:Select-JobsHarmonyChoice {
-            param($Title,$Choices)
+            param($Title,$Choices,[switch]$Child)
             $script:Selections++
             if ($script:CancelSelection) { throw (New-Object OperationCanceledException 'fixture image selection cancelled') }
             return $Choices[0]
@@ -87,7 +87,7 @@ try {
     $retried = @(& $module { param($Bin) Install-JobsHarmonyImage $Bin } $emulator)
     $retryCalls = @(& $module { $script:Calls.ToArray() })
     Assert-Image ($retried.Count -eq 1 -and @($retryCalls | Where-Object { $_ -like '-install|*' }).Count -eq 3 -and (& $module { $script:Waits }) -eq 2) '两次瞬时获取失败后自动重试，成功复检才返回镜像'
-    Assert-Image (@($retryCalls | Where-Object { $_ -ceq '-license|accept' }).Count -eq 1 -and (& $module { $script:Selections }) -eq 1 -and (& $module { $script:Reads }) -eq 1) '获取重试不重复选择镜像或接受许可'
+    Assert-Image (@($retryCalls | Where-Object { $_ -ceq '-license|accept' }).Count -eq 1 -and (& $module { $script:Selections }) -eq 2 -and (& $module { $script:Reads }) -eq 1) '获取重试不重复选择镜像或接受许可'
     foreach ($failure in @('cancel-download','cancel-license','license','install','no-image')) {
         & $module { param($Mode)
             Reset-ImageFixture

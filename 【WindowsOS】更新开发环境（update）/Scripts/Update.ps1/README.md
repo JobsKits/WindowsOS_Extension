@@ -20,6 +20,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：28（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 从 [**Windows**](https://www.microsoft.com/windows) 桌面空白处右键选择「🔄 更新开发环境（update）」后，[Update.ps1](./Update.ps1) 自动检查已安装的开发工具。每个工具单独升级并复查版本，某项失败后继续处理其它项。安装和卸载菜单见[模块说明](../../README.md)。
 
 ## 一、<span id="entry">入口与影响</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

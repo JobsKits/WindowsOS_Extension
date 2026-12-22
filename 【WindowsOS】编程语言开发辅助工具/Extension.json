@@ -1,0 +1,15 @@
+{
+  "Id": "language-tools",
+  "Name": "JobsLanguageTools",
+  "Label": "🧰 编程语言开发辅助工具",
+  "Description": "仅在匹配的项目根目录显示已启用的动作，执行前检查所需工具。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "Invoke.ps1",
+    "Manage.ps1",
+    "SelectionPanel.psm1",
+    "ManagementWorker.ps1"
+  ]
+}

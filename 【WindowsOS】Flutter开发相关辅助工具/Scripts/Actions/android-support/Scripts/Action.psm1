@@ -207,18 +207,114 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
-function Read-JobsAndroidChoice {
-    param([string]$Prompt, [object[]]$Items)
-    if ($Items.Count -eq 0) { throw '没有可供选择的项目。' }
-    for ($index = 0; $index -lt $Items.Count; $index++) { Write-Host ('  {0}. {1}' -f ($index + 1), $Items[$index]) }
-    while ($true) {
-        $answer = Read-JobsAndroidInput ($Prompt + '（回车第 1 项，q 取消）')
-        if ($answer -eq 'q') { throw '已取消。' }
-        if ($answer.Length -eq 0) { return $Items[0] }
-        $number = 0
-        if ([int]::TryParse($answer, [ref]$number) -and $number -ge 1 -and $number -le $Items.Count) { return $Items[$number - 1] }
-        Write-Host '请输入列表编号。' -ForegroundColor Yellow
+# 仅清理本次启动的 fzf；探针有单次上限，交互沿原终端运行，不改父进程环境。
+function Invoke-JobsAndroidFzfProcess {
+    param([string]$Executable, [string[]]$NativeArguments, [string[]]$InputLines = @(), [switch]$Probe)
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = $Executable
+    $start.Arguments = (@($NativeArguments | ForEach-Object { Quote-JobsArgument -Value $_ }) -join ' ')
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $false
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = [bool]$Probe
+    $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    if ($Probe) { $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false) }
+    foreach ($key in @('FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE', 'FZF_DEFAULT_COMMAND')) { [void]$start.EnvironmentVariables.Remove($key) }
+    $process = New-Object Diagnostics.Process
+    $process.StartInfo = $start
+    try {
+        [void]$process.Start()
+        $outputTask = $process.StandardOutput.ReadToEndAsync()
+        $errorTask = if ($Probe) { $process.StandardError.ReadToEndAsync() } else { $null }
+        $inputWriter = New-Object IO.StreamWriter($process.StandardInput.BaseStream, (New-Object Text.UTF8Encoding($false)))
+        $inputWriter.NewLine = "`n"
+        try { foreach ($line in $InputLines) { $inputWriter.WriteLine($line) } } finally { $inputWriter.Dispose() }
+        if ($Probe) {
+            if (-not $process.WaitForExit(10000)) {
+                $process.Kill(); $process.WaitForExit()
+                return [pscustomobject]@{ Code = 124; Lines = @(); Error = 'fzf 健康探针超时（10 秒）。' }
+            }
+        } else { $process.WaitForExit() }
+        $output = $outputTask.GetAwaiter().GetResult()
+        $errorText = if ($errorTask) { $errorTask.GetAwaiter().GetResult() } else { '' }
+        $lines = @()
+        if ($output.Length -gt 0) { $lines = @($output.Replace("`r`n", "`n").TrimEnd([char]10) -split "`n") }
+        return [pscustomobject]@{ Code = $process.ExitCode; Lines = $lines; Error = $errorText }
+    } finally {
+        try { if ($process.Id -gt 0 -and -not $process.HasExited) { $process.Kill(); $process.WaitForExit() } } catch { }
+        $process.Dispose()
     }
+}
+# 检验真实路径、版本及实际单选/复选面板选项；不打开界面或获取依赖。
+function Test-JobsAndroidFzfPath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path) -or -not [IO.File]::Exists($Path)) { return $false }
+    try {
+        $version = Invoke-JobsAndroidFzfProcess $Path @('--version') -Probe
+        if ($version.Code -ne 0) { return $false }
+        $marker = '__JOBS_FZF_HEALTH__'
+        $probe = Invoke-JobsAndroidFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left', '--bind=up:up,down:down,tab:down,shift-tab:up,load:pos(2)') @("P`t$marker") -Probe
+        return ($probe.Code -eq 0 -and $probe.Lines.Count -gt 0 -and $probe.Lines[-1] -ceq "P`t$marker")
+    } catch [Management.Automation.PipelineStoppedException] { throw } catch { return $false }
+}
+# 发现当前和常见用户级安装位置，不因别名或损坏路径误判已经就绪。
+function Find-JobsAndroidFzf {
+    $candidates = New-Object 'Collections.Generic.List[string]'
+    foreach ($name in @('fzf.exe', 'fzf')) {
+        $command = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($command) { $candidates.Add($command.Source) }
+    }
+    if ($env:LOCALAPPDATA) {
+        $candidates.Add((Join-Path $env:LOCALAPPDATA 'Microsoft/WinGet/Links/fzf.exe'))
+        $packages = Join-Path $env:LOCALAPPDATA 'Microsoft/WinGet/Packages'
+        if ([IO.Directory]::Exists($packages)) {
+            foreach ($directory in @(Get-ChildItem -LiteralPath $packages -Directory -Filter 'junegunn.fzf*' -ErrorAction SilentlyContinue)) {
+                foreach ($file in @(Get-ChildItem -LiteralPath $directory.FullName -File -Recurse -Filter 'fzf.exe' -ErrorAction SilentlyContinue)) { $candidates.Add($file.FullName) }
+            }
+        }
+    }
+    if ($env:USERPROFILE) { $candidates.Add((Join-Path $env:USERPROFILE 'scoop/shims/fzf.exe')) }
+    if ($env:ChocolateyInstall) { $candidates.Add((Join-Path $env:ChocolateyInstall 'bin/fzf.exe')) }
+    foreach ($candidate in @($candidates | Select-Object -Unique)) { if (Test-JobsAndroidFzfPath $candidate) { return $candidate } }
+    return $null
+}
+# 返回用空值传递，取消和选择器错误停止整次操作。
+function Read-JobsAndroidChoice {
+    param([string]$Prompt, [object[]]$Items, [switch]$Back)
+    if ($Items.Count -eq 0) { throw ('没有可选项。' + $Prompt) }
+    if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
+        throw '请选择交互终端启动模拟器。'
+    }
+    $fzf = Find-JobsAndroidFzf
+    if (-not $fzf) { throw 'fzf 未通过菜单选项检查。请使用 winget install --id junegunn.fzf 后再试。' }
+    $rows = New-Object 'Collections.Generic.List[string]'
+    $bindings = 'up:up,down:down,tab:down,shift-tab:up'
+    $header = '↑/↓ 或 Tab 选择，回车确认，Esc / Ctrl+C 取消'
+    if ($Back) {
+        $rows.Add("B`t← 返回上一层")
+        $bindings += ',load:pos(2)'
+        $header += '，← 返回上一层'
+    }
+    for ($index = 0; $index -lt $Items.Count; $index++) {
+        $rows.Add("D$index`t" + ([string]$Items[$index] -replace '[\x00-\x1f]', ' '))
+    }
+    $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..',
+        '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left',
+        ('--bind=' + $bindings), ('--prompt=' + $Prompt + ' > '), ('--header=' + $header))
+    $result = Invoke-JobsAndroidFzfProcess $fzf $arguments @($rows)
+    $lines = @($result.Lines)
+    $key = if ($lines.Count -ge 2) { $lines[1] } else { '' }
+    $record = if ($lines.Count -eq 3) { $lines[2] } else { '' }
+    if ($Back -and ($key -cmatch '^(?:(?:ctrl|alt|shift)-)*left$' -or $record -ceq "B`t← 返回上一层")) {
+        Clear-JobsAndroidPendingKeys
+        return $null
+    }
+    if ($result.Code -in @(1,130) -or $key) { throw [OperationCanceledException]::new('已取消。') }
+    if ($result.Code -ne 0 -or -not $rows.Contains($record) -or $record -cnotmatch '^D([0-9]+)\t') {
+        throw 'fzf 未返回本轮有效选项，已停止。'
+    }
+    return $Items[[int]$Matches[1]]
 }
 function Read-JobsAndroidInput {
     param([string]$Prompt)
@@ -229,17 +325,19 @@ function Read-JobsAndroidInput {
     return $answer
 }
 function Show-JobsAndroidIntro {
-    param([string]$Sdk)
+    param([string]$Sdk, [switch]$SkipPrompt)
     $introStyle = @{}
     if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
     Write-Host @introStyle ('Jobs Android 模拟器 · 来源：' + $PSScriptRoot)
     Write-Host @introStyle ('自动检查并补齐 Java 21、Android SDK、命令行工具、Emulator 与 ADB。下载失败会重试，Ctrl+C 停止。' + [Environment]::NewLine +
         'SDK 目标：' + $Sdk + [Environment]::NewLine + '缺失 Java 安装到当前用户目录：' + (Get-JobsAndroidJavaRoot) + [Environment]::NewLine +
-        '按选择下载系统镜像，SDK 许可由本人确认。保留已有 AVD 和健康工具，不改全局环境。')
-    do {
-        $introAnswer = Read-JobsAndroidInput '按回车继续，Ctrl+C 取消'
-        if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
-    } until ($introAnswer.Length -eq 0)
+        '依次选机型、系统和模拟器名，空回车用默认名。核对清单再创建，SDK 许可由本人确认。保留已有 AVD。')
+    if (-not $SkipPrompt) {
+        do {
+            $introAnswer = Read-JobsAndroidInput '按回车继续，Ctrl+C 取消'
+            if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
+        } until ($introAnswer.Length -eq 0)
+    }
 }
 function Get-JobsAndroidArchitecture {
     $architecture = $env:PROCESSOR_ARCHITEW6432
@@ -598,6 +696,38 @@ function Get-JobsAndroidAvdHome {
     if ($env:ANDROID_USER_HOME) { return Join-Path $env:ANDROID_USER_HOME 'avd' }
     return Join-Path ([Environment]::GetFolderPath('UserProfile')) '.android/avd'
 }
+function Clear-JobsAndroidPendingKeys {
+    if ([Console]::IsInputRedirected) { return }
+    $delay = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        if ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } else { Start-Sleep -Milliseconds 10 }
+    } while ($delay.ElapsedMilliseconds -lt 150)
+}
+# 原生控制台区分方向键、空回车和 EOF，部分输入不会混入名称。
+function Read-JobsAndroidNameInput {
+    param([string]$Prompt)
+    if ([Console]::IsInputRedirected) { return Read-JobsAndroidInput $Prompt }
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
+    $buffer = New-Object Text.StringBuilder
+    while ($true) {
+        $key = [Console]::ReadKey($true)
+        if ($key.Key -eq [ConsoleKey]::LeftArrow) {
+            [Console]::WriteLine()
+            Clear-JobsAndroidPendingKeys
+            return $null
+        }
+        if ($key.Key -eq [ConsoleKey]::Escape -or [int]$key.KeyChar -in @(3,4,26)) {
+            throw [OperationCanceledException]::new('已取消。')
+        }
+        if ($key.Key -eq [ConsoleKey]::Enter) { [Console]::WriteLine(); return $buffer.ToString() }
+        if ($key.Key -eq [ConsoleKey]::Backspace) {
+            if ($buffer.Length) { $buffer.Length--; [Console]::Write("`b `b") }
+        } elseif (-not [char]::IsControl($key.KeyChar)) {
+            [void]$buffer.Append($key.KeyChar)
+            [Console]::Write($key.KeyChar)
+        }
+    }
+}
 function New-JobsAndroidAvdName {
     param([string]$Device, [string]$Image, [string[]]$Existing, [string]$AvdHome)
     $api = 'API'
@@ -613,8 +743,8 @@ function Read-JobsAndroidAvdName {
     param([string]$Device, [string]$Image, [string[]]$Existing, [string]$AvdHome)
     $proposed = New-JobsAndroidAvdName $Device $Image $Existing $AvdHome
     while ($true) {
-        $name = Read-JobsAndroidInput ("模拟器名称（回车使用 $proposed 并创建，Ctrl+C 取消）")
-        if ($null -eq $name) { throw '输入已结束，未创建模拟器。' }
+        $name = Read-JobsAndroidNameInput ("模拟器名称（回车使用 $proposed，← 返回系统，Esc / Ctrl+C 取消）")
+        if ($null -eq $name) { return $null }
         if ($name.Length -eq 0) { $name = $proposed }
         if ($name -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\z' -or $name.EndsWith('.') -or $name -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') {
             Write-Warning 'AVD 名称须为 1–80 位英文字母、数字、下划线、点或连字符，首位为字母或数字，不能以点结尾或使用 Windows 保留名。'
@@ -682,12 +812,45 @@ function Test-JobsAndroidDesktop {
     if ([string]::IsNullOrWhiteSpace($desktop)) { return $false }
     return [string]::Equals([IO.Path]::GetFullPath($Target).TrimEnd('\', '/'), [IO.Path]::GetFullPath($desktop).TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase)
 }
+function Select-JobsAndroidConfiguration {
+    param([string[]]$Devices, [string[]]$Images, [string[]]$Existing, [bool]$Download)
+    $avdHome = Get-JobsAndroidAvdHome
+    $title = if ($Download) { '选择待安装稳定系统镜像' } else { '选择已安装系统镜像' }
+    $step = 'model'
+    while ($true) {
+        switch ($step) {
+            'model' {
+                $device = Read-JobsAndroidChoice '选择 Android 设备型号' $Devices -Back
+                if ($null -eq $device) { return $null }
+                $step = 'image'
+            }
+            'image' {
+                $image = Read-JobsAndroidChoice $title $Images -Back
+                $step = if ($null -eq $image) { 'model' } else { 'name' }
+            }
+            'name' {
+                $name = Read-JobsAndroidAvdName $device $image $Existing $avdHome
+                $step = if ($null -eq $name) { 'image' } else { 'confirm' }
+            }
+            'confirm' {
+                Write-Host "Android 模拟器创建清单`n机型：$device`n系统：$image`n模拟器名：$name" -ForegroundColor Green
+                Write-Host "仅新增并启动，保留已有 AVD。目录：$avdHome" -ForegroundColor Yellow
+                if ($Download) { Write-Host '确认后从 Google 官方源下载镜像，可能需要数 GB。SDK 许可由本人确认。' -ForegroundColor Yellow }
+                Write-Host '回车确认创建，← 返回命名，Esc / Ctrl+C 取消。' -ForegroundColor Yellow
+                $confirmation = Read-JobsAndroidChoice '确认创建并启动' @("创建并启动 $name") -Back
+                if ($null -eq $confirmation) { $step = 'name'; continue }
+                return [pscustomobject]@{ Device = $device; Image = $image; Name = $name; AvdHome = $avdHome }
+            }
+        }
+    }
+}
 function Invoke-JobsAndroidSimulatorAction {
-    param([string]$Target, [switch]$Create)
+    param([string]$Target, [switch]$Create, [switch]$RunAfterCreate, [switch]$IntroAccepted)
+    if ($RunAfterCreate -and (-not $Create -or -not $env:JOBS_FLUTTER_CREATED_DEVICE_FILE)) { throw '缺少 Flutter 模拟器创建上下文。' }
     if (-not (Test-JobsAndroidDesktop $Target)) { throw '此入口仅适用于系统桌面空白。' }
-    $abi = Get-JobsAndroidArchitecture
     $sdk = Get-JobsAndroidSdk
-    Show-JobsAndroidIntro $sdk
+    if (-not $IntroAccepted) { Show-JobsAndroidIntro $sdk }
+    $abi = Get-JobsAndroidArchitecture
     [void][IO.Directory]::CreateDirectory($sdk)
     $oldAndroidHome = $env:ANDROID_HOME
     $oldJavaHome = $env:JAVA_HOME
@@ -703,41 +866,55 @@ function Invoke-JobsAndroidSimulatorAction {
         $emulator = Join-Path $sdk 'emulator/emulator.exe'
         $acceleration = Invoke-JobsProcess -FilePath $emulator -Arguments @('-accel-check') -TimeoutSeconds 20
         if ($acceleration.ExitCode -ne 0) { throw ('硬件加速不可用，请按官方说明启用 WHPX / BIOS 虚拟化；不会自动修改系统：https://developer.android.com/studio/run/emulator-acceleration' + [Environment]::NewLine + $acceleration.StdOut + $acceleration.StdErr) }
-        $createAvd = [bool]$Create
         while ($true) {
             $list = Invoke-JobsProcess -FilePath $emulator -Arguments @('-list-avds') -TimeoutSeconds 20
             if ($list.ExitCode -ne 0) { throw '现有 AVD 清单读取失败。' }
             $existing = @($list.StdOut -split '\r?\n' | Where-Object { $_ -cmatch '^[a-zA-Z0-9_.-]+$' })
-            if ($createAvd) { break }
-            $name = Read-JobsAndroidChoice '选择已有 AVD' ($existing + @('刷新设备','新建模拟器…'))
-            if ($name -ceq '刷新设备') { continue }
-            $createAvd = $name -ceq '新建模拟器…'
-            break
-        }
-        if ($createAvd) {
+            if (-not $Create) {
+                $name = Read-JobsAndroidChoice '选择已有 AVD' ($existing + @('刷新设备','新建模拟器…')) -Back
+                if ($null -eq $name) { Show-JobsAndroidIntro $sdk; continue }
+                if ($name -ceq '刷新设备') { continue }
+                if ($name -cne '新建模拟器…') { break }
+            }
+            $devices = @(Get-JobsAndroidDevices (Invoke-JobsAndroidTool $java $tools 'avdmanager' @('list', 'device')))
             $listing = Invoke-JobsAndroidTool $java $tools 'sdkmanager' @(('--sdk_root=' + $sdk), '--list_installed')
             $images = @(Get-JobsAndroidImages $listing $abi)
-            if ($images.Count -eq 0) {
+            $download = $images.Count -eq 0
+            if ($download) {
                 Write-Host ('没有本机 ' + $abi + ' 镜像，自动查询 Google 官方稳定镜像清单。')
                 $listing = Invoke-JobsAndroidTool $java $tools 'sdkmanager' @(('--sdk_root=' + $sdk), '--list', '--channel=0')
                 $images = @(Get-JobsAndroidImages $listing $abi)
-                $image = Read-JobsAndroidChoice '选择待安装稳定系统镜像' $images
+            }
+            $configuration = Select-JobsAndroidConfiguration $devices $images $existing $download
+            if ($null -eq $configuration) {
+                if ($RunAfterCreate) {
+                    $navigation = [OperationCanceledException]::new('返回 Android 虚拟设备列表。')
+                    $navigation.Data['JobsPickerAction'] = 'back'
+                    throw $navigation
+                }
+                if ($Create) { Show-JobsAndroidIntro $sdk }
+                continue
+            }
+            $device = $configuration.Device
+            $image = $configuration.Image
+            $name = $configuration.Name
+            $avdHome = $configuration.AvdHome
+            if ($download) {
                 Write-Host ('自动安装选中的镜像：' + $image + '；目标：' + $sdk + '，可能下载数 GB。')
                 Invoke-JobsAndroidTool $java $tools 'sdkmanager' @(('--sdk_root=' + $sdk), '--licenses') -Interactive
                 Invoke-JobsAndroidTool $java $tools 'sdkmanager' @(('--sdk_root=' + $sdk), '--install', $image) -Interactive
                 $installed = Invoke-JobsAndroidTool $java $tools 'sdkmanager' @(('--sdk_root=' + $sdk), '--list_installed')
                 if ($image -notin @(Get-JobsAndroidImages $installed $abi)) { throw '镜像安装后复检失败，停止。' }
-            } else { $image = Read-JobsAndroidChoice '选择已安装系统镜像' $images }
-            $devices = @(Get-JobsAndroidDevices (Invoke-JobsAndroidTool $java $tools 'avdmanager' @('list', 'device')))
-            $device = Read-JobsAndroidChoice '选择设备型号' $devices
-            $avdHome = Get-JobsAndroidAvdHome
-            $name = Read-JobsAndroidAvdName $device $image $existing $avdHome
-            Write-Host ('即将创建：' + $name + [Environment]::NewLine + '机型：' + $device + [Environment]::NewLine + '系统：' + $image + [Environment]::NewLine + 'AVD 目录：' + $avdHome)
+            }
+            if ((Test-Path -LiteralPath (Join-Path $avdHome ($name + '.ini'))) -or (Test-Path -LiteralPath (Join-Path $avdHome ($name + '.avd')))) {
+                throw '创建前发现同名 AVD，已停止。'
+            }
             # 无 --force，不覆盖已有 AVD；失败保留本次目录便于查日志。
             [void](Invoke-JobsAndroidTool $java $tools 'avdmanager' @('create', 'avd', '--name', $name, '--package', $image, '--device', $device) -InputText "no`n")
             $created = Invoke-JobsProcess -FilePath $emulator -Arguments @('-list-avds') -TimeoutSeconds 20
             if ($created.ExitCode -ne 0 -or $name -notin @($created.StdOut -split '\r?\n')) { throw ('创建后未在 AVD 清单找到 ' + $name + '，停止。') }
             Write-JobsLog ('Created Android AVD ' + $name)
+            break
         }
         Start-JobsAndroidAvd $sdk $name
     } finally { $env:ANDROID_HOME = $oldAndroidHome; $env:JAVA_HOME = $oldJavaHome; $env:ANDROID_SDK_ROOT = $oldSdkRoot }

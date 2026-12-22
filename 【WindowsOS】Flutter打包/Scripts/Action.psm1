@@ -1103,8 +1103,9 @@ function Invoke-JobsFlutterHarmonyAction {
 }
 # 逐级选择平台与产物，最终须用空格确认构建并可返回上一级。
 function Invoke-JobsFlutterPackageAction {
-    param([string]$Target)
-    Write-JobsEnterChoiceText 'Flutter 打包 · 选择 Android 或 OpenHarmony 产物，Windows 无法构建 iOS。' -ForegroundColor Green
+    param([string]$Target, [switch]$AndroidOnly)
+    $purpose = if ($AndroidOnly) { '打包 Android · 选择 APK、AAB 或两者。' } else { 'Flutter 打包 · 选择 Android 或 OpenHarmony 产物，Windows 无法构建 iOS。' }
+    Write-JobsEnterChoiceText $purpose -ForegroundColor Green
     Write-JobsEnterChoiceText '按需安装或修复 fzf。最后按空格确认后获取依赖并写入工程，默认构建 release。' -ForegroundColor Green
     Assert-JobsFlutterProject $Target
     if (-not (Wait-JobsPackagerIntro)) { return }
@@ -1114,9 +1115,12 @@ function Invoke-JobsFlutterPackageAction {
     Write-JobsPackagerMessage ('日志：' + $script:PackagerLog)
     $platformState = @{}; $productState = @{}; $previousPlatform = ''; $platform = ''; $type = ''
     while ($true) {
-        $platformChoice = Select-JobsFzfItems '选择打包平台' @('Android', 'iOS', 'OpenHarmony') -State $platformState
-        if ($platformChoice.Action -cne 'selected') { Write-JobsPackagerMessage '已取消，没有开始打包。'; return }
-        $platform = [string]$platformChoice.Items[0]
+        if ($AndroidOnly) { $platform = 'Android' }
+        else {
+            $platformChoice = Select-JobsFzfItems '选择打包平台' @('Android', 'iOS', 'OpenHarmony') -State $platformState
+            if ($platformChoice.Action -cne 'selected') { Write-JobsPackagerMessage '已取消，没有开始打包。'; return }
+            $platform = [string]$platformChoice.Items[0]
+        }
         Assert-JobsPackagerWindowsPlatform $platform
         if ($platform -cne $previousPlatform) { $productState = @{} }
         $previousPlatform = $platform
@@ -1128,7 +1132,7 @@ function Invoke-JobsFlutterPackageAction {
                 $choices = @($defaultLabel) + @('HAP', 'APP', 'HAP + APP' | Where-Object { $_ -cne $defaultLabel })
             } else { $choices = @('APK', 'AAB', 'APK + AAB') }
             $product = Select-JobsFzfItems '选择构建产物' $choices -Child -State $productState
-            if ($product.Action -ceq 'back') { break }
+            if ($product.Action -ceq 'back' -and -not $AndroidOnly) { break }
             if ($product.Action -cne 'selected') { Write-JobsPackagerMessage '已取消，没有开始打包。'; return }
             $choice = [string]$product.Items[0]
             $confirmation = Select-JobsFzfItems ('确认构建 ' + $choice + '（按空格确认）') @('构建并写入所选工程') -Child -ConfirmWithSpace

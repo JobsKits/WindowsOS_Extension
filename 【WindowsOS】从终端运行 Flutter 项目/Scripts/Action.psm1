@@ -279,6 +279,7 @@ function Select-JobsFzfItems {
         }
         $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
+        if ($Child -and -not $query -and $position -eq 1) { $position = 2 }
         $position = [Math]::Min($position, $rows.Count)
         $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
@@ -1175,18 +1176,31 @@ function New-JobsRunnerAndroidAvd {
             Write-JobsRunnerDisplayText '尚无当前宿主可用系统镜像，查询 Google 官方稳定镜像清单：https://dl.google.com/android/repository/'
             $images = @(Get-JobsAndroidImages (Invoke-JobsAndroidTool $java $tools 'sdkmanager' @(('--sdk_root=' + $Sdk), '--list', '--channel=0')) $abi)
         }
+        $step = 'model'
         while ($true) {
-            $deviceChoice = Select-JobsRunnerChoice '选择 Android 设备型号' $devices -Back
-            if ($null -eq $deviceChoice -or $deviceChoice.Kind -eq 'Back') { return $null }
-            $device = $devices[$deviceChoice.Index]
-            $imageChoice = Select-JobsRunnerChoice '选择 Android 系统镜像' $images -Back
-            if ($null -eq $imageChoice) { return $null }
-            if ($imageChoice.Kind -eq 'Back') { continue }
-            $image = $images[$imageChoice.Index]
-            $avdHome = Get-JobsAndroidAvdHome
+            if ($step -eq 'model') {
+                $deviceChoice = Select-JobsRunnerChoice '选择 Android 设备型号' $devices -Back
+                if ($null -eq $deviceChoice) { return $null }
+                if ($deviceChoice.Kind -eq 'Back') { return $deviceChoice }
+                $device = $devices[$deviceChoice.Index]
+                $step = 'image'
+            }
+            if ($step -eq 'image') {
+                $imageChoice = Select-JobsRunnerChoice '选择 Android 系统镜像' $images -Back
+                if ($null -eq $imageChoice) { return $null }
+                if ($imageChoice.Kind -eq 'Back') { $step = 'model'; continue }
+                $image = $images[$imageChoice.Index]
+                $avdHome = Get-JobsAndroidAvdHome
+                $step = 'name'
+            }
             $name = Read-JobsAndroidAvdName $device $image $Existing $avdHome
-            Write-JobsRunnerDisplayText ('创建：' + $name + [Environment]::NewLine + '型号：' + $device + [Environment]::NewLine + '系统镜像：' + $image + [Environment]::NewLine + 'AVD 目标：' + $avdHome)
+            if ($null -eq $name) { $step = 'image'; continue }
+            Write-JobsRunnerDisplayText "Android 模拟器创建清单`n机型：$device`n系统：$image`n模拟器名：$name" -ForegroundColor Green
+            Write-JobsRunnerDisplayText "仅新增并启动，保留已有 AVD。目录：$avdHome。按 ← 返回命名。" -ForegroundColor Yellow
             if ($image -notin $installed) { Write-JobsRunnerDisplayText ('将从 Google 官方 SDK 源下载选定镜像到 ' + $Sdk + '，可能数 GB；许可证由本人确认。') -ForegroundColor Yellow }
+            $confirm = Select-JobsRunnerChoice '确认创建并启动' @("创建并启动 $name") -Back
+            if ($null -eq $confirm) { return $null }
+            if ($confirm.Kind -eq 'Back') { continue }
             if ($image -notin $installed) {
                 Invoke-JobsAndroidTool $java $tools 'sdkmanager' @(('--sdk_root=' + $Sdk), '--licenses') -Interactive
                 Invoke-JobsAndroidTool $java $tools 'sdkmanager' @(('--sdk_root=' + $Sdk), '--install', $image) -Interactive
@@ -1223,6 +1237,7 @@ function Start-JobsRunnerAndroid {
             if ($null -eq $choice -or $choice.Kind -eq 'Back') { return $null }
             if ($choice.Index -eq $existing.Count) { continue }
             $name = if ($choice.Index -lt $existing.Count) { $existing[$choice.Index] } else { New-JobsRunnerAndroidAvd $sdk $Project $existing }
+            if ($name -is [pscustomobject] -and $name.Kind -eq 'Back') { continue }
             break
         }
         if ($null -eq $name) { return $null }
@@ -1319,7 +1334,9 @@ function New-JobsRunnerSimulator {
         }
         if ($code -eq 3) { return [pscustomobject]@{ Kind = 'Back' } }
         if ($code -ne 0) {
-            Write-JobsRunnerDisplayText ('创建流程已取消或失败（退出码 ' + $code + '）；保留设备与日志，未运行应用。') -ForegroundColor Yellow
+            Write-JobsRunnerDisplayText '创建流程已取消或失败（退出码 ' -ForegroundColor Yellow -NoNewline
+            Write-JobsRunnerDisplayText $code -ForegroundColor Red -NoNewline
+            Write-JobsRunnerDisplayText '）；保留设备与日志，未运行应用。' -ForegroundColor Yellow
             return $null
         }
         if (-not [IO.File]::Exists($receipt)) {
@@ -1390,8 +1407,12 @@ function Select-JobsRunnerDevice {
         catch [OperationCanceledException] { throw }
         catch { Write-JobsRunnerDisplayText ('设备查询暂不可用，可刷新设备或选择移动端虚拟设备：' + $_.Exception.Message) -ForegroundColor Yellow }
         if ($layer -ceq 'Root') {
-            $selection = Select-JobsRunnerChoice '选择 Flutter 运行设备' @('目前已有的真实移动端设备', '移动端虚拟设备', '其他运行目标（桌面 / Web）', '刷新设备')
+            $selection = Select-JobsRunnerChoice '选择 Flutter 运行设备' @('目前已有的真实移动端设备', '移动端虚拟设备', '其他运行目标（桌面 / Web）', '刷新设备') -Back
             if ($null -eq $selection) { return $null }
+            if ($selection.Kind -eq 'Back') {
+                if (-not (Confirm-JobsRunnerStart)) { return $null }
+                continue
+            }
             if ($selection.Index -eq 0) { $layer = 'Existing' }
             elseif ($selection.Index -eq 1) { $layer = 'Virtual' }
             elseif ($selection.Index -eq 2) { $layer = 'Other' }
@@ -1695,9 +1716,13 @@ function Confirm-JobsScriptStart {
     return $true
 }
 
+function Confirm-JobsRunnerStart {
+    return (Confirm-JobsScriptStart @('运行 Flutter 项目或 Demo', '体检环境并选择设备，可能下载依赖、执行工程脚本或创建模拟器。关闭窗口后项目继续运行，重新打开可连接日志，s 停止。'))
+}
+
 function Invoke-JobsFeature {
     param([string]$Target)
-    if (-not (Confirm-JobsScriptStart @('运行 Flutter 项目或 Demo', '体检环境并选择设备，可能下载依赖、执行工程脚本或创建模拟器。关闭窗口后项目继续运行，重新打开可连接日志，s 停止。'))) { return }
+    if (-not (Confirm-JobsRunnerStart)) { return }
     $display = Start-JobsRunnerConsoleDisplay
     try { Invoke-JobsFlutterRunAction -Target (Resolve-JobsTarget $Target) }
     finally { Restore-JobsRunnerConsoleDisplay $display }

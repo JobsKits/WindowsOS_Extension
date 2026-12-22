@@ -281,10 +281,11 @@ $oldAvd = $env:ANDROID_AVD_HOME; $oldJava = $env:JAVA_HOME; $oldSdk = $env:ANDRO
 try {
     $manifest = Get-Content -LiteralPath (Join-Path $package 'Extension.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $plan = @(Get-JobsPackageRegistryPlan $manifest $temporary 'powershell.exe')
-    Assert-Android ($plan.Count -eq 2) '只注册桌面背景与 CLSID'
-    Assert-Android ($plan[0].Key -eq 'Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Jobs.WindowsExtension.android-simulator-create') '系统桌面专用 handler'
-    Assert-Android ($plan[1].InProcServer -eq (Join-Path $temporary 'bin/JobsAndroidSimulatorCreatorContextMenu.dll')) 'DLL 在自身 release'
-    Assert-Android (@($plan | Where-Object { $_.Key -match '\\Directory|\\Drive|\\\*|\\shell\\' }).Count -eq 0) '不注册普通目录、磁盘、选中项静态菜单'
+    Assert-Android ($plan.Count -eq 3) '只注册桌面背景、选中目录与 CLSID'
+    Assert-Android ($plan[1].Key -ceq 'Software\Classes\Directory\shellex\ContextMenuHandlers\Jobs.WindowsExtension.android-simulator-create') '项目文件夹使用独立原生菜单'
+    Assert-Android ($plan[0].Key -eq 'Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Jobs.WindowsExtension.android-simulator-create') '系统桌面 handler'
+    Assert-Android ($plan[2].InProcServer -eq (Join-Path $temporary 'bin/JobsAndroidSimulatorCreatorContextMenu.dll')) 'DLL 在自身 release'
+    Assert-Android (@($plan | Where-Object { $_.Key -match '\\Directory\\Background|\\Drive|\\\*|\\shell\\' }).Count -eq 0) '不注册目录背景、磁盘、选中项静态菜单'
     $release = Join-Path $temporary 'release'
     New-JobsPackageRelease $package $release | Out-Null
     foreach ($name in @('ContextMenu.cpp', 'ContextMenu.def', 'DesktopScope.h', 'Build.ps1', 'OpenCmd.ps1', 'CreateAndroidSimulator.ps1')) {
@@ -318,11 +319,24 @@ system-images;android-36;android-tv;x86_64 | 1 | not phone
     $name = & $module { param($Path) New-JobsAndroidAvdName pixel_9 'system-images;android-36;google_apis;x86_64' @() $Path } $temporary
     Assert-Android ($name -match '^Jobs_pixel_9_API36_[0-9a-f]{8}$') '新名字安全且带设备/API/唯一标识'
     & $module { $script:Answer = ''; function script:Read-JobsAndroidInput { param($Prompt) return $script:Answer } }
-    Assert-Android ((& $module { Read-JobsAndroidChoice '选择' @('first', 'second') }) -eq 'first') '编号回车选择首项'
-    & $module { $script:Answer = '2' }
-    Assert-Android ((& $module { Read-JobsAndroidChoice '选择' @('first', 'second') }) -eq 'second') '编号选择第二项'
-    & $module { $script:Answer = 'q' }
-    Assert-AndroidThrows { & $module { Read-JobsAndroidChoice '选择' @('first') } } 'q 停止'
+    & $module {
+        $script:ModelPicks = [Collections.Queue]::new()
+        foreach ($item in @('pixel_9','Android_36','Android_35','back','create')) { $script:ModelPicks.Enqueue($item) }
+        function Read-JobsAndroidChoice {
+            param($Title, $Items, [switch]$Back)
+            if (-not $Back) { throw '菜单缺少返回操作。' }
+            $choice = $script:ModelPicks.Dequeue()
+            if ($choice -eq 'back') { return $null }
+            if ($choice -eq 'create') { return $Items[0] }
+            if ($choice -notin $Items) { throw ('未知候选项。' + $choice) }
+            return $choice
+        }
+        $names = [Collections.Queue]::new()
+        foreach ($item in @('back','First','Final')) { $names.Enqueue($item) }
+        function Read-JobsAndroidNameInput { $value = $names.Dequeue(); if ($value -ne 'back') { return $value } }
+        $plan = Select-JobsAndroidConfiguration @('pixel_9') @('Android_36','Android_35') @() $false
+        if ($plan.Name -cne 'Final' -or $plan.Image -cne 'Android_35' -or $script:ModelPicks.Count -or $names.Count) { throw '清单返回名称、名称返回系统未按预期推进。' }
+    }
     & $module { $script:Answer = '' }
     & $module { Show-JobsAndroidIntro 'sdk-fixture' }
     Assert-Android $true '首屏自述回车继续自动补齐'
@@ -350,7 +364,7 @@ system-images;android-36;android-tv;x86_64 | 1 | not phone
         function script:Get-JobsAndroidTools { param($Sdk) return $Sdk }
         # 模拟生产的已有设备菜单，点选新建时必须使用菜单实际给出的选项。
         function script:Read-JobsAndroidChoice {
-            param($Prompt, $Items)
+            param($Prompt, $Items, [switch]$Back)
             if ($Prompt -like '*待安装*' -and $script:CancelImages) {
                 throw 'fixture cancelled image selection'
             }
@@ -365,6 +379,7 @@ system-images;android-36;android-tv;x86_64 | 1 | not phone
             return $Items[0]
         }
         function script:Read-JobsAndroidInput { param($Prompt) return '' }
+        function script:Read-JobsAndroidNameInput { param($Prompt) Read-JobsAndroidInput $Prompt }
         function script:Write-JobsLog { param($Message) }
         function script:Invoke-JobsAndroidTool {
             param($Java, $Tools, $Tool, $Arguments, $InputText, [switch]$Interactive)
@@ -418,20 +433,20 @@ system-images;android-36;android-tv;x86_64 | 1 | not phone
         Assert-Android ([IO.File]::ReadAllText($receipt) -ceq "Android`temulator-5570`n") '创建并启动成功后才返回精确serial供Flutter承接'
         [IO.File]::Delete($receipt)
         & $module {
-            function script:Select-JobsAndroidRunnerConfiguration { param($Devices, $Images) return [pscustomobject]@{ Kind='Selected'; Device=$Devices[0]; Image=$Images[0] } }
             $script:Inputs = 0
             function script:Read-JobsAndroidInput {
                 param($Prompt)
                 $script:Inputs++
-                if ($script:Inputs -ne 1 -or $Prompt -notlike '模拟器名称*') { throw 'Flutter 集成入口无需重复确认' }
+                if ($script:Inputs -eq 1 -and $Prompt -like '*回车继续*') { return '' }
+                if ($script:Inputs -ne 2 -or $Prompt -notlike '模拟器名称*') { throw '确认自述后应当询问名称。' }
                 return 'My_AVD-24'
             }
             try { Invoke-JobsAndroidSimulatorAction desktop-fixture -Create -RunAfterCreate }
             finally { function script:Read-JobsAndroidInput { return '' } }
         }
         $name = & $module { $script:CreatedName }
-        Assert-Android ($name -ceq 'My_AVD-24' -and (& $module { $script:Inputs -eq 1 })) 'Flutter 创建仅询问一次名称并使用自定义值'
-        Assert-Android ([IO.File]::ReadAllText($receipt) -ceq "Android`temulator-5570`t$name`n") 'Flutter 提交名称后直接创建，回传精确 serial 和 AVD 名称'
+        Assert-Android ($name -ceq 'My_AVD-24' -and (& $module { $script:Inputs -eq 2 })) 'Flutter 创建仅询问一次名称并使用自定义值'
+        Assert-Android ([IO.File]::ReadAllText($receipt) -ceq "Android`temulator-5570`t$name`n") 'Flutter 确认清单后创建，回传精确 serial 和 AVD 名称'
         [IO.File]::Delete($receipt)
         & $module { $script:FailCreate = $true }
         Assert-AndroidThrows { & $module { Invoke-JobsAndroidSimulatorAction desktop-fixture -Create } } '创建失败仍保持失败码'
@@ -449,7 +464,7 @@ system-images;android-36;android-tv;x86_64 | 1 | not phone
     Assert-AndroidThrows { & $module { Invoke-JobsAndroidSimulatorAction desktop-fixture -Create } } '自动查询后仍可取消镜像选择'
     Assert-Android (& $module { @($script:Calls | Where-Object { $_ -match '--install' }).Count -eq 0 }) '取消镜像选择不安装镜像'
     $native = Get-Content -LiteralPath (Join-Path $package 'Scripts/ContextMenu.cpp') -Raw -Encoding UTF8
-    Assert-Android ($native.Contains('if (selection) return S_OK;') -and $native.Contains('!IsDesktop(target)')) '原生菜单生成/点击双检且拒绝选中项'
+    Assert-Android ($native.Contains('JobsSimulator::SelectedPath(selection)') -and ([regex]::Matches($native, '!Allowed\(\)').Count -eq 2)) '原生菜单生成与点击复核同一个选择'
     $source = Get-Content -LiteralPath (Join-Path $package 'Scripts/Action.psm1') -Raw -Encoding UTF8
     Assert-Android ($source.Contains('sys.boot_completed') -and $source.Contains('AddSeconds(180)')) '成功需要系统启动完成且有等待上限'
     Assert-Android (-not $source.Contains('Confirm-JobsAndroidDownload') -and -not $source.Contains('输入 YES')) '依赖与镜像没有逐项确认'

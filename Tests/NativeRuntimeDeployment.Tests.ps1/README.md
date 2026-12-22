@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：23（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 > [NativeRuntimeDeployment.Tests.ps1](./NativeRuntimeDeployment.Tests.ps1) 验证本仓右键扩展的部署与运行文件边界，只使用临时夹具。
 
 ## 一、<span id="coverage">用途与断言范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

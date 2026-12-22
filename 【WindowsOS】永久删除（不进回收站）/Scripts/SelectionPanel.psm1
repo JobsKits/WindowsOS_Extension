@@ -7,10 +7,72 @@ Set-StrictMode -Version 2.0
 $script:PanelTranslations = @{}
 $panelTextData = @'
 {
+  "🔤 修复 Dart 相对 import 为 package 引用": ["🔤 修復 Dart 相對 import 為 package 引用","🔤 Convert relative Dart imports to package imports"],
+  "🗑️ 清理当前 Flutter 项目构建产物": ["🗑️ 清理目前 Flutter 專案的建置產物","🗑️ Clean build artifacts in this Flutter project"],
+  "🐧 升级 Linux 依赖": ["🐧 升級 Linux 相依套件","🐧 Upgrade Linux dependencies"],
+  "🤖 打包 Android": ["🤖 打包 Android","🤖 Build an Android package"],
+  "🧯 清理 Android / OpenHarmony 构建产物": ["🧯 清理 Android / OpenHarmony 建置產物","🧯 Clean Android / OpenHarmony builds"],
+  "只清理当前 Flutter、Android 或 OpenHarmony 工程的 Android 和 OpenHarmony 构建产物，保留其它平台与共享缓存。": ["僅清理目前 Flutter、Android 或 OpenHarmony 專案的 Android 和 OpenHarmony 建置產物，保留其他平台與共用快取。","Clean only Android and OpenHarmony build artifacts in the current Flutter, Android or OpenHarmony project. Other platforms and shared caches are preserved."],
+  "编辑": ["編輯", "Edit"],
+  "完成": ["完成", "Done"],
+  "上移": ["上移", "Move up"],
+  "下移": ["下移", "Move down"],
+  "🦀 Rust 开发辅助工具": ["🦀 Rust 開發輔助工具", "🦀 Rust development tools"],
+  "🩺 工具链体检": ["🩺 工具鏈健檢", "🩺 Check toolchain"],
+  "📥 拉取依赖": ["📥 取得相依套件", "📥 Fetch dependencies"],
+  "🔍 检查代码": ["🔍 檢查程式碼", "🔍 Check code"],
+  "📦 调试构建": ["📦 偵錯建置", "📦 Build for debugging"],
+  "🚀 发布构建": ["🚀 發行建置", "🚀 Build for release"],
+  "▶️ 运行项目": ["▶️ 執行專案", "▶️ Run project"],
+  "🧪 运行测试": ["🧪 執行測試", "🧪 Run tests"],
+  "📐 检查格式": ["📐 檢查格式", "📐 Check formatting"],
+  "🔎 代码检查": ["🔎 程式碼檢測", "🔎 Lint code"],
+  "📚 生成文档": ["📚 產生文件", "📚 Generate documentation"],
+  "☕ Java 开发辅助工具": ["☕ Java 開發輔助工具", "☕ Java development tools"],
+  "📥 解析依赖": ["📥 解析相依套件", "📥 Resolve dependencies"],
+  "📦 构建项目": ["📦 建置專案", "📦 Build project"],
+  "🐹 Go 开发辅助工具": ["🐹 Go 開發輔助工具", "🐹 Go development tools"],
+  "📥 下载依赖": ["📥 下載相依套件", "📥 Download dependencies"],
+  "🧩 整理依赖": ["🧩 整理相依套件", "🧩 Tidy dependencies"],
+  "🔷 C++ 开发辅助工具": ["🔷 C++ 開發輔助工具", "🔷 C++ development tools"],
+  "⚙️ 配置构建": ["⚙️ 設定建置", "⚙️ Configure build"],
+  "🔹 C 开发辅助工具": ["🔹 C 開發輔助工具", "🔹 C development tools"],
+  "💎 Ruby 开发辅助工具": ["💎 Ruby 開發輔助工具", "💎 Ruby development tools"],
+  "📥 安装依赖": ["📥 安裝相依套件", "📥 Install dependencies"],
+  "🔍 检查依赖": ["🔍 檢查相依套件", "🔍 Check dependencies"],
+  "📋 列出任务": ["📋 列出工作", "📋 List tasks"],
+  "🐍 Python 开发辅助工具": ["🐍 Python 開發輔助工具", "🐍 Python development tools"],
+  "🐍 创建虚拟环境": ["🐍 建立虛擬環境", "🐍 Create virtual environment"],
+  "📦 构建分发包": ["📦 建置發行套件", "📦 Build distribution packages"],
+  "🧰 编程语言开发辅助工具": ["🧰 程式語言開發輔助工具", "🧰 Programming language tools"],
+  "仅在匹配的项目根目录显示已启用的动作，执行前检查所需工具。": ["只在相符的專案根目錄顯示已啟用的動作，執行前檢查所需工具。", "Show enabled actions for matching project folders and check required tools before running."],
   "液态玻璃": ["液態玻璃", "Liquid Glass"],
   "搜索功能": ["搜尋功能", "Search features"],
   "没有匹配的功能": ["沒有符合的功能", "No matching features"],
   "拖动分组": ["拖曳分組", "Drag group"],
+  "在 RN、Android、鸿蒙、Web 和 uni-app 工程目录右键，选择运行、配置环境、依赖维护、打包、体检或清理。RN 可单独启用一键配置窗口，Windows 原生目标为 Android。": ["在 RN、Android、鴻蒙、Web 和 uni-app 專案資料夾按滑鼠右鍵，選擇執行、設定環境、相依套件維護、封裝、診斷或清理。RN 可單獨啟用一鍵設定視窗，Windows 原生目標為 Android。", "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN has an optional setup window and targets Android on Windows."],
+  "🚀 一键配置 RN 项目": ["🚀 一鍵設定 RN 專案", "🚀 Set up RN project"],
+  "🧹 Flutter清理维护": ["🧹 Flutter 清理維護", "🧹 Flutter cleanup and maintenance"],
+  "⚛️ RN开发相关辅助工具": ["⚛️ RN開發相關輔助工具", "⚛️ RN development tools"],
+  "🤖 Android开发相关辅助工具": ["🤖 Android開發相關輔助工具", "🤖 Android development tools"],
+  "🕊️ 鸿蒙开发相关辅助工具": ["🕊️ 鴻蒙開發相關輔助工具", "🕊️ HarmonyOS development tools"],
+  "🌐 Web开发相关辅助工具": ["🌐 Web開發相關輔助工具", "🌐 Web development tools"],
+  "🌈 uni-app开发相关辅助工具": ["🌈 uni-app開發相關輔助工具", "🌈 uni-app development tools"],
+  "🚀 配置开发环境": ["🚀 設定開發環境", "🚀 Configure development environment"],
+  "▶️ 从终端运行项目": ["▶️ 從終端機執行專案", "▶️ Run project in Terminal"],
+  "🛠️ 用 DevEco-Studio 打开": ["🛠️ 用 DevEco-Studio 開啟", "🛠️ Open in DevEco-Studio"],
+  "📦 构建与打包": ["📦 建置與封裝", "📦 Build and package"],
+  "📥 拉取项目依赖": ["📥 拉取專案依賴", "📥 Fetch project dependencies"],
+  "🧩 提取依赖快照": ["🧩 擷取依賴快照", "🧩 Export dependency snapshot"],
+  "📤 导入依赖快照": ["📤 匯入依賴快照", "📤 Import dependency snapshot"],
+  "⬆️ 升级项目依赖": ["⬆️ 升級專案依賴", "⬆️ Upgrade project dependencies"],
+  "⚙️ 自动化工具": ["⚙️ 自動化工具", "⚙️ Automation tools"],
+  "🩺 项目体检": ["🩺 專案體檢", "🩺 Project diagnostics"],
+  "🧹 清理构建产物": ["🧹 清理建置產物", "🧹 Clean build output"],
+  "▶️ 从终端运行 RN（Android）": ["▶️ 從終端機執行 RN（Android）", "▶️ Run RN in Terminal (Android)"],
+  "📦 构建 RN Android 安装包": ["📦 建置 RN Android 安裝套件", "📦 Build RN Android package"],
+  "🧰 前端开发相关辅助工具": ["🧰 前端開發相關輔助工具", "🧰 Frontend development tools"],
+  "在 RN、Android、鸿蒙、Web 和 uni-app 工程目录右键，选择运行、配置环境、依赖维护、打包、体检或清理。RN 的 Windows 原生运行目标为 Android。": ["在 RN、Android、鴻蒙、Web 和 uni-app 專案資料夾按滑鼠右鍵，選擇執行、設定環境、依賴維護、封裝、診斷或清理。RN 在 Windows 上以 Android 為本機執行目標。", "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN uses Android for local builds on Windows."],
   "永久删除（不进回收站）": ["永久刪除（不進資源回收筒）", "Permanently delete (skip Recycle Bin)"],
   "直接删除所选文件或文件夹；确认框左红确认、右蓝取消，默认取消，删除后无法从回收站恢复。": ["直接刪除所選檔案或資料夾；確認框左紅確認、右藍取消，預設取消，刪除後無法從資源回收筒復原。", "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin."],
   "🫥 隐藏 / 显示所选项目": ["🫥 隱藏 / 顯示所選項目", "🫥 Hide / show selected items"],
@@ -154,6 +216,20 @@ $panelTextData = @'
     "💻 用終端打開",
     "💻 Open in terminal"
   ],
+  "🌱 新建Git本地仓并同步": ["🌱 新建 Git 本機儲存庫並同步", "🌱 Create and sync a local Git repository"],
+  "为本层没有 .git 的文件夹创建首次提交，确认后推送。": ["為本層沒有 .git 的資料夾建立首次提交，確認後推送。", "Create the first commit in a folder without a direct .git entry. Confirm to push."],
+  "🐙 仅创建GitHub远程仓库": ["🐙 僅建立 GitHub 遠端儲存庫", "🐙 Create a remote GitHub repository only"],
+  "在当前账号创建公开空仓，不改动所选目录。": ["在目前帳號建立公開空儲存庫，不變更所選資料夾。", "Create an empty public repository under the current account without changing the selected folder."],
+  "🚀 创建GitHub仓库并同步": ["🚀 建立 GitHub 儲存庫並同步", "🚀 Create and sync a GitHub repository"],
+  "创建公开仓库和本地首次提交，确认后推送。": ["建立公開儲存庫並在本機首次提交，確認後推送。", "Create a public repository and the first local commit. Confirm to push."],
+  "🧰 配置 Git 过滤器": ["🧰 設定 Git 篩選器", "🧰 Configure Git filters"],
+  "预置或启用 Markdown 目录与有效行数过滤器，不自动提交。": ["預先設定或啟用 Markdown 目錄與有效行數篩選器，不自動提交。", "Prepare or enable Markdown table of contents and line count filters without committing."],
+  "⏫ 仅push": ["⏫ 僅push", "⏫ Push only"],
+  "选择 origin 的分支，推送同名本地分支并设置上游。": ["選擇 origin 的分支，推送同名本機分支並設定上游。", "Choose a branch on origin, push the local branch of the same name and set its upstream."],
+  "📖 打开 README.md": ["📖 開啟 README.md", "📖 Open README.md"],
+  "用默认应用打开文件夹直属的 README.md，不搜索子文件夹。": ["用預設應用程式開啟資料夾直屬的 README.md，不搜尋子資料夾。", "Open README.md in this folder with the default app, without searching subfolders."],
+  "🧜 导出 Mermaid 图": ["🧜 匯出 Mermaid 圖","🧜 Export Mermaid diagrams"],
+  "从桌面选择来源，或直接导出所选 .md 文档中的图。": ["從桌面選擇來源，或直接匯出所選 .md 文件中的圖。","Choose a source from the desktop or export diagrams directly from a selected .md file."],
   "📄 用终端查看文件内容" : [
     "📄 用終端查看文件內容",
     "📄 View file in terminal"
@@ -169,6 +245,38 @@ $panelTextData = @'
   "📝 用 VSCode 打开项目" : [
     "📝 用 VSCode 打開項目",
     "📝 Open project in VSCode"
+  ],
+  "🔄 升级全部适用依赖" : [
+    "🔄 升級全部適用依賴",
+    "🔄 Upgrade all applicable dependencies"
+  ],
+  "📦 升级 Flutter Pub 依赖" : [
+    "📦 升級 Flutter Pub 依賴",
+    "📦 Upgrade Flutter Pub dependencies"
+  ],
+  "🤖 升级 Android 依赖" : [
+    "🤖 升級 Android 依賴",
+    "🤖 Upgrade Android dependencies"
+  ],
+  "🕊️ 升级 OpenHarmony 依赖" : [
+    "🕊️ 升級 OpenHarmony 依賴",
+    "🕊️ Upgrade OpenHarmony dependencies"
+  ],
+  "🌐 升级 Web / JavaScript 依赖" : [
+    "🌐 升級 Web / JavaScript 依賴",
+    "🌐 Upgrade Web / JavaScript dependencies"
+  ],
+  "🪟 升级 Windows 依赖" : [
+    "🪟 升級 Windows 依賴",
+    "🪟 Upgrade Windows dependencies"
+  ],
+  "🧱 升级原生清单依赖" : [
+    "🧱 升級原生清單依賴",
+    "🧱 Upgrade dependencies from native manifests"
+  ],
+  "⬆️ 升级 Flutter 项目依赖" : [
+    "⬆️ 升級 Flutter 專案依賴",
+    "⬆️ Upgrade project dependencies"
   ],
   "🔄 更新开发环境（update）" : [
     "🔄 更新開發環境（update）",
@@ -462,9 +570,9 @@ $panelTextData = @'
     "僅 Git 工作樹文件夾顯示；識別子倉庫，soft 保留索引及工作區，hard 必須精確 YES。",
     "Git worktree folders only. Detect nested repositories. Soft mode preserves the index and worktree; hard mode requires exact YES confirmation."
   ],
-  "仅 x64 Windows 系统桌面空白显示；缺工具从 SDL 免登录镜像补齐，缺系统镜像由官方 Emulator 下载；回车选稳定版手机、确认许可、创建唯一实例并启动。" : [
-    "僅 x64 Windows 系統桌面空白顯示；缺工具從 SDL 免登錄鏡像補齊，缺系統鏡像由官方 Emulator 下載；回車選穩定版手機、確認許可、創建唯一實例並啓動。",
-    "Desktop background on x64 Windows only. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance."
+  "x64 Windows 桌面空白处或单选 HarmonyOS / Flutter 项目根目录；缺工具从 SDL 免登录镜像补齐，缺系统镜像由官方 Emulator 下载；回车选稳定版手机、确认许可、创建唯一实例并启动。" : [
+    "x64 Windows 桌面空白處或單選 HarmonyOS / Flutter 專案根目錄；缺工具從 SDL 免登錄鏡像補齊，缺系統鏡像由官方 Emulator 下載；回車選穩定版手機、確認許可、創建唯一實例並啓動。",
+    "On the desktop background or a single HarmonyOS or Flutter project root on x64 Windows. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance."
   ],
   "仅处理本包对应子功能；未选的其它功能在卸载时保留。" : [
     "僅處理本包對應子功能；未選的其它功能在卸載時保留。",
@@ -474,17 +582,17 @@ $panelTextData = @'
     "僅桌面空白；交互配置系統代理優先、失敗回退直連的用戶級 Git 入口。",
     "Desktop background only. Configure user-level Git to prefer the system proxy and fall back to a direct connection."
   ],
-  "仅系统桌面空白显示；CMD 体检 SDK，选择机型与系统镜像，创建或启动 Android AVD。" : [
-    "僅系統桌面空白顯示；CMD 體檢 SDK，選擇機型與系統鏡像，創建或啓動 Android AVD。",
-    "Desktop background only. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD."
+  "桌面空白处或单选 Android / Flutter 项目根目录；CMD 体检 SDK，选择机型与系统镜像，创建或启动 Android AVD。" : [
+    "桌面空白處或單選 Android / Flutter 專案根目錄；CMD 體檢 SDK，選擇機型與系統鏡像，創建或啓動 Android AVD。",
+    "On the desktop background or a single Android or Flutter project root. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD."
   ],
-  "仅系统桌面空白显示；检查已有 DevEco Emulator 与实例，按选择启动或确认后无损重启；不清数据。" : [
-    "僅系統桌面空白顯示；檢查已有 DevEco Emulator 與實例，按選擇啓動或確認後無損重啓；不清數據。",
-    "Desktop background only. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved."
+  "桌面空白处或单选 HarmonyOS / Flutter 项目根目录；检查已有 DevEco Emulator 与实例，按选择启动或确认后无损重启；不清数据。" : [
+    "桌面空白處或單選 HarmonyOS / Flutter 專案根目錄；檢查已有 DevEco Emulator 與實例，按選擇啓動或確認後無損重啓；不清數據。",
+    "On the desktop background or a single HarmonyOS or Flutter project root. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved."
   ],
-  "仅系统桌面空白显示；检查模拟器安装位置与 /data，可选缓存重置、精确卸载、完整备份 AVD 并冷启动复测。" : [
-    "僅系統桌面空白顯示；檢查模擬器安裝位置與 /data，可選緩存重置、精確卸載、完整備份 AVD 並冷啓動復測。",
-    "Desktop background only. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot."
+  "桌面空白处或单选 Android / Flutter 项目根目录；检查模拟器安装位置与 /data，可选缓存重置、精确卸载、完整备份 AVD 并冷启动复测。" : [
+    "桌面空白處或單選 Android / Flutter 專案根目錄；檢查模擬器安裝位置與 /data，可選緩存重置、精確卸載、完整備份 AVD 並冷啓動復測。",
+    "On the desktop background or a single Android or Flutter project root. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot."
   ],
   "仅系统桌面空白显示下一动作；点击切换当前用户 Explorer 隐藏文件显示，不改受保护系统文件设置。" : [
     "僅系統桌面空白顯示下一動作；點擊切換當前用戶 Explorer 隱藏文件顯示，不改受保護系統文件設置。",
@@ -883,9 +991,69 @@ $script:PanelTextPatterns = @(
 $panelExtendedJson = @'
 {
   "bo": {
+    "🧯 Clean Android / OpenHarmony builds": "🧯 Android / OpenHarmony བཟོ་སྐྲུན་ཐོན་རྫས་གཙང་སེལ།",
+    "Clean only Android and OpenHarmony build artifacts in the current Flutter, Android or OpenHarmony project. Other platforms and shared caches are preserved.": "ད་ལྟའི Flutter, Android ཡང་ན OpenHarmony ལས་གཞིའི Android དང་ OpenHarmony བཟོ་སྐྲུན་ཐོན་རྫས་ཁོ་ན་གཙང་སེལ་བྱེད། ལས་སྟེགས་གཞན་དང་མཉམ་སྤྱོད་གནས་སྐབས་གསོག་ཉར་སོར་ཉར་བྱེད།",
+    "🔤 Convert relative Dart imports to package imports": "🔤 Dart ཡི་ལྟོས་བཅས་ནང་འདྲེན་ package ནང་འདྲེན་ལ་བསྒྱུར།",
+    "🗑️ Clean build artifacts in this Flutter project": "🗑️ ད་ལྟའི Flutter ལས་གཞིའི་བཟོ་སྐྲུན་ཐོན་རྫས་གཙང་སེལ།",
+    "🐧 Upgrade Linux dependencies": "🐧 Linux རྟེན་ཆ་རིམ་སྤར།",
+    "🤖 Build an Android package": "🤖 Android ཐུམ་སྒྲིལ་བཟོ་བ།",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN has an optional setup window and targets Android on Windows.": "RN、Android、HarmonyOS、Web དང་ uni-app ལས་གཞིའི་ལག་ཆ། RN ལ་སྒྲིག་འགོད་སྒེའུ་ཁུང་ལོགས་སུ་ཁ་ཕྱེ་ཆོག Windows ཐོག་དམིགས་ཡུལ་ Android ཡིན།",
+    "🚀 Set up RN project": "🚀 RN ལས་གཞི་སྒྲིག་འགོད།",
+    "🧹 Flutter cleanup and maintenance": "🧹 Flutter གཙང་སེལ་དང་ཉམས་གསོ།",
+    "Done": "ལེགས་གྲུབ།",
+    "Move up": "སྟེང་དུ་སྤོ་བ།",
+    "Move down": "འོག་ཏུ་སྤོ་བ།",
+    "🦀 Rust development tools": "🦀 Rust གསར་སྤེལ་ལག་ཆ།",
+    "🩺 Check toolchain": "🩺 ལག་ཆའི་རྒྱུད་ལ་བརྟག་པ།",
+    "📥 Fetch dependencies": "📥 རྟེན་ཆ་ལེན་པ།",
+    "🔍 Check code": "🔍 ཨང་རྟགས་ལ་བརྟག་པ།",
+    "📦 Build for debugging": "📦 ནོར་སེལ་ཆེད་བཟོ་བ།",
+    "🚀 Build for release": "🚀 འགྲེམས་སྤེལ་ཆེད་བཟོ་བ།",
+    "▶️ Run project": "▶️ ལས་གཞི་འཁོར་སྐྱོད།",
+    "🧪 Run tests": "🧪 ཚོད་ལྟ་བྱེད་པ།",
+    "📐 Check formatting": "📐 རྣམ་གཞག་ལ་བརྟག་པ།",
+    "🔎 Lint code": "🔎 ཨང་རྟགས་སྐྱོན་བཤེར།",
+    "📚 Generate documentation": "📚 ཡིག་ཆ་བཟོ་བ།",
+    "☕ Java development tools": "☕ Java གསར་སྤེལ་ལག་ཆ།",
+    "📥 Resolve dependencies": "📥 རྟེན་ཆ་ཐག་གཅོད།",
+    "📦 Build project": "📦 ལས་གཞི་བཟོ་བ།",
+    "🐹 Go development tools": "🐹 Go གསར་སྤེལ་ལག་ཆ།",
+    "📥 Download dependencies": "📥 རྟེན་ཆ་ཕབ་ལེན།",
+    "🧩 Tidy dependencies": "🧩 རྟེན་ཆ་སྒྲིག་པ།",
+    "🔷 C++ development tools": "🔷 C++ གསར་སྤེལ་ལག་ཆ།",
+    "⚙️ Configure build": "⚙️ བཟོ་སྐྲུན་སྒྲིག་འགོད།",
+    "🔹 C development tools": "🔹 C གསར་སྤེལ་ལག་ཆ།",
+    "💎 Ruby development tools": "💎 Ruby གསར་སྤེལ་ལག་ཆ།",
+    "📥 Install dependencies": "📥 རྟེན་ཆ་སྒྲིག་འཇུག",
+    "🔍 Check dependencies": "🔍 རྟེན་ཆ་ལ་བརྟག་པ།",
+    "📋 List tasks": "📋 ལས་ཀའི་ཐོ་གཞུང་སྟོན་པ།",
+    "🐍 Python development tools": "🐍 Python གསར་སྤེལ་ལག་ཆ།",
+    "🐍 Create virtual environment": "🐍 རྟོག་བཟོས་ཁོར་ཡུག་བཟོ་བ།",
+    "📦 Build distribution packages": "📦 འགྲེམས་སྤེལ་ཐུམ་བུ་བཟོ་བ།",
+    "🧰 Programming language tools": "🧰 བྱ་རིམ་སྐད་ཡིག་གསར་སྤེལ་ལག་ཆ།",
+    "Show enabled actions for matching project folders and check required tools before running.": "འཚམ་པའི་ལས་གཞིའི་སྣོད་དུ་ལས་ཀ་སྟོན་ཞིང་ལག་བསྟར་སྔོན་ལ་ལག་ཆ་བརྟག་པ།",
     "Search features": "བྱེད་ནུས་འཚོལ།",
     "No matching features": "མཐུན་པའི་བྱེད་ནུས་མེད།",
     "Drag group": "སྡེ་ཚན་འདྲུད།",
+    "⚛️ RN development tools": "⚛️ RN གསར་སྤེལ་ལག་ཆ།",
+    "🤖 Android development tools": "🤖 Android གསར་སྤེལ་ལག་ཆ།",
+    "🕊️ HarmonyOS development tools": "🕊️ HarmonyOS གསར་སྤེལ་ལག་ཆ།",
+    "🌐 Web development tools": "🌐 Web གསར་སྤེལ་ལག་ཆ།",
+    "🌈 uni-app development tools": "🌈 uni-app གསར་སྤེལ་ལག་ཆ།",
+    "🚀 Configure development environment": "🚀 གསར་སྤེལ་ཁོར་ཡུག་སྒྲིག་འགོད།",
+    "▶️ Run project in Terminal": "▶️ མཐའ་སྣེར་ལས་གཞི་འཁོར་སྐྱོད།",
+    "🛠️ Open in DevEco-Studio": "🛠️ DevEco-Studio ནང་ཁ་ཕྱེ།",
+    "📦 Build and package": "📦 བཟོ་སྐྲུན་དང་ཐུམ་སྒྲིལ།",
+    "📥 Fetch project dependencies": "📥 ལས་གཞིའི་བརྟེན་འབྲེལ་ལེན་པ།",
+    "🧩 Export dependency snapshot": "🧩 བརྟེན་འབྲེལ་པར་རིས་ཕྱིར་འདོན།",
+    "📤 Import dependency snapshot": "📤 བརྟེན་འབྲེལ་པར་རིས་ནང་འདྲེན།",
+    "⬆️ Upgrade project dependencies": "⬆️ ལས་གཞིའི་བརྟེན་འབྲེལ་རིམ་སྤར།",
+    "⚙️ Automation tools": "⚙️ རང་འགུལ་ལག་ཆ།",
+    "🩺 Project diagnostics": "🩺 ལས་གཞི་བརྟག་དཔྱད།",
+    "▶️ Run RN in Terminal (Android)": "▶️ མཐའ་སྣེར་ལས་གཞི་འཁོར་སྐྱོད། · RN (Android)",
+    "📦 Build RN Android package": "📦 བཟོ་སྐྲུན་དང་ཐུམ་སྒྲིལ། · RN Android",
+    "🧰 Frontend development tools": "🧰 མདུན་ངོས་གསར་སྤེལ་ལག་ཆ།",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN uses Android for local builds on Windows.": "RN、Android、HarmonyOS、Web དང་ uni-app ལས་གཞིའི་ལག་ཆ། Windows ཐོག་ RN ཡིས་ Android བེད་སྤྱོད་བྱེད།",
     "Close management panel": "དོ་དམ་པང་ལེབ་ཁ་རྒྱག",
     "Minimize to tray": "མ་ལག་རྟགས་སྒྲོམ་ནང་འཇོག",
     "Exit completely": "ཆ་ཚང་ཕྱིར་འཐོན",
@@ -1102,10 +1270,31 @@ $panelExtendedJson = @'
     "🐧 Linux Flutter diagnostics": "🐧 Linux Flutter ཁོར་ཡུག་གི་བདེ་ཐང་ཞིབ་བཤེར།",
     "💠 Open project in Visual Studio": "💠 Visual Studio ནང་ལས་གཞི་ཁ་ཕྱེ།",
     "💻 Open in terminal": "💻 མཐའ་སྣེ་ནང་ཁ་ཕྱེ།",
+    "🌱 Create and sync a local Git repository": "🌱 རང་སའི་ Git མཛོད་གསར་བཟོ་དང་མཉམ་འགྲོས།",
+    "Create the first commit in a folder without a direct .git entry. Confirm to push.": ".git མེད་པའི་ཡིག་སྣོད་ནང་འབུལ་བ་དང་པོ་བཟོ། གཏན་འཁེལ་བྱས་རྗེས་གཏོང་།",
+    "🐙 Create a remote GitHub repository only": "🐙 GitHub རྒྱང་རིང་མཛོད་ཁོ་ན་གསར་བཟོ།",
+    "Create an empty public repository under the current account without changing the selected folder.": "ད་ལྟའི་རྩིས་ཐོར་སྤྱི་པའི་མཛོད་སྟོང་པ་བཟོ། བདམས་པའི་ཡིག་སྣོད་མི་བསྒྱུར།",
+    "🚀 Create and sync a GitHub repository": "🚀 GitHub མཛོད་གསར་བཟོ་དང་མཉམ་འགྲོས།",
+    "Create a public repository and the first local commit. Confirm to push.": "སྤྱི་པའི་མཛོད་དང་རང་སའི་འབུལ་བ་དང་པོ་བཟོ། གཏན་འཁེལ་བྱས་རྗེས་གཏོང་།",
+    "🧰 Configure Git filters": "🧰 Git འཚག་ཆས་སྒྲིག་པ།",
+    "Prepare or enable Markdown table of contents and line count filters without committing.": "Markdown དཀར་ཆག་དང་ཕྲེང་གྲངས་འཚག་ཆས་སྒྲིག་པ། རང་འགུལ་གྱིས་འབུལ་མི་བྱེད།",
+    "⏫ Push only": "⏫ ཡར་གཏོང་ཁོ་ན།",
+    "Choose a branch on origin, push the local branch of the same name and set its upstream.": "origin གྱི་ཡན་ལག་འདེམས། མིང་གཅིག་པའི་རང་སའི་ཡན་ལག་གཏོང་ཞིང་ཡར་རྒྱུན་སྒྲིག",
+    "📖 Open README.md": "📖 README.md ཁ་ཕྱེ།",
+    "Open README.md in this folder with the default app, without searching subfolders.": "སྔོན་སྒྲིག་བཀོལ་ཆས་ཀྱིས་ཡིག་སྣོད་འདིའི་ README.md ཁ་ཕྱེ། ཡན་ལག་ཡིག་སྣོད་ནང་མི་འཚོལ།",
+    "🧜 Export Mermaid diagrams": "🧜 Mermaid རི་མོ་ཕྱིར་འདྲེན།",
+    "Choose a source from the desktop or export diagrams directly from a selected .md file.": "ཅོག་ངོས་ནས་ཁུངས་འདེམས་པའམ། བདམས་པའི་ .md ཡིག་ཆ་ནས་རི་མོ་ཐད་ཀར་ཕྱིར་འདྲེན།",
     "📄 View file in terminal": "📄 མཐའ་སྣེ་ནང་ཡིག་ཆ་ལྟ་བ།",
     "📋 Copy absolute path": "📋 ངེས་གཏན་ལམ་བུ་འདྲ་བཤུས།",
     "📚 Download Gradle distributions and build plugins": "📚 Gradle འགྲེམས་སྤེལ་ཐུམ་བུ་དང་བཟོ་སྐྲུན་བསྒར་ལྷུ་ཕབ་ལེན།",
     "📝 Open project in VSCode": "📝 VSCode ནང་ལས་གཞི་ཁ་ཕྱེ།",
+    "🔄 Upgrade all applicable dependencies": "🔄 འབྲེལ་ཡོད་བརྟེན་ཆ་ཚང་མ་རིམ་སྤར།",
+    "📦 Upgrade Flutter Pub dependencies": "📦 Flutter Pub བརྟེན་ཆ་རིམ་སྤར།",
+    "🤖 Upgrade Android dependencies": "🤖 Android བརྟེན་ཆ་རིམ་སྤར།",
+    "🕊️ Upgrade OpenHarmony dependencies": "🕊️ OpenHarmony བརྟེན་ཆ་རིམ་སྤར།",
+    "🌐 Upgrade Web / JavaScript dependencies": "🌐 Web / JavaScript བརྟེན་ཆ་རིམ་སྤར།",
+    "🪟 Upgrade Windows dependencies": "🪟 Windows བརྟེན་ཆ་རིམ་སྤར།",
+    "🧱 Upgrade dependencies from native manifests": "🧱 རང་བྱུང་ཐོ་གཞུང་ནས་བརྟེན་ཆ་རིམ་སྤར།",
     "🔄 Update development environment (update)": "🔄 གསར་སྤེལ་ཁོར་ཡུག་གསར་བརྗེ། (update)",
     "Desktop background only. Update installed development tools and global npm tools.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་ཁོ་ན། སྒྲིག་འཇུག་བྱས་པའི་གསར་སྤེལ་ལག་ཆ་དང་ npm ཁྱོན་ཡོངས་ལག་ཆ་གསར་བརྗེ་བྱེད།",
     "📡 Configure Git dynamic proxy": "📡 Git འགུལ་རྣམ་ཚབ་སྦྲེལ་སྒྲིག་འགོད།",
@@ -1178,12 +1367,12 @@ $panelExtendedJson = @'
     "Check the SDK version and tools from the Flutter project root. View the results in the terminal.": "Flutter ལས་གཞིའི་རྩ་བའི་དཀར་ཆག་ནས་ SDK གི་པར་གཞི་དང་ལག་ཆ་ཞིབ་བཤེར་བྱ། མཐའ་སྣེར་གྲུབ་འབྲས་ལྟ་ཐུབ།",
     "Flutter roots only. Preview configured generators, then fetch dependencies and generate code after confirmation. Deleting conflicts requires separate opt-in.": "Flutter ལས་གཞིའི་རྩ་བའི་དཀར་ཆག་ཁོ་ན། སྒྲིག་ཟིན་པའི་སྐྱེད་ཆས་སྔོན་ལྟ་བྱས་ནས་གཏན་འཁེལ་རྗེས་བརྟེན་འབྲེལ་ལེན་ཞིང་ཚབ་ཨང་སྐྱེད། འགལ་ཟླའི་ཡིག་ཆ་སུབ་ན་ལོགས་སུ་ཆོག་མཆན་དགོས།",
     "Git worktree folders only. Detect nested repositories. Soft mode preserves the index and worktree; hard mode requires exact YES confirmation.": "Git ལས་ཀའི་སྡོང་པོའི་དཀར་ཆག་ཁོ་ན། ནང་བཅུག་མཛོད་ཁང་འཚོལ། soft ཐབས་ཀྱིས་གནས་སྐབས་ས་ཁུལ་དང་ལས་ཀའི་སྡོང་པོ་ཉར། hard ཐབས་ལ YES ཏག་ཏག་བྲིས་ནས་གཏན་འཁེལ་དགོས།",
-    "Desktop background on x64 Windows only. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "x64 Windows ཡི་ཅོག་ངོས་རྒྱབ་ལྗོངས་ཁོ་ན། ཆད་པའི་ལག་ཆ SDL མེ་ལོང་ནས་ལེན། ཆད་པའི་མ་ལག་གཟུགས་བརྙན་གཞུང་ཕྱོགས Emulator ནས་ལེན། Enter ཡིས་བརྟན་པའི་ཁ་པར་གཟུགས་བརྙན་འདེམས། ཆོག་མཆན་གཏན་འཁེལ་ནས་མིང་མི་འདྲ་བའི་དཔེ་གསར་བཟོ་ཞིང་འགོ་སློང་།",
+    "On the desktop background or a single HarmonyOS or Flutter project root on x64 Windows. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "x64 Windows ཡི་ཅོག་ངོས་རྒྱབ་ལྗོངས་སམ་ HarmonyOS ཡང་ན་ Flutter ལས་གཞིའི་རྩ་བའི་སྣོད་འཛིན་གཅིག་འདེམས་སྐབས། ཆད་པའི་ལག་ཆ SDL མེ་ལོང་ནས་ལེན། ཆད་པའི་མ་ལག་གཟུགས་བརྙན་གཞུང་ཕྱོགས Emulator ནས་ལེན། Enter ཡིས་བརྟན་པའི་ཁ་པར་གཟུགས་བརྙན་འདེམས། ཆོག་མཆན་གཏན་འཁེལ་ནས་མིང་མི་འདྲ་བའི་དཔེ་གསར་བཟོ་ཞིང་འགོ་སློང་།",
     "Manage only this package's actions. Unselected actions remain when uninstalling.": "ཐུམ་སྒྲིལ་འདིའི་བྱ་བ་ཁོ་ན་དོ་དམ། སྒྲིག་འཇུག་སུབ་སྐབས་མ་འདེམས་པའི་བྱ་བ་ཉར།",
     "Desktop background only. Configure user-level Git to prefer the system proxy and fall back to a direct connection.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་ཁོ་ན། སྤྱོད་མཁན་རིམ་པའི Git ལ་མ་ལག་གི་ཚབ་སྦྲེལ་སྔོན་འདེམས་བྱས་ནས་མི་འགྲུབ་ཚེ་ཐད་སྦྲེལ་ལ་ཕྱིར་ལོག་པར་སྒྲིག",
-    "Desktop background only. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་ཁོ་ན། CMD ནང SDK བརྟག་དཔྱད་བྱས་ནས་སྒྲིག་ཆས་དང་མ་ལག་གཟུགས་བརྙན་འདེམས། དེ་ནས Android AVD གསར་བཟོ་ཡང་ན་འགོ་སློང་།",
-    "Desktop background only. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་ཁོ་ན། ཡོད་ཟིན་པའི DevEco Emulator དཔེ་བཤེར་ནས་གཅིག་འགོ་སློང་ཡང་ན་གནོད་མེད་བསྐྱར་འགོ་སློང་གཏན་འཁེལ། གཞི་གྲངས་ཉར།",
-    "Desktop background only. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་ཁོ་ན། ལད་མོའི་འཕྲུལ་ཆས་ཀྱི་གནས་ཡུལ་དང /data བཤེར། གདམ་ཀ་ལྟར་གནས་སྐབས་གསོག་འཇོག་བསྐྱར་སྒྲིག་དང་གནད་འཕིགས་སྒྲིག་འཇུག་སུབ་པ་དང AVD གྲབས་ཉར་བྱས་ནས་འཁྱག་འགོ་སློང་གིས་བསྐྱར་ཚོད་བྱེད།",
+    "On the desktop background or a single Android or Flutter project root. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་སམ་ Android ཡང་ན་ Flutter ལས་གཞིའི་རྩ་བའི་སྣོད་འཛིན་གཅིག་འདེམས་སྐབས། CMD ནང SDK བརྟག་དཔྱད་བྱས་ནས་སྒྲིག་ཆས་དང་མ་ལག་གཟུགས་བརྙན་འདེམས། དེ་ནས Android AVD གསར་བཟོ་ཡང་ན་འགོ་སློང་།",
+    "On the desktop background or a single HarmonyOS or Flutter project root. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་སམ་ HarmonyOS ཡང་ན་ Flutter ལས་གཞིའི་རྩ་བའི་སྣོད་འཛིན་གཅིག་འདེམས་སྐབས། ཡོད་ཟིན་པའི DevEco Emulator དཔེ་བཤེར་ནས་གཅིག་འགོ་སློང་ཡང་ན་གནོད་མེད་བསྐྱར་འགོ་སློང་གཏན་འཁེལ། གཞི་གྲངས་ཉར།",
+    "On the desktop background or a single Android or Flutter project root. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་སམ་ Android ཡང་ན་ Flutter ལས་གཞིའི་རྩ་བའི་སྣོད་འཛིན་གཅིག་འདེམས་སྐབས། ལད་མོའི་འཕྲུལ་ཆས་ཀྱི་གནས་ཡུལ་དང /data བཤེར། གདམ་ཀ་ལྟར་གནས་སྐབས་གསོག་འཇོག་བསྐྱར་སྒྲིག་དང་གནད་འཕིགས་སྒྲིག་འཇུག་སུབ་པ་དང AVD གྲབས་ཉར་བྱས་ནས་འཁྱག་འགོ་སློང་གིས་བསྐྱར་ཚོད་བྱེད།",
     "Show the next action on the desktop background. Toggle hidden files for the current user's Explorer without changing protected-system-file settings.": "ཅོག་ངོས་རྒྱབ་ལྗོངས་སུ་རྗེས་མའི་བྱ་བ་མངོན། ད་ལྟའི་སྤྱོད་མཁན་གྱི Explorer ནང་སྦས་པའི་ཡིག་ཆ་མངོན་སྦས་བརྗེ། སྲུང་སྐྱོབ་མ་ལག་ཡིག་ཆའི་སྒྲིག་འགོད་མི་སྒྱུར།",
     "Visible only for nonempty native Android or valid Flutter (official / HarmonyOS) project roots. Validated again before opening.": "ནང་དོན་སྟོང་མིན་པའི་གདོད་མའི Android ཡང་ན་ནུས་ལྡན Flutter（གཞུང་ཕྱོགས / HarmonyOS）ལས་གཞིའི་རྩ་བའི་དཀར་ཆག་ཁོ་ནར་མངོན། ཁ་མ་ཕྱེ་གོང་བསྐྱར་དུ་བདེན་དཔང་བྱེད།",
     "Preview: the selection is shown in the log. No installation or uninstallation was performed.": "སྔོན་ལྟ། འདེམས་པ་ཟིན་ཐོར་མངོན། སྒྲིག་འཇུག་དང་སྒྲིག་འཇུག་སུབ་པ་གང་ཡང་མ་བྱས།",
@@ -1272,9 +1461,69 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "བདམས་པའི་ཡིག་ཆ་དང་ཡིག་སྣོད་ཐད་ཀར་སུབ། གཡོན་གྱི་མཐེབ་དམར་པོས་གཏན་འཁེལ་དང་གཡས་ཀྱི་མཐེབ་སྔོན་པོས་དོར་བ། སོར་བཞག་ནི་དོར་བ་ཡིན། སུབ་ཟིན་པ་གད་སྙིགས་སྒམ་ནས་སླར་གསོ་མི་ཐུབ།"
   },
   "ja": {
+    "🧯 Clean Android / OpenHarmony builds": "🧯 Android / OpenHarmony ビルドを削除",
+    "Clean only Android and OpenHarmony build artifacts in the current Flutter, Android or OpenHarmony project. Other platforms and shared caches are preserved.": "現在の Flutter、Android、OpenHarmony プロジェクトの Android と OpenHarmony のビルド成果物のみ削除します。他のプラットフォームと共有キャッシュは保持します。",
+    "🔤 Convert relative Dart imports to package imports": "🔤 Dart の相対 import を package 参照に変換",
+    "🗑️ Clean build artifacts in this Flutter project": "🗑️ 現在の Flutter プロジェクトのビルド成果物を削除",
+    "🐧 Upgrade Linux dependencies": "🐧 Linux の依存関係を更新",
+    "🤖 Build an Android package": "🤖 Android パッケージをビルド",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN has an optional setup window and targets Android on Windows.": "RN、Android、HarmonyOS、Web、uni-app のプロジェクトツール。RN の設定画面は個別に有効にできます。Windows での対象は Android です。",
+    "🚀 Set up RN project": "🚀 RN プロジェクトを一括設定",
+    "🧹 Flutter cleanup and maintenance": "🧹 Flutter のクリーンアップと保守",
+    "Done": "完了",
+    "Move up": "上へ移動",
+    "Move down": "下へ移動",
+    "🦀 Rust development tools": "🦀 Rust 開発ツール",
+    "🩺 Check toolchain": "🩺 ツールチェーンを診断",
+    "📥 Fetch dependencies": "📥 依存関係を取得",
+    "🔍 Check code": "🔍 コードをチェック",
+    "📦 Build for debugging": "📦 デバッグビルド",
+    "🚀 Build for release": "🚀 リリースビルド",
+    "▶️ Run project": "▶️ プロジェクトを実行",
+    "🧪 Run tests": "🧪 テストを実行",
+    "📐 Check formatting": "📐 書式をチェック",
+    "🔎 Lint code": "🔎 静的解析を実行",
+    "📚 Generate documentation": "📚 ドキュメントを生成",
+    "☕ Java development tools": "☕ Java 開発ツール",
+    "📥 Resolve dependencies": "📥 依存関係を解決",
+    "📦 Build project": "📦 プロジェクトをビルド",
+    "🐹 Go development tools": "🐹 Go 開発ツール",
+    "📥 Download dependencies": "📥 依存関係をダウンロード",
+    "🧩 Tidy dependencies": "🧩 依存関係を整理",
+    "🔷 C++ development tools": "🔷 C++ 開発ツール",
+    "⚙️ Configure build": "⚙️ ビルドを構成",
+    "🔹 C development tools": "🔹 C 開発ツール",
+    "💎 Ruby development tools": "💎 Ruby 開発ツール",
+    "📥 Install dependencies": "📥 依存関係をインストール",
+    "🔍 Check dependencies": "🔍 依存関係をチェック",
+    "📋 List tasks": "📋 タスクを一覧表示",
+    "🐍 Python development tools": "🐍 Python 開発ツール",
+    "🐍 Create virtual environment": "🐍 仮想環境を作成",
+    "📦 Build distribution packages": "📦 配布パッケージをビルド",
+    "🧰 Programming language tools": "🧰 プログラミング言語の開発ツール",
+    "Show enabled actions for matching project folders and check required tools before running.": "対応するプロジェクトのルートに有効な操作を表示し、実行前に必要なツールを確認します。",
     "Search features": "機能を検索",
     "No matching features": "一致する機能はありません",
     "Drag group": "グループをドラッグ",
+    "⚛️ RN development tools": "⚛️ RN 開発ツール",
+    "🤖 Android development tools": "🤖 Android 開発ツール",
+    "🕊️ HarmonyOS development tools": "🕊️ HarmonyOS 開発ツール",
+    "🌐 Web development tools": "🌐 Web 開発ツール",
+    "🌈 uni-app development tools": "🌈 uni-app 開発ツール",
+    "🚀 Configure development environment": "🚀 開発環境を設定",
+    "▶️ Run project in Terminal": "▶️ ターミナルでプロジェクトを実行",
+    "🛠️ Open in DevEco-Studio": "🛠️ DevEco-Studio で開く",
+    "📦 Build and package": "📦 ビルドとパッケージ作成",
+    "📥 Fetch project dependencies": "📥 プロジェクトの依存関係を取得",
+    "🧩 Export dependency snapshot": "🧩 依存関係のスナップショットをエクスポート",
+    "📤 Import dependency snapshot": "📤 依存関係のスナップショットをインポート",
+    "⬆️ Upgrade project dependencies": "⬆️ プロジェクトの依存関係を更新",
+    "⚙️ Automation tools": "⚙️ 自動化ツール",
+    "🩺 Project diagnostics": "🩺 プロジェクト診断",
+    "▶️ Run RN in Terminal (Android)": "▶️ ターミナルでプロジェクトを実行 · RN (Android)",
+    "📦 Build RN Android package": "📦 ビルドとパッケージ作成 · RN Android",
+    "🧰 Frontend development tools": "🧰 フロントエンド開発ツール",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN uses Android for local builds on Windows.": "RN、Android、HarmonyOS、Web、uni-app のプロジェクトツール。Windows での RN のローカルビルドには Android を使用します。",
     "Close management panel": "管理パネルを閉じる",
     "Minimize to tray": "通知領域に格納",
     "Exit completely": "完全に終了",
@@ -1491,10 +1740,31 @@ $panelExtendedJson = @'
     "🐧 Linux Flutter diagnostics": "🐧 Linux Flutter の環境診断",
     "💠 Open project in Visual Studio": "💠 Visual Studio でプロジェクトを開く",
     "💻 Open in terminal": "💻 ターミナルで開く",
+    "🌱 Create and sync a local Git repository": "🌱 ローカル Git リポジトリを作成して同期",
+    "Create the first commit in a folder without a direct .git entry. Confirm to push.": "直下に .git がないフォルダーで初回コミットを作成し、確認後にプッシュします。",
+    "🐙 Create a remote GitHub repository only": "🐙 GitHub リモートリポジトリの作成のみ",
+    "Create an empty public repository under the current account without changing the selected folder.": "現在のアカウントに空の公開リポジトリを作成します。選択したフォルダーは変更しません。",
+    "🚀 Create and sync a GitHub repository": "🚀 GitHub リポジトリを作成して同期",
+    "Create a public repository and the first local commit. Confirm to push.": "公開リポジトリを作成してローカルで初回コミットし、確認後にプッシュします。",
+    "🧰 Configure Git filters": "🧰 Git フィルターを設定",
+    "Prepare or enable Markdown table of contents and line count filters without committing.": "Markdown の目次と有効行数のフィルターを準備または有効化します。自動コミットはしません。",
+    "⏫ Push only": "⏫ プッシュのみ",
+    "Choose a branch on origin, push the local branch of the same name and set its upstream.": "origin のブランチを選び、同名のローカルブランチをプッシュして上流を設定します。",
+    "📖 Open README.md": "📖 README.md を開く",
+    "Open README.md in this folder with the default app, without searching subfolders.": "このフォルダー直下の README.md を既定のアプリで開きます。サブフォルダーは検索しません。",
+    "🧜 Export Mermaid diagrams": "🧜 Mermaid 図を書き出す",
+    "Choose a source from the desktop or export diagrams directly from a selected .md file.": "デスクトップで入力元を選ぶか、選択した .md ファイルから図を直接書き出します。",
     "📄 View file in terminal": "📄 ターミナルでファイルを表示",
     "📋 Copy absolute path": "📋 絶対パスをコピー",
     "📚 Download Gradle distributions and build plugins": "📚 Gradle 配布物とビルドプラグインをダウンロード",
     "📝 Open project in VSCode": "📝 VSCode でプロジェクトを開く",
+    "🔄 Upgrade all applicable dependencies": "🔄 対象の依存関係をすべて更新",
+    "📦 Upgrade Flutter Pub dependencies": "📦 Flutter Pub の依存関係を更新",
+    "🤖 Upgrade Android dependencies": "🤖 Android の依存関係を更新",
+    "🕊️ Upgrade OpenHarmony dependencies": "🕊️ OpenHarmony の依存関係を更新",
+    "🌐 Upgrade Web / JavaScript dependencies": "🌐 Web / JavaScript の依存関係を更新",
+    "🪟 Upgrade Windows dependencies": "🪟 Windows の依存関係を更新",
+    "🧱 Upgrade dependencies from native manifests": "🧱 ネイティブマニフェストの依存関係を更新",
     "🔄 Update development environment (update)": "🔄 開発環境を更新 (update)",
     "Desktop background only. Update installed development tools and global npm tools.": "デスクトップの背景のみ。インストール済みの開発ツールとグローバル npm ツールを更新します。",
     "📡 Configure Git dynamic proxy": "📡 Git 動的プロキシを設定",
@@ -1567,12 +1837,12 @@ $panelExtendedJson = @'
     "Check the SDK version and tools from the Flutter project root. View the results in the terminal.": "Flutter プロジェクトのルートで SDK のバージョンとツール環境を確認します。結果はターミナルに表示されます。",
     "Flutter roots only. Preview configured generators, then fetch dependencies and generate code after confirmation. Deleting conflicts requires separate opt-in.": "Flutter ルートのみ表示します。設定済みジェネレーターをプレビューし、確認後に依存関係の取得とコード生成を行います。競合ファイルの削除には個別の同意が必要です。",
     "Git worktree folders only. Detect nested repositories. Soft mode preserves the index and worktree; hard mode requires exact YES confirmation.": "Git ワークツリーフォルダのみ表示します。入れ子のリポジトリを認識します。soft はインデックスと作業内容を保持し、hard には正確な YES の確認が必要です。",
-    "Desktop background on x64 Windows only. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "x64 Windows のデスクトップ背景のみ表示します。不足するツールは SDL ミラーから、システムイメージは公式 Emulator から取得します。Enter で安定版の電話イメージを選び、ライセンスを確認して一意のインスタンスを作成・起動します。",
+    "On the desktop background or a single HarmonyOS or Flutter project root on x64 Windows. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "x64 Windows のデスクトップの背景、または HarmonyOS か Flutter のプロジェクトルートを 1 つ選択したときに表示します。不足するツールは SDL ミラーから、システムイメージは公式 Emulator から取得します。Enter で安定版の電話イメージを選び、ライセンスを確認して一意のインスタンスを作成・起動します。",
     "Manage only this package's actions. Unselected actions remain when uninstalling.": "このパッケージの操作のみを管理します。アンインストール時も未選択の操作は保持します。",
     "Desktop background only. Configure user-level Git to prefer the system proxy and fall back to a direct connection.": "デスクトップ背景のみ表示します。ユーザーレベルの Git を設定し、システムプロキシを優先して、失敗時は直接接続に切り替えます。",
-    "Desktop background only. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "デスクトップ背景のみ表示します。CMD で SDK を診断し、機種とシステムイメージを選択して Android AVD を作成または起動します。",
-    "Desktop background only. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "デスクトップ背景のみ表示します。既存の DevEco Emulator とインスタンスを確認し、選択したものを起動するか、確認後にデータを保持して再起動します。",
-    "Desktop background only. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "デスクトップ背景のみ表示します。エミュレーターの場所と /data を確認します。任意でキャッシュのリセット、正確なアンインストール、AVD 全体のバックアップとコールドブートでの再テストを行えます。",
+    "On the desktop background or a single Android or Flutter project root. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "デスクトップの背景、または Android か Flutter のプロジェクトルートを 1 つ選択したときに表示します。CMD で SDK を診断し、機種とシステムイメージを選択して Android AVD を作成または起動します。",
+    "On the desktop background or a single HarmonyOS or Flutter project root. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "デスクトップの背景、または HarmonyOS か Flutter のプロジェクトルートを 1 つ選択したときに表示します。既存の DevEco Emulator とインスタンスを確認し、選択したものを起動するか、確認後にデータを保持して再起動します。",
+    "On the desktop background or a single Android or Flutter project root. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "デスクトップの背景、または Android か Flutter のプロジェクトルートを 1 つ選択したときに表示します。エミュレーターの場所と /data を確認します。任意でキャッシュのリセット、正確なアンインストール、AVD 全体のバックアップとコールドブートでの再テストを行えます。",
     "Show the next action on the desktop background. Toggle hidden files for the current user's Explorer without changing protected-system-file settings.": "デスクトップ背景に次の操作を表示します。現在のユーザーの Explorer で隠しファイルを切り替え、保護されたシステムファイルの設定は変更しません。",
     "Visible only for nonempty native Android or valid Flutter (official / HarmonyOS) project roots. Validated again before opening.": "空でないネイティブ Android または有効な Flutter（公式 / HarmonyOS）のプロジェクトルートのみ表示し、開く前にも検証します。",
     "Preview: the selection is shown in the log. No installation or uninstallation was performed.": "プレビューのみ：選択内容をログに表示しました。インストールやアンインストールは行っていません。",
@@ -1661,9 +1931,69 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "選択したファイルやフォルダーを直接削除します。左の赤い確認ボタン、右の青いキャンセルボタンを表示し、既定はキャンセルです。削除後はごみ箱から復元できません。"
   },
   "fr": {
+    "🧯 Clean Android / OpenHarmony builds": "🧯 Nettoyer les compilations Android / OpenHarmony",
+    "Clean only Android and OpenHarmony build artifacts in the current Flutter, Android or OpenHarmony project. Other platforms and shared caches are preserved.": "Nettoyer uniquement les fichiers de compilation Android et OpenHarmony du projet Flutter, Android ou OpenHarmony actuel. Les autres plateformes et les caches partagés sont préservés.",
+    "🔤 Convert relative Dart imports to package imports": "🔤 Convertir les imports relatifs Dart en imports package",
+    "🗑️ Clean build artifacts in this Flutter project": "🗑️ Nettoyer les fichiers de compilation de ce projet Flutter",
+    "🐧 Upgrade Linux dependencies": "🐧 Mettre à niveau les dépendances Linux",
+    "🤖 Build an Android package": "🤖 Créer un paquet Android",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN has an optional setup window and targets Android on Windows.": "Outils de projet pour RN, Android, HarmonyOS, Web et uni-app. RN propose une fenêtre de configuration facultative et cible Android sous Windows.",
+    "🚀 Set up RN project": "🚀 Configurer le projet RN",
+    "🧹 Flutter cleanup and maintenance": "🧹 Nettoyage et maintenance Flutter",
+    "Done": "Terminé",
+    "Move up": "Monter",
+    "Move down": "Descendre",
+    "🦀 Rust development tools": "🦀 Outils de développement Rust",
+    "🩺 Check toolchain": "🩺 Vérifier la chaîne d’outils",
+    "📥 Fetch dependencies": "📥 Récupérer les dépendances",
+    "🔍 Check code": "🔍 Vérifier le code",
+    "📦 Build for debugging": "📦 Compiler pour le débogage",
+    "🚀 Build for release": "🚀 Compiler pour la publication",
+    "▶️ Run project": "▶️ Exécuter le projet",
+    "🧪 Run tests": "🧪 Exécuter les tests",
+    "📐 Check formatting": "📐 Vérifier le formatage",
+    "🔎 Lint code": "🔎 Analyser le code",
+    "📚 Generate documentation": "📚 Générer la documentation",
+    "☕ Java development tools": "☕ Outils de développement Java",
+    "📥 Resolve dependencies": "📥 Résoudre les dépendances",
+    "📦 Build project": "📦 Compiler le projet",
+    "🐹 Go development tools": "🐹 Outils de développement Go",
+    "📥 Download dependencies": "📥 Télécharger les dépendances",
+    "🧩 Tidy dependencies": "🧩 Organiser les dépendances",
+    "🔷 C++ development tools": "🔷 Outils de développement C++",
+    "⚙️ Configure build": "⚙️ Configurer la compilation",
+    "🔹 C development tools": "🔹 Outils de développement C",
+    "💎 Ruby development tools": "💎 Outils de développement Ruby",
+    "📥 Install dependencies": "📥 Installer les dépendances",
+    "🔍 Check dependencies": "🔍 Vérifier les dépendances",
+    "📋 List tasks": "📋 Lister les tâches",
+    "🐍 Python development tools": "🐍 Outils de développement Python",
+    "🐍 Create virtual environment": "🐍 Créer un environnement virtuel",
+    "📦 Build distribution packages": "📦 Créer les paquets de distribution",
+    "🧰 Programming language tools": "🧰 Outils de programmation",
+    "Show enabled actions for matching project folders and check required tools before running.": "Afficher les actions activées à la racine des projets compatibles et vérifier les outils nécessaires avant exécution.",
     "Search features": "Rechercher des fonctions",
     "No matching features": "Aucune fonction correspondante",
     "Drag group": "Déplacer le groupe",
+    "⚛️ RN development tools": "⚛️ Outils de développement RN",
+    "🤖 Android development tools": "🤖 Outils de développement Android",
+    "🕊️ HarmonyOS development tools": "🕊️ Outils de développement HarmonyOS",
+    "🌐 Web development tools": "🌐 Outils de développement Web",
+    "🌈 uni-app development tools": "🌈 Outils de développement uni-app",
+    "🚀 Configure development environment": "🚀 Configurer l’environnement de développement",
+    "▶️ Run project in Terminal": "▶️ Exécuter le projet dans Terminal",
+    "🛠️ Open in DevEco-Studio": "🛠️ Ouvrir dans DevEco-Studio",
+    "📦 Build and package": "📦 Compiler et empaqueter",
+    "📥 Fetch project dependencies": "📥 Récupérer les dépendances du projet",
+    "🧩 Export dependency snapshot": "🧩 Exporter un instantané des dépendances",
+    "📤 Import dependency snapshot": "📤 Importer un instantané des dépendances",
+    "⬆️ Upgrade project dependencies": "⬆️ Mettre à jour les dépendances du projet",
+    "⚙️ Automation tools": "⚙️ Outils d’automatisation",
+    "🩺 Project diagnostics": "🩺 Diagnostiquer le projet",
+    "▶️ Run RN in Terminal (Android)": "▶️ Exécuter le projet dans Terminal · RN (Android)",
+    "📦 Build RN Android package": "📦 Compiler et empaqueter · RN Android",
+    "🧰 Frontend development tools": "🧰 Outils de développement front-end",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN uses Android for local builds on Windows.": "Outils de projet pour RN, Android, HarmonyOS, Web et uni-app. Sous Windows, les builds locaux de RN ciblent Android.",
     "Close management panel": "Fermer le panneau de gestion",
     "Minimize to tray": "Réduire dans la zone de notification",
     "Exit completely": "Quitter complètement",
@@ -1880,10 +2210,31 @@ $panelExtendedJson = @'
     "🐧 Linux Flutter diagnostics": "🐧 Diagnostic Flutter Linux",
     "💠 Open project in Visual Studio": "💠 Ouvrir le projet dans Visual Studio",
     "💻 Open in terminal": "💻 Ouvrir dans le terminal",
+    "🌱 Create and sync a local Git repository": "🌱 Créer et synchroniser un dépôt Git local",
+    "Create the first commit in a folder without a direct .git entry. Confirm to push.": "Créer le premier commit dans un dossier sans entrée .git directe, puis pousser après confirmation.",
+    "🐙 Create a remote GitHub repository only": "🐙 Créer uniquement un dépôt distant GitHub",
+    "Create an empty public repository under the current account without changing the selected folder.": "Créer un dépôt public vide sur le compte actuel sans modifier le dossier sélectionné.",
+    "🚀 Create and sync a GitHub repository": "🚀 Créer et synchroniser un dépôt GitHub",
+    "Create a public repository and the first local commit. Confirm to push.": "Créer un dépôt public et le premier commit local, puis pousser après confirmation.",
+    "🧰 Configure Git filters": "🧰 Configurer les filtres Git",
+    "Prepare or enable Markdown table of contents and line count filters without committing.": "Préparer ou activer les filtres de sommaire et de comptage des lignes Markdown sans créer de commit.",
+    "⏫ Push only": "⏫ Pousser uniquement",
+    "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Choisir une branche sur origin, pousser la branche locale du même nom et définir son suivi.",
+    "📖 Open README.md": "📖 Ouvrir README.md",
+    "Open README.md in this folder with the default app, without searching subfolders.": "Ouvrir le fichier README.md de ce dossier avec l’application par défaut, sans parcourir les sous-dossiers.",
+    "🧜 Export Mermaid diagrams": "🧜 Exporter les diagrammes Mermaid",
+    "Choose a source from the desktop or export diagrams directly from a selected .md file.": "Choisissez une source depuis le bureau ou exportez directement les diagrammes du fichier .md sélectionné.",
     "📄 View file in terminal": "📄 Afficher le fichier dans le terminal",
     "📋 Copy absolute path": "📋 Copier le chemin absolu",
     "📚 Download Gradle distributions and build plugins": "📚 Télécharger les distributions et plugins de compilation Gradle",
     "📝 Open project in VSCode": "📝 Ouvrir le projet dans VSCode",
+    "🔄 Upgrade all applicable dependencies": "🔄 Mettre à niveau toutes les dépendances applicables",
+    "📦 Upgrade Flutter Pub dependencies": "📦 Mettre à niveau les dépendances Flutter Pub",
+    "🤖 Upgrade Android dependencies": "🤖 Mettre à niveau les dépendances Android",
+    "🕊️ Upgrade OpenHarmony dependencies": "🕊️ Mettre à niveau les dépendances OpenHarmony",
+    "🌐 Upgrade Web / JavaScript dependencies": "🌐 Mettre à niveau les dépendances Web / JavaScript",
+    "🪟 Upgrade Windows dependencies": "🪟 Mettre à niveau les dépendances Windows",
+    "🧱 Upgrade dependencies from native manifests": "🧱 Mettre à niveau les dépendances des manifestes natifs",
     "🔄 Update development environment (update)": "🔄 Mettre à jour l’environnement de développement (update)",
     "Desktop background only. Update installed development tools and global npm tools.": "Arrière-plan du bureau uniquement. Met à jour les outils de développement installés et les outils npm globaux.",
     "📡 Configure Git dynamic proxy": "📡 Configurer le proxy dynamique Git",
@@ -1956,12 +2307,12 @@ $panelExtendedJson = @'
     "Check the SDK version and tools from the Flutter project root. View the results in the terminal.": "Vérifiez la version du SDK et les outils depuis la racine du projet Flutter. Les résultats s’affichent dans le terminal.",
     "Flutter roots only. Preview configured generators, then fetch dependencies and generate code after confirmation. Deleting conflicts requires separate opt-in.": "Racines de projets Flutter uniquement. Prévisualiser les générateurs configurés, puis récupérer les dépendances et générer le code après confirmation. La suppression des conflits exige un accord distinct.",
     "Git worktree folders only. Detect nested repositories. Soft mode preserves the index and worktree; hard mode requires exact YES confirmation.": "Dossiers d’arbres de travail Git uniquement. Détecter les dépôts imbriqués. Le mode soft préserve l’index et l’arbre de travail ; le mode hard exige la saisie exacte de YES.",
-    "Desktop background on x64 Windows only. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "Arrière-plan du bureau sur Windows x64 uniquement. Les outils manquants proviennent du miroir SDL ; les images système manquantes proviennent de l’Emulator officiel. Entrée choisit une image de téléphone stable ; confirmer sa licence pour créer et démarrer une instance unique.",
+    "On the desktop background or a single HarmonyOS or Flutter project root on x64 Windows. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "Sous Windows x64, sur le bureau ou à la racine d’un projet HarmonyOS ou Flutter. Les outils manquants proviennent du miroir SDL ; les images système manquantes proviennent de l’Emulator officiel. Entrée choisit une image de téléphone stable ; confirmer sa licence pour créer et démarrer une instance unique.",
     "Manage only this package's actions. Unselected actions remain when uninstalling.": "Gérer uniquement les actions de ce paquet. Les actions non sélectionnées sont conservées lors de la désinstallation.",
     "Desktop background only. Configure user-level Git to prefer the system proxy and fall back to a direct connection.": "Arrière-plan du bureau uniquement. Configurer Git au niveau utilisateur pour privilégier le proxy système et utiliser une connexion directe en repli.",
-    "Desktop background only. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "Arrière-plan du bureau uniquement. Diagnostiquer le SDK dans CMD, choisir un appareil et une image système, puis créer ou démarrer un AVD Android.",
-    "Desktop background only. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "Arrière-plan du bureau uniquement. Vérifier les instances DevEco Emulator existantes, puis en démarrer une ou confirmer un redémarrage sans destruction. Les données sont préservées.",
-    "Desktop background only. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "Arrière-plan du bureau uniquement. Vérifier l’emplacement de l’émulateur et /data ; proposer la réinitialisation des caches, une désinstallation ciblée, la sauvegarde de l’AVD et un nouveau test avec démarrage à froid.",
+    "On the desktop background or a single Android or Flutter project root. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "Sur le bureau ou à la racine d’un projet Android ou Flutter. Diagnostiquer le SDK dans CMD, choisir un appareil et une image système, puis créer ou démarrer un AVD Android.",
+    "On the desktop background or a single HarmonyOS or Flutter project root. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "Sur le bureau ou à la racine d’un projet HarmonyOS ou Flutter. Vérifier les instances DevEco Emulator existantes, puis en démarrer une ou confirmer un redémarrage sans destruction. Les données sont préservées.",
+    "On the desktop background or a single Android or Flutter project root. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "Sur le bureau ou à la racine d’un projet Android ou Flutter. Vérifier l’emplacement de l’émulateur et /data ; proposer la réinitialisation des caches, une désinstallation ciblée, la sauvegarde de l’AVD et un nouveau test avec démarrage à froid.",
     "Show the next action on the desktop background. Toggle hidden files for the current user's Explorer without changing protected-system-file settings.": "Afficher l’action suivante sur l’arrière-plan du bureau. Basculer l’affichage des fichiers cachés dans l’Explorer de l’utilisateur actuel sans changer les paramètres des fichiers système protégés.",
     "Visible only for nonempty native Android or valid Flutter (official / HarmonyOS) project roots. Validated again before opening.": "Visible uniquement pour les racines non vides de projets Android natifs ou Flutter valides (officiel / HarmonyOS). Nouvelle validation avant ouverture.",
     "Preview: the selection is shown in the log. No installation or uninstallation was performed.": "Aperçu : la sélection apparaît dans le journal. Aucune installation ni désinstallation n’a été effectuée.",
@@ -2050,9 +2401,69 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Supprime directement les fichiers ou dossiers sélectionnés. Confirmation rouge à gauche, annulation bleue à droite ; annulation par défaut. Restauration depuis la Corbeille impossible."
   },
   "es": {
+    "🧯 Clean Android / OpenHarmony builds": "🧯 Limpiar compilaciones de Android / OpenHarmony",
+    "Clean only Android and OpenHarmony build artifacts in the current Flutter, Android or OpenHarmony project. Other platforms and shared caches are preserved.": "Limpiar solo los archivos de compilación de Android y OpenHarmony del proyecto actual de Flutter, Android u OpenHarmony. Se conservan las demás plataformas y las cachés compartidas.",
+    "🔤 Convert relative Dart imports to package imports": "🔤 Convertir imports relativos de Dart a imports de paquete",
+    "🗑️ Clean build artifacts in this Flutter project": "🗑️ Limpiar los archivos de compilación de este proyecto Flutter",
+    "🐧 Upgrade Linux dependencies": "🐧 Actualizar dependencias de Linux",
+    "🤖 Build an Android package": "🤖 Compilar un paquete de Android",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN has an optional setup window and targets Android on Windows.": "Herramientas de proyecto para RN, Android, HarmonyOS, Web y uni-app. RN ofrece una ventana de configuración opcional y usa Android como destino en Windows.",
+    "🚀 Set up RN project": "🚀 Configurar el proyecto RN",
+    "🧹 Flutter cleanup and maintenance": "🧹 Limpieza y mantenimiento de Flutter",
+    "Done": "Listo",
+    "Move up": "Subir",
+    "Move down": "Bajar",
+    "🦀 Rust development tools": "🦀 Herramientas de desarrollo de Rust",
+    "🩺 Check toolchain": "🩺 Comprobar la cadena de herramientas",
+    "📥 Fetch dependencies": "📥 Obtener dependencias",
+    "🔍 Check code": "🔍 Comprobar código",
+    "📦 Build for debugging": "📦 Compilar para depuración",
+    "🚀 Build for release": "🚀 Compilar para distribución",
+    "▶️ Run project": "▶️ Ejecutar proyecto",
+    "🧪 Run tests": "🧪 Ejecutar pruebas",
+    "📐 Check formatting": "📐 Comprobar formato",
+    "🔎 Lint code": "🔎 Analizar código",
+    "📚 Generate documentation": "📚 Generar documentación",
+    "☕ Java development tools": "☕ Herramientas de desarrollo de Java",
+    "📥 Resolve dependencies": "📥 Resolver dependencias",
+    "📦 Build project": "📦 Compilar proyecto",
+    "🐹 Go development tools": "🐹 Herramientas de desarrollo de Go",
+    "📥 Download dependencies": "📥 Descargar dependencias",
+    "🧩 Tidy dependencies": "🧩 Organizar dependencias",
+    "🔷 C++ development tools": "🔷 Herramientas de desarrollo de C++",
+    "⚙️ Configure build": "⚙️ Configurar compilación",
+    "🔹 C development tools": "🔹 Herramientas de desarrollo de C",
+    "💎 Ruby development tools": "💎 Herramientas de desarrollo de Ruby",
+    "📥 Install dependencies": "📥 Instalar dependencias",
+    "🔍 Check dependencies": "🔍 Comprobar dependencias",
+    "📋 List tasks": "📋 Listar tareas",
+    "🐍 Python development tools": "🐍 Herramientas de desarrollo de Python",
+    "🐍 Create virtual environment": "🐍 Crear entorno virtual",
+    "📦 Build distribution packages": "📦 Crear paquetes de distribución",
+    "🧰 Programming language tools": "🧰 Herramientas de programación",
+    "Show enabled actions for matching project folders and check required tools before running.": "Muestra las acciones habilitadas en la raíz de los proyectos compatibles y comprueba las herramientas antes de ejecutar.",
     "Search features": "Buscar funciones",
     "No matching features": "No hay funciones coincidentes",
     "Drag group": "Arrastrar grupo",
+    "⚛️ RN development tools": "⚛️ Herramientas de desarrollo de RN",
+    "🤖 Android development tools": "🤖 Herramientas de desarrollo de Android",
+    "🕊️ HarmonyOS development tools": "🕊️ Herramientas de desarrollo de HarmonyOS",
+    "🌐 Web development tools": "🌐 Herramientas de desarrollo de Web",
+    "🌈 uni-app development tools": "🌈 Herramientas de desarrollo de uni-app",
+    "🚀 Configure development environment": "🚀 Configurar el entorno de desarrollo",
+    "▶️ Run project in Terminal": "▶️ Ejecutar el proyecto en Terminal",
+    "🛠️ Open in DevEco-Studio": "🛠️ Abrir en DevEco-Studio",
+    "📦 Build and package": "📦 Compilar y empaquetar",
+    "📥 Fetch project dependencies": "📥 Obtener las dependencias del proyecto",
+    "🧩 Export dependency snapshot": "🧩 Exportar instantánea de dependencias",
+    "📤 Import dependency snapshot": "📤 Importar instantánea de dependencias",
+    "⬆️ Upgrade project dependencies": "⬆️ Actualizar las dependencias del proyecto",
+    "⚙️ Automation tools": "⚙️ Herramientas de automatización",
+    "🩺 Project diagnostics": "🩺 Diagnóstico del proyecto",
+    "▶️ Run RN in Terminal (Android)": "▶️ Ejecutar el proyecto en Terminal · RN (Android)",
+    "📦 Build RN Android package": "📦 Compilar y empaquetar · RN Android",
+    "🧰 Frontend development tools": "🧰 Herramientas de desarrollo frontend",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN uses Android for local builds on Windows.": "Herramientas de proyecto para RN, Android, HarmonyOS, Web y uni-app. Las compilaciones locales de RN en Windows se destinan a Android.",
     "Close management panel": "Cerrar el panel de gestión",
     "Minimize to tray": "Minimizar a la bandeja",
     "Exit completely": "Salir por completo",
@@ -2269,10 +2680,31 @@ $panelExtendedJson = @'
     "🐧 Linux Flutter diagnostics": "🐧 Diagnóstico Flutter de Linux",
     "💠 Open project in Visual Studio": "💠 Abrir proyecto en Visual Studio",
     "💻 Open in terminal": "💻 Abrir en el terminal",
+    "🌱 Create and sync a local Git repository": "🌱 Crear y sincronizar un repositorio Git local",
+    "Create the first commit in a folder without a direct .git entry. Confirm to push.": "Crea el primer commit en una carpeta sin .git en su raíz. Confirma para subirlo.",
+    "🐙 Create a remote GitHub repository only": "🐙 Solo crear un repositorio remoto de GitHub",
+    "Create an empty public repository under the current account without changing the selected folder.": "Crea un repositorio público vacío en la cuenta actual sin modificar la carpeta seleccionada.",
+    "🚀 Create and sync a GitHub repository": "🚀 Crear y sincronizar un repositorio de GitHub",
+    "Create a public repository and the first local commit. Confirm to push.": "Crea un repositorio público y el primer commit local. Confirma para subirlo.",
+    "🧰 Configure Git filters": "🧰 Configurar filtros de Git",
+    "Prepare or enable Markdown table of contents and line count filters without committing.": "Preparar o activar filtros de índice y recuento de líneas de Markdown sin crear commits.",
+    "⏫ Push only": "⏫ Solo enviar",
+    "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Elige una rama de origin, sube la rama local del mismo nombre y establece el seguimiento.",
+    "📖 Open README.md": "📖 Abrir README.md",
+    "Open README.md in this folder with the default app, without searching subfolders.": "Abrir el README.md de esta carpeta con la aplicación predeterminada, sin buscar en subcarpetas.",
+    "🧜 Export Mermaid diagrams": "🧜 Exportar diagramas de Mermaid",
+    "Choose a source from the desktop or export diagrams directly from a selected .md file.": "Elige el origen desde el escritorio o exporta directamente los diagramas del archivo .md seleccionado.",
     "📄 View file in terminal": "📄 Ver archivo en el terminal",
     "📋 Copy absolute path": "📋 Copiar ruta absoluta",
     "📚 Download Gradle distributions and build plugins": "📚 Descargar distribuciones y complementos de compilación de Gradle",
     "📝 Open project in VSCode": "📝 Abrir proyecto en VSCode",
+    "🔄 Upgrade all applicable dependencies": "🔄 Actualizar todas las dependencias aplicables",
+    "📦 Upgrade Flutter Pub dependencies": "📦 Actualizar dependencias de Flutter Pub",
+    "🤖 Upgrade Android dependencies": "🤖 Actualizar dependencias de Android",
+    "🕊️ Upgrade OpenHarmony dependencies": "🕊️ Actualizar dependencias de OpenHarmony",
+    "🌐 Upgrade Web / JavaScript dependencies": "🌐 Actualizar dependencias de Web / JavaScript",
+    "🪟 Upgrade Windows dependencies": "🪟 Actualizar dependencias de Windows",
+    "🧱 Upgrade dependencies from native manifests": "🧱 Actualizar dependencias de los manifiestos nativos",
     "🔄 Update development environment (update)": "🔄 Actualizar el entorno de desarrollo (update)",
     "Desktop background only. Update installed development tools and global npm tools.": "Solo en el fondo del escritorio. Actualiza las herramientas de desarrollo instaladas y las herramientas globales de npm.",
     "📡 Configure Git dynamic proxy": "📡 Configurar proxy dinámico de Git",
@@ -2345,12 +2777,12 @@ $panelExtendedJson = @'
     "Check the SDK version and tools from the Flutter project root. View the results in the terminal.": "Comprueba la versión del SDK y las herramientas desde la raíz del proyecto Flutter. Consulta los resultados en la terminal.",
     "Flutter roots only. Preview configured generators, then fetch dependencies and generate code after confirmation. Deleting conflicts requires separate opt-in.": "Solo raíces de proyectos Flutter. Previsualizar los generadores configurados y, tras confirmar, obtener dependencias y generar código. Eliminar conflictos requiere autorización adicional.",
     "Git worktree folders only. Detect nested repositories. Soft mode preserves the index and worktree; hard mode requires exact YES confirmation.": "Solo carpetas de árboles de trabajo Git. Detectar repositorios anidados. El modo soft conserva el índice y el árbol de trabajo; el modo hard exige confirmar exactamente con YES.",
-    "Desktop background on x64 Windows only. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "Solo fondo del escritorio en Windows x64. Las herramientas que faltan se obtienen del espejo SDL; las imágenes del sistema que faltan, del Emulator oficial. Intro selecciona una imagen estable de teléfono; confirmar su licencia para crear e iniciar una instancia única.",
+    "On the desktop background or a single HarmonyOS or Flutter project root on x64 Windows. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "En Windows x64, en el escritorio o en la raíz de un proyecto de HarmonyOS o Flutter. Las herramientas que faltan se obtienen del espejo SDL; las imágenes del sistema que faltan, del Emulator oficial. Intro selecciona una imagen estable de teléfono; confirmar su licencia para crear e iniciar una instancia única.",
     "Manage only this package's actions. Unselected actions remain when uninstalling.": "Gestionar solo las acciones de este paquete. Las acciones no seleccionadas se conservan al desinstalar.",
     "Desktop background only. Configure user-level Git to prefer the system proxy and fall back to a direct connection.": "Solo fondo del escritorio. Configurar Git para el usuario de modo que prefiera el proxy del sistema y use conexión directa como alternativa.",
-    "Desktop background only. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "Solo fondo del escritorio. Diagnosticar el SDK en CMD, elegir un dispositivo y una imagen del sistema y crear o iniciar un AVD Android.",
-    "Desktop background only. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "Solo fondo del escritorio. Comprobar las instancias existentes de DevEco Emulator y luego iniciar una o confirmar un reinicio no destructivo. Se conservan los datos.",
-    "Desktop background only. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "Solo fondo del escritorio. Comprobar la ubicación del emulador y /data; opcionalmente restablecer cachés, desinstalar de forma precisa, respaldar el AVD y repetir la prueba con arranque en frío.",
+    "On the desktop background or a single Android or Flutter project root. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "En el escritorio o en la raíz de un proyecto de Android o Flutter. Diagnosticar el SDK en CMD, elegir un dispositivo y una imagen del sistema y crear o iniciar un AVD Android.",
+    "On the desktop background or a single HarmonyOS or Flutter project root. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "En el escritorio o en la raíz de un proyecto de HarmonyOS o Flutter. Comprobar las instancias existentes de DevEco Emulator y luego iniciar una o confirmar un reinicio no destructivo. Se conservan los datos.",
+    "On the desktop background or a single Android or Flutter project root. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "En el escritorio o en la raíz de un proyecto de Android o Flutter. Comprobar la ubicación del emulador y /data; opcionalmente restablecer cachés, desinstalar de forma precisa, respaldar el AVD y repetir la prueba con arranque en frío.",
     "Show the next action on the desktop background. Toggle hidden files for the current user's Explorer without changing protected-system-file settings.": "Mostrar la siguiente acción en el fondo del escritorio. Alternar los archivos ocultos del Explorer del usuario actual sin cambiar la configuración de archivos protegidos del sistema.",
     "Visible only for nonempty native Android or valid Flutter (official / HarmonyOS) project roots. Validated again before opening.": "Visible solo para raíces no vacías de proyectos Android nativos o Flutter válidos (oficial / HarmonyOS). Se valida otra vez antes de abrir.",
     "Preview: the selection is shown in the log. No installation or uninstallation was performed.": "Vista previa: la selección aparece en el registro. No se ha instalado ni desinstalado nada.",
@@ -2439,9 +2871,69 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Elimina directamente los archivos o carpetas seleccionados. Confirmación roja a la izquierda, cancelación azul a la derecha; cancelar es la opción predeterminada. No se puede restaurar desde la Papelera."
   },
   "de": {
+    "🧯 Clean Android / OpenHarmony builds": "🧯 Android-/OpenHarmony-Builds bereinigen",
+    "Clean only Android and OpenHarmony build artifacts in the current Flutter, Android or OpenHarmony project. Other platforms and shared caches are preserved.": "Nur Android- und OpenHarmony-Builds des aktuellen Flutter-, Android- oder OpenHarmony-Projekts bereinigen. Andere Plattformen und gemeinsame Caches bleiben erhalten.",
+    "🔤 Convert relative Dart imports to package imports": "🔤 Relative Dart-Imports in Paketimporte umwandeln",
+    "🗑️ Clean build artifacts in this Flutter project": "🗑️ Build-Artefakte dieses Flutter-Projekts bereinigen",
+    "🐧 Upgrade Linux dependencies": "🐧 Linux-Abhängigkeiten aktualisieren",
+    "🤖 Build an Android package": "🤖 Android-Paket erstellen",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN has an optional setup window and targets Android on Windows.": "Projektwerkzeuge für RN, Android, HarmonyOS, Web und uni-app. RN bietet ein optionales Einrichtungsfenster und verwendet unter Windows Android als Ziel.",
+    "🚀 Set up RN project": "🚀 RN-Projekt einrichten",
+    "🧹 Flutter cleanup and maintenance": "🧹 Flutter bereinigen und warten",
+    "Done": "Fertig",
+    "Move up": "Nach oben",
+    "Move down": "Nach unten",
+    "🦀 Rust development tools": "🦀 Rust-Entwicklungswerkzeuge",
+    "🩺 Check toolchain": "🩺 Toolchain prüfen",
+    "📥 Fetch dependencies": "📥 Abhängigkeiten abrufen",
+    "🔍 Check code": "🔍 Code prüfen",
+    "📦 Build for debugging": "📦 Debug-Build erstellen",
+    "🚀 Build for release": "🚀 Release-Build erstellen",
+    "▶️ Run project": "▶️ Projekt ausführen",
+    "🧪 Run tests": "🧪 Tests ausführen",
+    "📐 Check formatting": "📐 Formatierung prüfen",
+    "🔎 Lint code": "🔎 Code analysieren",
+    "📚 Generate documentation": "📚 Dokumentation erstellen",
+    "☕ Java development tools": "☕ Java-Entwicklungswerkzeuge",
+    "📥 Resolve dependencies": "📥 Abhängigkeiten auflösen",
+    "📦 Build project": "📦 Projekt erstellen",
+    "🐹 Go development tools": "🐹 Go-Entwicklungswerkzeuge",
+    "📥 Download dependencies": "📥 Abhängigkeiten herunterladen",
+    "🧩 Tidy dependencies": "🧩 Abhängigkeiten bereinigen",
+    "🔷 C++ development tools": "🔷 C++-Entwicklungswerkzeuge",
+    "⚙️ Configure build": "⚙️ Build konfigurieren",
+    "🔹 C development tools": "🔹 C-Entwicklungswerkzeuge",
+    "💎 Ruby development tools": "💎 Ruby-Entwicklungswerkzeuge",
+    "📥 Install dependencies": "📥 Abhängigkeiten installieren",
+    "🔍 Check dependencies": "🔍 Abhängigkeiten prüfen",
+    "📋 List tasks": "📋 Aufgaben auflisten",
+    "🐍 Python development tools": "🐍 Python-Entwicklungswerkzeuge",
+    "🐍 Create virtual environment": "🐍 Virtuelle Umgebung erstellen",
+    "📦 Build distribution packages": "📦 Distributionspakete erstellen",
+    "🧰 Programming language tools": "🧰 Programmierwerkzeuge",
+    "Show enabled actions for matching project folders and check required tools before running.": "Aktivierte Aktionen in passenden Projektordnern anzeigen und erforderliche Werkzeuge vor der Ausführung prüfen.",
     "Search features": "Funktionen suchen",
     "No matching features": "Keine passenden Funktionen",
     "Drag group": "Gruppe ziehen",
+    "⚛️ RN development tools": "⚛️ RN-Entwicklungswerkzeuge",
+    "🤖 Android development tools": "🤖 Android-Entwicklungswerkzeuge",
+    "🕊️ HarmonyOS development tools": "🕊️ HarmonyOS-Entwicklungswerkzeuge",
+    "🌐 Web development tools": "🌐 Web-Entwicklungswerkzeuge",
+    "🌈 uni-app development tools": "🌈 uni-app-Entwicklungswerkzeuge",
+    "🚀 Configure development environment": "🚀 Entwicklungsumgebung konfigurieren",
+    "▶️ Run project in Terminal": "▶️ Projekt im Terminal ausführen",
+    "🛠️ Open in DevEco-Studio": "🛠️ In DevEco-Studio öffnen",
+    "📦 Build and package": "📦 Erstellen und paketieren",
+    "📥 Fetch project dependencies": "📥 Projektabhängigkeiten abrufen",
+    "🧩 Export dependency snapshot": "🧩 Abhängigkeits-Snapshot exportieren",
+    "📤 Import dependency snapshot": "📤 Abhängigkeits-Snapshot importieren",
+    "⬆️ Upgrade project dependencies": "⬆️ Projektabhängigkeiten aktualisieren",
+    "⚙️ Automation tools": "⚙️ Automatisierungswerkzeuge",
+    "🩺 Project diagnostics": "🩺 Projektdiagnose",
+    "▶️ Run RN in Terminal (Android)": "▶️ Projekt im Terminal ausführen · RN (Android)",
+    "📦 Build RN Android package": "📦 Erstellen und paketieren · RN Android",
+    "🧰 Frontend development tools": "🧰 Frontend-Entwicklungswerkzeuge",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN uses Android for local builds on Windows.": "Projektwerkzeuge für RN, Android, HarmonyOS, Web und uni-app. Lokale RN-Builds unter Windows zielen auf Android.",
     "Close management panel": "Verwaltungsfenster schließen",
     "Minimize to tray": "In den Infobereich minimieren",
     "Exit completely": "Vollständig beenden",
@@ -2658,10 +3150,31 @@ $panelExtendedJson = @'
     "🐧 Linux Flutter diagnostics": "🐧 Linux-Flutter-Diagnose",
     "💠 Open project in Visual Studio": "💠 Projekt in Visual Studio öffnen",
     "💻 Open in terminal": "💻 Im Terminal öffnen",
+    "🌱 Create and sync a local Git repository": "🌱 Lokales Git-Repository erstellen und synchronisieren",
+    "Create the first commit in a folder without a direct .git entry. Confirm to push.": "Ersten Commit in einem Ordner ohne direkten .git-Eintrag erstellen und nach Bestätigung pushen.",
+    "🐙 Create a remote GitHub repository only": "🐙 Nur GitHub-Remoterepository erstellen",
+    "Create an empty public repository under the current account without changing the selected folder.": "Ein leeres öffentliches Repository im aktuellen Konto erstellen und den gewählten Ordner unverändert lassen.",
+    "🚀 Create and sync a GitHub repository": "🚀 GitHub-Repository erstellen und synchronisieren",
+    "Create a public repository and the first local commit. Confirm to push.": "Öffentliches Repository und ersten lokalen Commit erstellen und nach Bestätigung pushen.",
+    "🧰 Configure Git filters": "🧰 Git-Filter konfigurieren",
+    "Prepare or enable Markdown table of contents and line count filters without committing.": "Filter für Markdown-Inhaltsverzeichnisse und Zeilenzahlen vorbereiten oder aktivieren, ohne einen Commit zu erstellen.",
+    "⏫ Push only": "⏫ Nur pushen",
+    "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Branch auf origin auswählen, den gleichnamigen lokalen Branch pushen und den Upstream festlegen.",
+    "📖 Open README.md": "📖 README.md öffnen",
+    "Open README.md in this folder with the default app, without searching subfolders.": "README.md direkt in diesem Ordner mit der Standard-App öffnen, ohne Unterordner zu durchsuchen.",
+    "🧜 Export Mermaid diagrams": "🧜 Mermaid-Diagramme exportieren",
+    "Choose a source from the desktop or export diagrams directly from a selected .md file.": "Quelle über den Desktop auswählen oder Diagramme direkt aus der ausgewählten .md-Datei exportieren.",
     "📄 View file in terminal": "📄 Datei im Terminal anzeigen",
     "📋 Copy absolute path": "📋 Absoluten Pfad kopieren",
     "📚 Download Gradle distributions and build plugins": "📚 Gradle-Distributionen und Build-Plugins herunterladen",
     "📝 Open project in VSCode": "📝 Projekt in VSCode öffnen",
+    "🔄 Upgrade all applicable dependencies": "🔄 Alle zutreffenden Abhängigkeiten aktualisieren",
+    "📦 Upgrade Flutter Pub dependencies": "📦 Flutter-Pub-Abhängigkeiten aktualisieren",
+    "🤖 Upgrade Android dependencies": "🤖 Android-Abhängigkeiten aktualisieren",
+    "🕊️ Upgrade OpenHarmony dependencies": "🕊️ OpenHarmony-Abhängigkeiten aktualisieren",
+    "🌐 Upgrade Web / JavaScript dependencies": "🌐 Web-/JavaScript-Abhängigkeiten aktualisieren",
+    "🪟 Upgrade Windows dependencies": "🪟 Windows-Abhängigkeiten aktualisieren",
+    "🧱 Upgrade dependencies from native manifests": "🧱 Abhängigkeiten aus nativen Manifesten aktualisieren",
     "🔄 Update development environment (update)": "🔄 Entwicklungsumgebung aktualisieren (update)",
     "Desktop background only. Update installed development tools and global npm tools.": "Nur auf dem Desktophintergrund. Installierte Entwicklungstools und globale npm-Tools aktualisieren.",
     "📡 Configure Git dynamic proxy": "📡 Dynamischen Git-Proxy konfigurieren",
@@ -2734,12 +3247,12 @@ $panelExtendedJson = @'
     "Check the SDK version and tools from the Flutter project root. View the results in the terminal.": "Prüft SDK-Version und Werkzeuge im Stammverzeichnis des Flutter-Projekts. Die Ergebnisse erscheinen im Terminal.",
     "Flutter roots only. Preview configured generators, then fetch dependencies and generate code after confirmation. Deleting conflicts requires separate opt-in.": "Nur Flutter-Projektwurzeln. Konfigurierte Generatoren anzeigen, dann nach Bestätigung Abhängigkeiten abrufen und Code generieren. Das Löschen von Konflikten erfordert eine gesonderte Zustimmung.",
     "Git worktree folders only. Detect nested repositories. Soft mode preserves the index and worktree; hard mode requires exact YES confirmation.": "Nur Git-Arbeitsverzeichnisse. Verschachtelte Repositories erkennen. Der Modus soft erhält Index und Arbeitsverzeichnis; der Modus hard verlangt die exakte Bestätigung YES.",
-    "Desktop background on x64 Windows only. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "Nur Desktop-Hintergrund unter Windows x64. Fehlende Werkzeuge kommen vom SDL-Mirror; fehlende Systemabbilder vom offiziellen Emulator. Eingabe wählt ein stabiles Telefonabbild; dessen Lizenz bestätigen, um eine eindeutig benannte Instanz zu erstellen und zu starten.",
+    "On the desktop background or a single HarmonyOS or Flutter project root on x64 Windows. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "Unter Windows x64 auf dem Desktop oder im Kontextmenü eines HarmonyOS- oder Flutter-Projektordners. Fehlende Werkzeuge kommen vom SDL-Mirror; fehlende Systemabbilder vom offiziellen Emulator. Eingabe wählt ein stabiles Telefonabbild; dessen Lizenz bestätigen, um eine eindeutig benannte Instanz zu erstellen und zu starten.",
     "Manage only this package's actions. Unselected actions remain when uninstalling.": "Nur Aktionen dieses Pakets verwalten. Nicht ausgewählte Aktionen bleiben bei der Deinstallation erhalten.",
     "Desktop background only. Configure user-level Git to prefer the system proxy and fall back to a direct connection.": "Nur Desktop-Hintergrund. Git für den Benutzer so konfigurieren, dass der Systemproxy bevorzugt und bei Bedarf eine direkte Verbindung verwendet wird.",
-    "Desktop background only. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "Nur Desktop-Hintergrund. SDK in CMD diagnostizieren, Gerät und Systemabbild wählen, dann ein Android-AVD erstellen oder starten.",
-    "Desktop background only. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "Nur Desktop-Hintergrund. Vorhandene DevEco-Emulator-Instanzen prüfen, dann eine starten oder einen Neustart ohne Datenverlust bestätigen. Daten bleiben erhalten.",
-    "Desktop background only. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "Nur Desktop-Hintergrund. Emulatorpfad und /data prüfen; optional Caches zurücksetzen, gezielt deinstallieren, das AVD sichern und mit einem Kaltstart erneut prüfen.",
+    "On the desktop background or a single Android or Flutter project root. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "Auf dem Desktop oder im Kontextmenü eines Android- oder Flutter-Projektordners. SDK in CMD diagnostizieren, Gerät und Systemabbild wählen, dann ein Android-AVD erstellen oder starten.",
+    "On the desktop background or a single HarmonyOS or Flutter project root. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "Auf dem Desktop oder im Kontextmenü eines HarmonyOS- oder Flutter-Projektordners. Vorhandene DevEco-Emulator-Instanzen prüfen, dann eine starten oder einen Neustart ohne Datenverlust bestätigen. Daten bleiben erhalten.",
+    "On the desktop background or a single Android or Flutter project root. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "Auf dem Desktop oder im Kontextmenü eines Android- oder Flutter-Projektordners. Emulatorpfad und /data prüfen; optional Caches zurücksetzen, gezielt deinstallieren, das AVD sichern und mit einem Kaltstart erneut prüfen.",
     "Show the next action on the desktop background. Toggle hidden files for the current user's Explorer without changing protected-system-file settings.": "Nächste Aktion auf dem Desktop-Hintergrund anzeigen. Versteckte Dateien im Explorer des aktuellen Benutzers umschalten, ohne die Einstellung für geschützte Systemdateien zu ändern.",
     "Visible only for nonempty native Android or valid Flutter (official / HarmonyOS) project roots. Validated again before opening.": "Nur für nicht leere native Android- oder gültige Flutter-Projektwurzeln (offiziell / HarmonyOS) sichtbar. Vor dem Öffnen erneut geprüft.",
     "Preview: the selection is shown in the log. No installation or uninstallation was performed.": "Vorschau: Die Auswahl wird im Protokoll angezeigt. Es wurde nichts installiert oder deinstalliert.",
@@ -2828,9 +3341,69 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Löscht ausgewählte Dateien oder Ordner direkt. Links rot bestätigen, rechts blau abbrechen; Standard ist Abbrechen. Eine Wiederherstellung aus dem Papierkorb ist nicht möglich."
   },
   "ru": {
+    "🧯 Clean Android / OpenHarmony builds": "🧯 Очистить результаты сборки Android / OpenHarmony",
+    "Clean only Android and OpenHarmony build artifacts in the current Flutter, Android or OpenHarmony project. Other platforms and shared caches are preserved.": "Удалить только результаты сборки Android и OpenHarmony в текущем проекте Flutter, Android или OpenHarmony. Другие платформы и общие кеши сохраняются.",
+    "🔤 Convert relative Dart imports to package imports": "🔤 Преобразовать относительные импорты Dart в пакетные",
+    "🗑️ Clean build artifacts in this Flutter project": "🗑️ Очистить результаты сборки этого проекта Flutter",
+    "🐧 Upgrade Linux dependencies": "🐧 Обновить зависимости Linux",
+    "🤖 Build an Android package": "🤖 Собрать пакет Android",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN has an optional setup window and targets Android on Windows.": "Инструменты для проектов RN, Android, HarmonyOS, Web и uni-app. Для RN можно включить отдельное окно настройки. Целевая платформа RN в Windows — Android.",
+    "🚀 Set up RN project": "🚀 Настроить проект RN",
+    "🧹 Flutter cleanup and maintenance": "🧹 Очистка и обслуживание Flutter",
+    "Done": "Готово",
+    "Move up": "Переместить вверх",
+    "Move down": "Переместить вниз",
+    "🦀 Rust development tools": "🦀 Инструменты разработки Rust",
+    "🩺 Check toolchain": "🩺 Проверить инструментарий",
+    "📥 Fetch dependencies": "📥 Получить зависимости",
+    "🔍 Check code": "🔍 Проверить код",
+    "📦 Build for debugging": "📦 Собрать для отладки",
+    "🚀 Build for release": "🚀 Собрать для выпуска",
+    "▶️ Run project": "▶️ Запустить проект",
+    "🧪 Run tests": "🧪 Запустить тесты",
+    "📐 Check formatting": "📐 Проверить форматирование",
+    "🔎 Lint code": "🔎 Выполнить статический анализ",
+    "📚 Generate documentation": "📚 Создать документацию",
+    "☕ Java development tools": "☕ Инструменты разработки Java",
+    "📥 Resolve dependencies": "📥 Разрешить зависимости",
+    "📦 Build project": "📦 Собрать проект",
+    "🐹 Go development tools": "🐹 Инструменты разработки Go",
+    "📥 Download dependencies": "📥 Скачать зависимости",
+    "🧩 Tidy dependencies": "🧩 Упорядочить зависимости",
+    "🔷 C++ development tools": "🔷 Инструменты разработки C++",
+    "⚙️ Configure build": "⚙️ Настроить сборку",
+    "🔹 C development tools": "🔹 Инструменты разработки C",
+    "💎 Ruby development tools": "💎 Инструменты разработки Ruby",
+    "📥 Install dependencies": "📥 Установить зависимости",
+    "🔍 Check dependencies": "🔍 Проверить зависимости",
+    "📋 List tasks": "📋 Показать список задач",
+    "🐍 Python development tools": "🐍 Инструменты разработки Python",
+    "🐍 Create virtual environment": "🐍 Создать виртуальное окружение",
+    "📦 Build distribution packages": "📦 Собрать пакеты для распространения",
+    "🧰 Programming language tools": "🧰 Инструменты программирования",
+    "Show enabled actions for matching project folders and check required tools before running.": "Показывать включённые действия в корне подходящих проектов и проверять инструменты перед запуском.",
     "Search features": "Поиск функций",
     "No matching features": "Совпадений не найдено",
     "Drag group": "Перетащить группу",
+    "⚛️ RN development tools": "⚛️ Инструменты разработки RN",
+    "🤖 Android development tools": "🤖 Инструменты разработки Android",
+    "🕊️ HarmonyOS development tools": "🕊️ Инструменты разработки HarmonyOS",
+    "🌐 Web development tools": "🌐 Инструменты разработки Web",
+    "🌈 uni-app development tools": "🌈 Инструменты разработки uni-app",
+    "🚀 Configure development environment": "🚀 Настроить среду разработки",
+    "▶️ Run project in Terminal": "▶️ Запустить проект в Терминале",
+    "🛠️ Open in DevEco-Studio": "🛠️ Открыть в DevEco-Studio",
+    "📦 Build and package": "📦 Собрать и упаковать",
+    "📥 Fetch project dependencies": "📥 Загрузить зависимости проекта",
+    "🧩 Export dependency snapshot": "🧩 Экспортировать снимок зависимостей",
+    "📤 Import dependency snapshot": "📤 Импортировать снимок зависимостей",
+    "⬆️ Upgrade project dependencies": "⬆️ Обновить зависимости проекта",
+    "⚙️ Automation tools": "⚙️ Инструменты автоматизации",
+    "🩺 Project diagnostics": "🩺 Диагностика проекта",
+    "▶️ Run RN in Terminal (Android)": "▶️ Запустить проект в Терминале · RN (Android)",
+    "📦 Build RN Android package": "📦 Собрать и упаковать · RN Android",
+    "🧰 Frontend development tools": "🧰 Инструменты фронтенд-разработки",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN uses Android for local builds on Windows.": "Инструменты проектов RN, Android, HarmonyOS, Web и uni-app. В Windows локальные сборки RN предназначены для Android.",
     "Close management panel": "Закрыть панель управления",
     "Minimize to tray": "Свернуть в системный трей",
     "Exit completely": "Полностью выйти",
@@ -3047,10 +3620,31 @@ $panelExtendedJson = @'
     "🐧 Linux Flutter diagnostics": "🐧 Диагностика Flutter Linux",
     "💠 Open project in Visual Studio": "💠 Открыть проект в Visual Studio",
     "💻 Open in terminal": "💻 Открыть в терминале",
+    "🌱 Create and sync a local Git repository": "🌱 Создать и синхронизировать локальный репозиторий Git",
+    "Create the first commit in a folder without a direct .git entry. Confirm to push.": "Создать первый коммит в папке без записи .git на текущем уровне и отправить после подтверждения.",
+    "🐙 Create a remote GitHub repository only": "🐙 Только создать удалённый репозиторий GitHub",
+    "Create an empty public repository under the current account without changing the selected folder.": "Создать пустой публичный репозиторий в текущей учётной записи, не меняя выбранную папку.",
+    "🚀 Create and sync a GitHub repository": "🚀 Создать и синхронизировать репозиторий GitHub",
+    "Create a public repository and the first local commit. Confirm to push.": "Создать публичный репозиторий и первый локальный коммит, затем отправить после подтверждения.",
+    "🧰 Configure Git filters": "🧰 Настроить фильтры Git",
+    "Prepare or enable Markdown table of contents and line count filters without committing.": "Подготовить или включить фильтры оглавления и подсчёта строк Markdown без создания коммита.",
+    "⏫ Push only": "⏫ Только отправить",
+    "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Выберите ветку на origin, отправьте одноимённую локальную ветку и настройте отслеживание.",
+    "📖 Open README.md": "📖 Открыть README.md",
+    "Open README.md in this folder with the default app, without searching subfolders.": "Открыть README.md из этой папки в приложении по умолчанию без поиска во вложенных папках.",
+    "🧜 Export Mermaid diagrams": "🧜 Экспорт диаграмм Mermaid",
+    "Choose a source from the desktop or export diagrams directly from a selected .md file.": "Выберите источник на рабочем столе или экспортируйте диаграммы прямо из выбранного файла .md.",
     "📄 View file in terminal": "📄 Просмотреть файл в терминале",
     "📋 Copy absolute path": "📋 Копировать абсолютный путь",
     "📚 Download Gradle distributions and build plugins": "📚 Загрузить дистрибутивы Gradle и плагины сборки",
     "📝 Open project in VSCode": "📝 Открыть проект в VSCode",
+    "🔄 Upgrade all applicable dependencies": "🔄 Обновить все применимые зависимости",
+    "📦 Upgrade Flutter Pub dependencies": "📦 Обновить зависимости Flutter Pub",
+    "🤖 Upgrade Android dependencies": "🤖 Обновить зависимости Android",
+    "🕊️ Upgrade OpenHarmony dependencies": "🕊️ Обновить зависимости OpenHarmony",
+    "🌐 Upgrade Web / JavaScript dependencies": "🌐 Обновить зависимости Web / JavaScript",
+    "🪟 Upgrade Windows dependencies": "🪟 Обновить зависимости Windows",
+    "🧱 Upgrade dependencies from native manifests": "🧱 Обновить зависимости из нативных манифестов",
     "🔄 Update development environment (update)": "🔄 Обновить среду разработки (update)",
     "Desktop background only. Update installed development tools and global npm tools.": "Только на фоне рабочего стола. Обновляет установленные средства разработки и глобальные инструменты npm.",
     "📡 Configure Git dynamic proxy": "📡 Настроить динамический прокси Git",
@@ -3123,12 +3717,12 @@ $panelExtendedJson = @'
     "Check the SDK version and tools from the Flutter project root. View the results in the terminal.": "Проверяет версию SDK и инструменты из корневого каталога проекта Flutter. Результаты выводятся в терминал.",
     "Flutter roots only. Preview configured generators, then fetch dependencies and generate code after confirmation. Deleting conflicts requires separate opt-in.": "Только для корней проектов Flutter. Просмотрите настроенные генераторы, затем после подтверждения загрузите зависимости и сгенерируйте код. Удаление конфликтующих файлов требует отдельного согласия.",
     "Git worktree folders only. Detect nested repositories. Soft mode preserves the index and worktree; hard mode requires exact YES confirmation.": "Только для каталогов рабочих деревьев Git. Распознаются вложенные репозитории. Режим soft сохраняет индекс и рабочие файлы; hard требует точного подтверждения YES.",
-    "Desktop background on x64 Windows only. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "Только в контекстном меню рабочего стола x64 Windows. Недостающие инструменты загружаются с зеркала SDL, образы системы — через официальный Emulator. Нажмите Enter для выбора стабильного образа телефона, подтвердите лицензию, чтобы создать и запустить уникальный экземпляр.",
+    "On the desktop background or a single HarmonyOS or Flutter project root on x64 Windows. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "В Windows x64 в контекстном меню рабочего стола или корневой папки проекта HarmonyOS или Flutter. Недостающие инструменты загружаются с зеркала SDL, образы системы — через официальный Emulator. Нажмите Enter для выбора стабильного образа телефона, подтвердите лицензию, чтобы создать и запустить уникальный экземпляр.",
     "Manage only this package's actions. Unselected actions remain when uninstalling.": "Управлять только действиями этого пакета. При удалении невыбранные действия сохраняются.",
     "Desktop background only. Configure user-level Git to prefer the system proxy and fall back to a direct connection.": "Только в контекстном меню рабочего стола. Настроить Git текущего пользователя: сначала системный прокси, при сбое — прямое соединение.",
-    "Desktop background only. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "Только в контекстном меню рабочего стола. Проверить SDK в CMD, выбрать модель и образ системы, затем создать или запустить Android AVD.",
-    "Desktop background only. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "Только в контекстном меню рабочего стола. Проверить существующие экземпляры DevEco Emulator, затем запустить выбранный или подтвердить перезапуск без потери данных.",
-    "Desktop background only. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "Только в контекстном меню рабочего стола. Проверить расположение эмулятора и /data; при необходимости сбросить кэш, точно удалить выбранный эмулятор, создать полную копию AVD и проверить холодный запуск.",
+    "On the desktop background or a single Android or Flutter project root. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "В контекстном меню рабочего стола или корневой папки проекта Android или Flutter. Проверить SDK в CMD, выбрать модель и образ системы, затем создать или запустить Android AVD.",
+    "On the desktop background or a single HarmonyOS or Flutter project root. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "В контекстном меню рабочего стола или корневой папки проекта HarmonyOS или Flutter. Проверить существующие экземпляры DevEco Emulator, затем запустить выбранный или подтвердить перезапуск без потери данных.",
+    "On the desktop background or a single Android or Flutter project root. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "В контекстном меню рабочего стола или корневой папки проекта Android или Flutter. Проверить расположение эмулятора и /data; при необходимости сбросить кэш, точно удалить выбранный эмулятор, создать полную копию AVD и проверить холодный запуск.",
     "Show the next action on the desktop background. Toggle hidden files for the current user's Explorer without changing protected-system-file settings.": "В контекстном меню рабочего стола показано следующее действие. Переключает отображение скрытых файлов в Explorer текущего пользователя, не меняя настройки защищённых системных файлов.",
     "Visible only for nonempty native Android or valid Flutter (official / HarmonyOS) project roots. Validated again before opening.": "Доступно только для непустых корней нативных проектов Android или допустимых проектов Flutter (официальных / HarmonyOS). Перед открытием выполняется повторная проверка.",
     "Preview: the selection is shown in the log. No installation or uninstallation was performed.": "Предпросмотр: выбранные пункты показаны в журнале. Установка и удаление не выполнялись.",
@@ -3217,9 +3811,69 @@ $panelExtendedJson = @'
     "Directly delete selected files or folders; confirm with the red left button or cancel with the blue right button. Cancellation is the default; deleted items cannot be restored from the Recycle Bin.": "Удаляет выбранные файлы и папки напрямую. Слева красное подтверждение, справа синяя отмена; по умолчанию отмена. Восстановление из корзины невозможно."
   },
   "ko": {
+    "🧯 Clean Android / OpenHarmony builds": "🧯 Android / OpenHarmony 빌드 정리",
+    "Clean only Android and OpenHarmony build artifacts in the current Flutter, Android or OpenHarmony project. Other platforms and shared caches are preserved.": "현재 Flutter, Android 또는 OpenHarmony 프로젝트의 Android 및 OpenHarmony 빌드 결과물만 정리합니다. 다른 플랫폼과 공유 캐시는 유지됩니다.",
+    "🔤 Convert relative Dart imports to package imports": "🔤 Dart 상대 import를 package 경로로 변환",
+    "🗑️ Clean build artifacts in this Flutter project": "🗑️ 현재 Flutter 프로젝트의 빌드 결과물 정리",
+    "🐧 Upgrade Linux dependencies": "🐧 Linux 종속성 업데이트",
+    "🤖 Build an Android package": "🤖 Android 패키지 빌드",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN has an optional setup window and targets Android on Windows.": "RN, Android, HarmonyOS, 웹, uni-app 프로젝트 도구입니다. RN 설정 창을 별도로 켤 수 있으며 Windows에서 RN의 대상 플랫폼은 Android입니다.",
+    "🚀 Set up RN project": "🚀 RN 프로젝트 설정",
+    "🧹 Flutter cleanup and maintenance": "🧹 Flutter 정리 및 유지 관리",
+    "Done": "완료",
+    "Move up": "위로 이동",
+    "Move down": "아래로 이동",
+    "🦀 Rust development tools": "🦀 Rust 개발 도구",
+    "🩺 Check toolchain": "🩺 도구 모음 진단",
+    "📥 Fetch dependencies": "📥 의존성 가져오기",
+    "🔍 Check code": "🔍 코드 검사",
+    "📦 Build for debugging": "📦 디버그 빌드",
+    "🚀 Build for release": "🚀 릴리스 빌드",
+    "▶️ Run project": "▶️ 프로젝트 실행",
+    "🧪 Run tests": "🧪 테스트 실행",
+    "📐 Check formatting": "📐 서식 검사",
+    "🔎 Lint code": "🔎 정적 코드 분석",
+    "📚 Generate documentation": "📚 문서 생성",
+    "☕ Java development tools": "☕ Java 개발 도구",
+    "📥 Resolve dependencies": "📥 의존성 해결",
+    "📦 Build project": "📦 프로젝트 빌드",
+    "🐹 Go development tools": "🐹 Go 개발 도구",
+    "📥 Download dependencies": "📥 의존성 다운로드",
+    "🧩 Tidy dependencies": "🧩 의존성 정리",
+    "🔷 C++ development tools": "🔷 C++ 개발 도구",
+    "⚙️ Configure build": "⚙️ 빌드 구성",
+    "🔹 C development tools": "🔹 C 개발 도구",
+    "💎 Ruby development tools": "💎 Ruby 개발 도구",
+    "📥 Install dependencies": "📥 의존성 설치",
+    "🔍 Check dependencies": "🔍 의존성 검사",
+    "📋 List tasks": "📋 작업 목록 보기",
+    "🐍 Python development tools": "🐍 Python 개발 도구",
+    "🐍 Create virtual environment": "🐍 가상 환경 만들기",
+    "📦 Build distribution packages": "📦 배포 패키지 빌드",
+    "🧰 Programming language tools": "🧰 프로그래밍 언어 개발 도구",
+    "Show enabled actions for matching project folders and check required tools before running.": "해당 프로젝트 루트에 활성화된 작업을 표시하고 실행 전에 필요한 도구를 확인합니다.",
     "Search features": "기능 검색",
     "No matching features": "일치하는 기능이 없습니다",
     "Drag group": "그룹 끌기",
+    "⚛️ RN development tools": "⚛️ RN 개발 도구",
+    "🤖 Android development tools": "🤖 Android 개발 도구",
+    "🕊️ HarmonyOS development tools": "🕊️ HarmonyOS 개발 도구",
+    "🌐 Web development tools": "🌐 Web 개발 도구",
+    "🌈 uni-app development tools": "🌈 uni-app 개발 도구",
+    "🚀 Configure development environment": "🚀 개발 환경 설정",
+    "▶️ Run project in Terminal": "▶️ 터미널에서 프로젝트 실행",
+    "🛠️ Open in DevEco-Studio": "🛠️ DevEco-Studio에서 열기",
+    "📦 Build and package": "📦 빌드 및 패키징",
+    "📥 Fetch project dependencies": "📥 프로젝트 종속성 가져오기",
+    "🧩 Export dependency snapshot": "🧩 종속성 스냅샷 내보내기",
+    "📤 Import dependency snapshot": "📤 종속성 스냅샷 가져오기",
+    "⬆️ Upgrade project dependencies": "⬆️ 프로젝트 종속성 업데이트",
+    "⚙️ Automation tools": "⚙️ 자동화 도구",
+    "🩺 Project diagnostics": "🩺 프로젝트 진단",
+    "▶️ Run RN in Terminal (Android)": "▶️ 터미널에서 프로젝트 실행 · RN (Android)",
+    "📦 Build RN Android package": "📦 빌드 및 패키징 · RN Android",
+    "🧰 Frontend development tools": "🧰 프런트엔드 개발 도구",
+    "Project tools for RN, Android, HarmonyOS, Web and uni-app. RN uses Android for local builds on Windows.": "RN, Android, HarmonyOS, Web, uni-app용 프로젝트 도구입니다. Windows의 RN 로컬 빌드는 Android를 대상으로 합니다.",
     "Close management panel": "관리 패널 닫기",
     "Minimize to tray": "시스템 트레이로 최소화",
     "Exit completely": "완전히 종료",
@@ -3436,10 +4090,31 @@ $panelExtendedJson = @'
     "🐧 Linux Flutter diagnostics": "🐧 Linux Flutter 환경 진단",
     "💠 Open project in Visual Studio": "💠 Visual Studio에서 프로젝트 열기",
     "💻 Open in terminal": "💻 터미널에서 열기",
+    "🌱 Create and sync a local Git repository": "🌱 로컬 Git 저장소 생성 및 동기화",
+    "Create the first commit in a folder without a direct .git entry. Confirm to push.": "바로 아래에 .git이 없는 폴더에서 첫 커밋을 만들고 확인 후 푸시합니다.",
+    "🐙 Create a remote GitHub repository only": "🐙 GitHub 원격 저장소만 만들기",
+    "Create an empty public repository under the current account without changing the selected folder.": "선택한 폴더를 변경하지 않고 현재 계정에 빈 공개 저장소를 만듭니다.",
+    "🚀 Create and sync a GitHub repository": "🚀 GitHub 저장소 생성 및 동기화",
+    "Create a public repository and the first local commit. Confirm to push.": "공개 저장소와 첫 로컬 커밋을 만들고 확인 후 푸시합니다.",
+    "🧰 Configure Git filters": "🧰 Git 필터 설정",
+    "Prepare or enable Markdown table of contents and line count filters without committing.": "커밋하지 않고 Markdown 목차 및 유효 줄 수 필터를 준비하거나 활성화합니다.",
+    "⏫ Push only": "⏫ 푸시만",
+    "Choose a branch on origin, push the local branch of the same name and set its upstream.": "origin에서 브랜치를 선택하고 같은 이름의 로컬 브랜치를 푸시한 다음 업스트림을 설정합니다.",
+    "📖 Open README.md": "📖 README.md 열기",
+    "Open README.md in this folder with the default app, without searching subfolders.": "하위 폴더를 검색하지 않고 현재 폴더의 README.md를 기본 앱으로 엽니다.",
+    "🧜 Export Mermaid diagrams": "🧜 Mermaid 다이어그램 내보내기",
+    "Choose a source from the desktop or export diagrams directly from a selected .md file.": "바탕 화면에서 원본을 선택하거나 선택한 .md 파일에서 다이어그램을 바로 내보냅니다.",
     "📄 View file in terminal": "📄 터미널에서 파일 보기",
     "📋 Copy absolute path": "📋 절대 경로 복사",
     "📚 Download Gradle distributions and build plugins": "📚 Gradle 배포 파일과 빌드 플러그인 다운로드",
     "📝 Open project in VSCode": "📝 VSCode에서 프로젝트 열기",
+    "🔄 Upgrade all applicable dependencies": "🔄 적용 가능한 모든 종속성 업그레이드",
+    "📦 Upgrade Flutter Pub dependencies": "📦 Flutter Pub 종속성 업그레이드",
+    "🤖 Upgrade Android dependencies": "🤖 Android 종속성 업그레이드",
+    "🕊️ Upgrade OpenHarmony dependencies": "🕊️ OpenHarmony 종속성 업그레이드",
+    "🌐 Upgrade Web / JavaScript dependencies": "🌐 Web / JavaScript 종속성 업그레이드",
+    "🪟 Upgrade Windows dependencies": "🪟 Windows 종속성 업그레이드",
+    "🧱 Upgrade dependencies from native manifests": "🧱 네이티브 매니페스트의 종속성 업그레이드",
     "🔄 Update development environment (update)": "🔄 개발 환경 업데이트 (update)",
     "Desktop background only. Update installed development tools and global npm tools.": "바탕 화면 배경에서만 사용합니다. 설치된 개발 도구와 전역 npm 도구를 업데이트합니다.",
     "📡 Configure Git dynamic proxy": "📡 Git 동적 프록시 설정",
@@ -3512,12 +4187,12 @@ $panelExtendedJson = @'
     "Check the SDK version and tools from the Flutter project root. View the results in the terminal.": "Flutter 프로젝트 루트에서 SDK 버전과 도구 환경을 확인합니다. 결과는 터미널에 표시됩니다.",
     "Flutter roots only. Preview configured generators, then fetch dependencies and generate code after confirmation. Deleting conflicts requires separate opt-in.": "Flutter 루트에만 표시됩니다. 설정된 생성기를 미리 본 뒤 확인하면 의존성을 가져오고 코드를 생성합니다. 충돌 파일 삭제는 별도의 명시적 동의가 필요합니다.",
     "Git worktree folders only. Detect nested repositories. Soft mode preserves the index and worktree; hard mode requires exact YES confirmation.": "Git 작업 트리 폴더에만 표시됩니다. 중첩 저장소를 인식합니다. soft는 인덱스와 작업 내용을 유지하고 hard는 정확한 YES 확인이 필요합니다.",
-    "Desktop background on x64 Windows only. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "x64 Windows 바탕 화면 배경에만 표시됩니다. 누락 도구는 SDL 미러에서, 시스템 이미지는 공식 Emulator에서 가져옵니다. Enter로 안정 버전 휴대전화 이미지를 선택하고 라이선스를 확인한 후 고유 인스턴스를 만들고 실행합니다.",
+    "On the desktop background or a single HarmonyOS or Flutter project root on x64 Windows. Missing tools come from the SDL mirror; missing system images come from the official Emulator. Enter selects a stable phone image; confirm its license to create and start a unique instance.": "x64 Windows 바탕 화면 배경 또는 HarmonyOS나 Flutter 프로젝트 루트 폴더 하나를 선택했을 때 표시됩니다. 누락 도구는 SDL 미러에서, 시스템 이미지는 공식 Emulator에서 가져옵니다. Enter로 안정 버전 휴대전화 이미지를 선택하고 라이선스를 확인한 후 고유 인스턴스를 만들고 실행합니다.",
     "Manage only this package's actions. Unselected actions remain when uninstalling.": "이 패키지의 작업만 관리합니다. 제거할 때 선택하지 않은 작업은 유지합니다.",
     "Desktop background only. Configure user-level Git to prefer the system proxy and fall back to a direct connection.": "바탕 화면 배경에만 표시됩니다. 사용자 수준 Git이 시스템 프록시를 우선 사용하고 실패하면 직접 연결로 전환하도록 설정합니다.",
-    "Desktop background only. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "바탕 화면 배경에만 표시됩니다. CMD에서 SDK를 진단하고 기종과 시스템 이미지를 선택하여 Android AVD를 만들거나 실행합니다.",
-    "Desktop background only. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "바탕 화면 배경에만 표시됩니다. 기존 DevEco Emulator와 인스턴스를 확인한 뒤 선택한 항목을 실행하거나 확인 후 데이터를 유지하며 다시 시작합니다.",
-    "Desktop background only. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "바탕 화면 배경에만 표시됩니다. 에뮬레이터 위치와 /data를 확인합니다. 필요하면 캐시 초기화, 정확한 제거, 전체 AVD 백업 및 콜드 부팅 재검사를 수행할 수 있습니다.",
+    "On the desktop background or a single Android or Flutter project root. Diagnose the SDK in CMD, choose a device and system image, then create or start an Android AVD.": "바탕 화면 배경 또는 Android나 Flutter 프로젝트 루트 폴더 하나를 선택했을 때 표시됩니다. CMD에서 SDK를 진단하고 기종과 시스템 이미지를 선택하여 Android AVD를 만들거나 실행합니다.",
+    "On the desktop background or a single HarmonyOS or Flutter project root. Check existing DevEco Emulator instances, then start one or confirm a nondestructive restart. Data is preserved.": "바탕 화면 배경 또는 HarmonyOS나 Flutter 프로젝트 루트 폴더 하나를 선택했을 때 표시됩니다. 기존 DevEco Emulator와 인스턴스를 확인한 뒤 선택한 항목을 실행하거나 확인 후 데이터를 유지하며 다시 시작합니다.",
+    "On the desktop background or a single Android or Flutter project root. Check emulator location and /data; optionally reset caches, precisely uninstall, back up the AVD, and retest with a cold boot.": "바탕 화면 배경 또는 Android나 Flutter 프로젝트 루트 폴더 하나를 선택했을 때 표시됩니다. 에뮬레이터 위치와 /data를 확인합니다. 필요하면 캐시 초기화, 정확한 제거, 전체 AVD 백업 및 콜드 부팅 재검사를 수행할 수 있습니다.",
     "Show the next action on the desktop background. Toggle hidden files for the current user's Explorer without changing protected-system-file settings.": "바탕 화면 배경에 다음 작업을 표시합니다. 현재 사용자의 Explorer 숨김 파일 표시를 전환하며 보호된 시스템 파일 설정은 변경하지 않습니다.",
     "Visible only for nonempty native Android or valid Flutter (official / HarmonyOS) project roots. Validated again before opening.": "비어 있지 않은 네이티브 Android 또는 유효한 Flutter(공식 / HarmonyOS) 프로젝트 루트에만 표시되며 열기 전에 다시 검증합니다.",
     "Preview: the selection is shown in the log. No installation or uninstallation was performed.": "미리 보기 전용: 선택 내용이 로그에 표시되었습니다. 설치하거나 제거하지 않았습니다.",
@@ -4058,7 +4733,7 @@ function Set-JobsManagementLogTheme {
 
 function Initialize-JobsPanelSearchControls {
     if ('JobsExtensionPanel.SearchBox' -as [type]) { return }
-    Add-Type -ReferencedAssemblies @('System.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll') -TypeDefinition @'
+    Add-Type -ReferencedAssemblies @('System.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll', 'Accessibility.dll') -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -4068,6 +4743,352 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace JobsExtensionPanel {
+    // 保留原生 Button 的键盘、焦点和辅助功能，图形与文字分开绘制。
+    public sealed class PanelButton : Button {
+        public string Role { get; set; }
+        private bool hover;
+        private bool down;
+
+        public PanelButton() {
+            DoubleBuffered = true;
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            UseMnemonic = false;
+            Cursor = Cursors.Hand;
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() {
+            return new ButtonInfo(this);
+        }
+        private sealed class ButtonInfo : ButtonBaseAccessibleObject {
+            private readonly PanelButton button;
+            public ButtonInfo(PanelButton button) : base(button) { this.button = button; }
+            public override AccessibleStates State {
+                get {
+                    return button.Role == "Active" ? base.State | AccessibleStates.Selected : base.State;
+                }
+            }
+        }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); down = e.Button == MouseButtons.Left; Invalidate(); }
+        protected override void OnMouseCaptureChanged(EventArgs e) { base.OnMouseCaptureChanged(e); down = false; Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); down = false; Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e) {
+            if (Width < 3 || Height < 3) return;
+            var g = e.Graphics;
+            float k = g.DpiX / 96f;
+            var background = Parent == null ? SystemColors.Control : Parent.BackColor;
+            if (Equals(Tag, "JobsGroupHeader")) background = BackColor;
+            bool dark = background.GetBrightness() < .5;
+            bool primary = Role == "Primary" || Role == "Active";
+            bool link = Role == "Link" || Role == "Edit";
+            bool arrow = Role == "Up" || Role == "Down";
+            Color accent = dark ? Color.FromArgb(137,198,255) : Color.FromArgb(12,89,173);
+            Color ink = ForeColor;
+            Color fill = dark ? Color.FromArgb(58,65,76) : Color.White;
+            Color line = dark ? Color.FromArgb(82,92,108) : Color.FromArgb(207,217,230);
+            if (link) { fill = background; ink = accent; }
+            if (primary) { fill = Color.FromArgb(14,101,204); ink = Color.White; }
+            if (Role == "Danger") {
+                fill = dark ? Color.FromArgb(75,43,49) : Color.FromArgb(254,234,234);
+                ink = dark ? Color.FromArgb(255,172,172) : Color.FromArgb(169,37,46);
+            }
+            if (arrow) { fill = BackColor; ink = Color.FromArgb(30,57,53); }
+            if (!Enabled && Role != "Active") {
+                fill = link || arrow ? background : (dark ? Color.FromArgb(48,54,64) : Color.FromArgb(232,237,243));
+                ink = dark ? Color.FromArgb(152,163,179) : Color.FromArgb(112,124,140);
+            }
+            if (SystemInformation.HighContrast) {
+                fill = primary && Enabled ? SystemColors.Highlight : SystemColors.Control;
+                ink = !Enabled ? SystemColors.GrayText : primary ? SystemColors.HighlightText : SystemColors.ControlText;
+                line = ink;
+            }
+            g.Clear(background);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float d = Math.Min(12*k, Math.Min(Width-2,Height-2));
+            using (var shape = new GraphicsPath()) {
+                shape.AddArc(.5f,.5f,d,d,180,90);
+                shape.AddArc(Width-d-1,.5f,d,d,270,90);
+                shape.AddArc(Width-d-1,Height-d-1,d,d,0,90);
+                shape.AddArc(.5f,Height-d-1,d,d,90,90);
+                shape.CloseFigure();
+                using (var b = new SolidBrush(fill)) g.FillPath(b,shape);
+                if (Enabled && hover) {
+                    using (var shade = new SolidBrush(Color.FromArgb(down ? 44 : 22, dark && !arrow ? Color.White : Color.Black)))
+                        g.FillPath(shade,shape);
+                }
+                if (SystemInformation.HighContrast || (Enabled && !primary && !link && !arrow && Role != "Danger")) {
+                    using (var edge = new Pen(line)) g.DrawPath(edge,shape);
+                }
+            }
+            bool icon = arrow || Role == "Edit" || Role == "Danger";
+            string title = arrow ? "" : Text;
+            if (icon && title.Length > 0 && (Char.IsSurrogatePair(title,0) ||
+                Char.GetUnicodeCategory(title,0) == System.Globalization.UnicodeCategory.OtherSymbol))
+                title = title.Substring(System.Globalization.StringInfo.GetNextTextElement(title).Length).TrimStart();
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                        TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
+            int reserved = icon && !arrow ? (int)Math.Ceiling(19*k) : 0;
+            int length = Math.Min(Math.Max(0,Width-reserved-4), TextRenderer.MeasureText(g,title,Font,new Size(int.MaxValue,int.MaxValue),flags).Width);
+            int left = (Width-length-reserved)/2;
+            if (icon && (Enabled || !arrow)) {
+                string kind = arrow ? Role : Role == "Danger" ? "Broom" : Text.StartsWith("✅") ? "Done" : "Edit";
+                Symbols.Draw(g, kind, arrow ? Width/2f : left+7*k, Height/2f, 15*k, ink);
+            }
+            if (title.Length > 0)
+                TextRenderer.DrawText(g,title,Font,new Rectangle(left+reserved,0,length+1,Height),ink,flags);
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(ClientRectangle,-3,-3),ink,fill);
+        }
+    }
+
+    public sealed class OperationSwitch : Panel {
+        private readonly PanelButton[] tabs = { new PanelButton(), new PanelButton() };
+        private int index = -1;
+        public event EventHandler SelectedIndexChanged;
+        public int SelectedIndex {
+            get { return index; }
+            set {
+                if (index == value || value < 0 || value > 1) return;
+                index = value;
+                for (int i=0; i<2; i++) {
+                    tabs[i].Role = i == index ? "Active" : "Tab";
+                    tabs[i].AccessibleRole = AccessibleRole.PageTab;
+                    tabs[i].Invalidate();
+                }
+                var callback = SelectedIndexChanged;
+                if (callback != null) callback(this,EventArgs.Empty);
+            }
+        }
+        public OperationSwitch() {
+            AccessibleRole = AccessibleRole.PageTabList;
+            Controls.AddRange(tabs);
+            tabs[0].Click += delegate { SelectedIndex = 0; };
+            tabs[1].Click += delegate { SelectedIndex = 1; };
+            SelectedIndex = 0;
+        }
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
+            if (keyData != Keys.Left && keyData != Keys.Right) return base.ProcessCmdKey(ref msg,keyData);
+            SelectedIndex = keyData == Keys.Left ? 0 : 1;
+            tabs[index].Focus();
+            return true;
+        }
+        public void SetTitles(string install, string uninstall) {
+            tabs[0].Text = install;
+            tabs[1].Text = uninstall;
+        }
+        public int Fit(int limit, int gap, int height) {
+            int a = Math.Max(12*gap, TextRenderer.MeasureText(tabs[0].Text, Font).Width + 3*gap);
+            int b = Math.Max(9*gap, TextRenderer.MeasureText(tabs[1].Text, Font).Width + 3*gap);
+            int width = Math.Min(limit, a+b+gap);
+            a = (width-gap)*a/(a+b);
+            tabs[0].SetBounds(0,0,a,height);
+            tabs[1].SetBounds(a+gap,0,width-gap-a,height);
+            Size = new Size(width,height);
+            return width;
+        }
+    }
+
+    // 统一 20 单位坐标，在当前 DPI 直接描边。不同语种的正文字体不承担图形回退。
+    internal static class Symbols {
+        private static void Stroke(Graphics g, Pen pen, params int[] coordinates) {
+            var points = new Point[coordinates.Length / 2];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = new Point(coordinates[2*i],coordinates[2*i+1]);
+            g.DrawLines(pen,points);
+        }
+
+        public static void Draw(Graphics g, string kind, float x, float y, float size, Color ink, float weight = 1.75f) {
+            var state = g.Save();
+            try {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TranslateTransform(x-size/2,y-size/2);
+                g.ScaleTransform(size/20,size/20);
+                using (var p = new Pen(ink,weight)) {
+                    p.StartCap = p.EndCap = LineCap.Round;
+                    p.LineJoin = LineJoin.Round;
+                    switch (kind) {
+                        case "Up": case "Down":
+                            if (kind == "Down") { g.TranslateTransform(20,20); g.RotateTransform(180); }
+                            g.DrawLine(p,10,17,10,3); g.DrawLine(p,4,9,10,3); g.DrawLine(p,10,3,16,9); break;
+                        case "Done":
+                            g.DrawLine(p,3,10,8,15); g.DrawLine(p,8,15,17,5); break;
+                        case "Edit":
+                            g.DrawPolygon(p,new[]{new Point(3,17),new Point(4,12),new Point(14,2),new Point(18,6),new Point(8,16)});
+                            g.DrawLine(p,12,4,16,8); break;
+                        case "Broom":
+                            g.DrawLine(p,11,9,17,2);
+                            g.DrawPolygon(p,new[]{new Point(2,15),new Point(9,7),new Point(14,11),new Point(12,18),new Point(6,18)});
+                            g.DrawLine(p,7,10,13,14); break;
+                        case "Branch":
+                            g.DrawEllipse(p,2,2,5,5); g.DrawEllipse(p,13,3,5,5); g.DrawEllipse(p,2,13,5,5);
+                            g.DrawLine(p,4.5f,7,4.5f,13); g.DrawBezier(p,15,8,15,13,5,9,5,14); break;
+                        case "Run":
+                            g.DrawPolygon(p,new[]{new Point(5,3),new Point(17,10),new Point(5,17)}); break;
+                        case "Find":
+                            g.DrawEllipse(p,2,2,12,12); g.DrawLine(p,13,13,18,18); break;
+                        case "Device":
+                            g.DrawRectangle(p,5,2,10,16); g.DrawLine(p,9,15,11,15); break;
+                        case "Console":
+                            g.DrawRectangle(p,1,3,18,14); g.DrawLine(p,5,7,8,10); g.DrawLine(p,8,10,5,13); g.DrawLine(p,11,13,15,13); break;
+                        case "File":
+                            g.DrawRectangle(p,4,2,12,16); g.DrawLine(p,7,7,13,7); g.DrawLine(p,7,11,11,11); break;
+                        case "Code":
+                            g.DrawLine(p,6,5,1,10); g.DrawLine(p,1,10,6,15); g.DrawLine(p,14,5,19,10); g.DrawLine(p,19,10,14,15);
+                            g.DrawLine(p,12,3,8,17); break;
+                        case "Shortcut":
+                            Stroke(g,p,2,16,2,13,5,9,12,9,12,4,18,10,12,16,12,12,7,12,2,16); break;
+                        case "Repository":
+                            g.DrawRectangle(p,3,2,14,16); g.DrawLine(p,3,13,17,13);
+                            Stroke(g,p,8,2,8,9,10,7,12,9,12,2); break;
+                        case "Filter":
+                            Stroke(g,p,2,3,18,3,12,10,12,16,8,18,8,10,2,3); break;
+                        case "Network":
+                            g.DrawArc(p,1,4,18,13,208,124); g.DrawArc(p,5,9,10,9,209,122);
+                            g.DrawEllipse(p,9,15,2,2); break;
+                        case "Undo":
+                            Stroke(g,p,7,3,2,8,7,13);
+                            g.DrawBezier(p,3,8,15,7,17,8,18,17); break;
+                        case "Globe":
+                            g.DrawEllipse(p,1,1,18,18); g.DrawEllipse(p,7,1,6,18); g.DrawLine(p,1,10,19,10); break;
+                        case "Link":
+                            g.DrawArc(p,1,8,11,11,0,270); g.DrawArc(p,8,1,11,11,180,270);
+                            g.DrawLine(p,7,13,13,7); break;
+                        case "Copy":
+                            g.DrawRectangle(p,7,7,11,11); Stroke(g,p,3,13,2,13,2,2,13,2,13,3); break;
+                        case "Compass":
+                            g.DrawEllipse(p,1,1,18,18); Stroke(g,p,6,14,9,9,14,6,11,11,6,14); break;
+                        case "Book":
+                            Stroke(g,p,2,3,10,5,18,3,18,16,10,18,2,16,2,3); g.DrawLine(p,10,5,10,18); break;
+                        case "Eye": case "Hide":
+                            g.DrawBezier(p,1,10,6,1,14,1,19,10); g.DrawBezier(p,1,10,6,19,14,19,19,10);
+                            if (kind == "Hide") g.DrawLine(p,3,2,17,18); else g.DrawEllipse(p,8,8,4,4);
+                            break;
+                        case "Hash":
+                            g.DrawLine(p,8,2,5,18); g.DrawLine(p,15,2,12,18);
+                            g.DrawLine(p,3,7,18,7); g.DrawLine(p,2,13,17,13); break;
+                        case "Layers":
+                            Stroke(g,p,1,7,10,2,19,7,10,12,1,7); Stroke(g,p,2,13,10,18,18,13); break;
+                        case "Diagram":
+                            g.DrawRectangle(p,7,1,6,5); g.DrawRectangle(p,1,13,5,5); g.DrawRectangle(p,14,13,5,5);
+                            g.DrawLine(p,10,6,10,9); Stroke(g,p,3,13,3,9,17,9,17,13); break;
+                        case "Add": case "Remove":
+                            g.DrawLine(p,3,10,17,10); if (kind == "Add") g.DrawLine(p,10,3,10,17);
+                            break;
+                        case "Disk":
+                            g.DrawEllipse(p,2,2,16,6); g.DrawArc(p,2,12,16,6,0,180);
+                            g.DrawLine(p,2,5,2,15); g.DrawLine(p,18,5,18,15); g.DrawArc(p,2,7,16,6,0,180); break;
+                        case "Trash":
+                            Stroke(g,p,4,5,5,18,15,18,16,5); g.DrawLine(p,2,5,18,5);
+                            g.DrawLine(p,8,2,12,2); g.DrawLine(p,10,9,10,14); break;
+                        case "Repair":
+                            g.DrawArc(p,8,1,11,11,-10,290); Stroke(g,p,13,2,12,7,18,6);
+                            Stroke(g,p,8,8,1,15,5,19,12,12); break;
+                        case "Export": case "Import":
+                            Stroke(g,p,10,2,2,2,2,18,10,18); g.DrawLine(p,7,10,18,10);
+                            if (kind == "Import") Stroke(g,p,12,5,7,10,12,15);
+                            else Stroke(g,p,13,5,18,10,13,15);
+                            break;
+                        case "Publish":
+                            Stroke(g,p,4,8,10,2,16,8); g.DrawLine(p,10,3,10,13);
+                            Stroke(g,p,2,13,2,18,18,18,18,13); break;
+                        case "Refresh":
+                            g.DrawArc(p,2,2,16,16,38,283); Stroke(g,p,18,2,18,8,12,8); break;
+                        case "Settings":
+                            g.DrawLine(p,2,6,18,6); g.DrawLine(p,2,14,18,14);
+                            g.DrawLine(p,7,3,7,9); g.DrawLine(p,13,11,13,17); break;
+                        case "Doctor":
+                            Stroke(g,p,1,11,5,11,8,3,12,17,15,9,19,9); break;
+                        case "Test":
+                            Stroke(g,p,7,2,7,8,2,17,18,17,13,8,13,2); g.DrawLine(p,5,2,15,2);
+                            g.DrawLine(p,6,12,14,12); break;
+                        case "List":
+                            for (int row = 4; row <= 16; row += 6) {
+                                g.DrawLine(p,2,row,3,row); g.DrawLine(p,8,row,18,row);
+                            }
+                            break;
+                        case "Package":
+                            Stroke(g,p,2,6,10,2,18,6,18,14,10,18,2,14,2,6);
+                            Stroke(g,p,2,6,10,10,18,6); g.DrawLine(p,10,10,10,18); break;
+                        default:
+                            g.DrawRectangle(p,2,2,6,6); g.DrawRectangle(p,12,2,6,6);
+                            g.DrawRectangle(p,2,12,6,6); g.DrawRectangle(p,12,12,6,6); break;
+                    }
+                }
+            } finally { g.Restore(state); }
+        }
+    }
+
+    public sealed class FeatureIcon : Label {
+        private string kind = "Default";
+
+        public FeatureIcon() {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.ResizeRedraw | ControlStyles.Opaque, true);
+            DoubleBuffered = true;
+            AutoSize = false;
+            TabStop = false;
+        }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string Kind {
+            get { return kind; }
+            set {
+                kind = String.IsNullOrEmpty(value) ? "Default" : value;
+                Invalidate();
+            }
+        }
+
+        private Color BadgeColor(bool dark) {
+            if (!Enabled) return dark ? Color.FromArgb(162,173,189) : Color.FromArgb(102,116,134);
+            switch (kind) {
+                case "Run": case "Done": case "Doctor": case "Add": case "Import": case "Branch":
+                    return dark ? Color.FromArgb(90,222,168) : Color.FromArgb(8,132,87);
+                case "Settings": case "Repair": case "Broom": case "Edit": case "Filter":
+                    return dark ? Color.FromArgb(255,181,102) : Color.FromArgb(191,86,12);
+                case "Package": case "Publish": case "Repository": case "Diagram": case "Test": case "Layers":
+                    return dark ? Color.FromArgb(192,161,255) : Color.FromArgb(116,72,199);
+                case "Device": case "Network": case "Globe": case "Find": case "Down": case "Compass":
+                    return dark ? Color.FromArgb(92,211,232) : Color.FromArgb(0,125,148);
+                case "Trash": case "Remove": case "Undo":
+                    return dark ? Color.FromArgb(255,145,155) : Color.FromArgb(199,44,66);
+                case "Console": case "Disk": case "Hide": case "Default":
+                    return dark ? Color.FromArgb(186,204,224) : Color.FromArgb(61,82,110);
+                default:
+                    return dark ? Color.FromArgb(121,186,255) : Color.FromArgb(28,102,213);
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e) {
+            // DrawToBitmap 的设备 DPI 可能与窗口不同；图标按已缩放的固定列宽居中。
+            Graphics g = e.Graphics;
+            Color surface = BackColor.A == 255 ? BackColor : SystemColors.Control;
+            using (var brush = new SolidBrush(surface)) g.FillRectangle(brush, ClientRectangle);
+            int size = Math.Min(Height - 2, (int)Math.Round(Width * 20f / 32f));
+            if (size < 4) return;
+            int x = (Width - size) / 2, y = (Height - size) / 2;
+            bool dark = surface.GetBrightness() < .5f;
+            Color fill = BadgeColor(dark);
+            Color ink = dark ? Color.FromArgb(19,30,46) : Color.White;
+            if (SystemInformation.HighContrast) {
+                fill = SystemColors.ControlText;
+                ink = SystemColors.Control;
+            }
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int d = size / 2;
+            using (var path = new GraphicsPath())
+            using (var brush = new SolidBrush(fill)) {
+                path.AddArc(x,y,d,d,180,90);
+                path.AddArc(x+size-d,y,d,d,270,90);
+                path.AddArc(x+size-d,y+size-d,d,d,0,90);
+                path.AddArc(x,y+size-d,d,d,90,90);
+                path.CloseFigure();
+                g.FillPath(brush,path);
+            }
+            Symbols.Draw(g, kind, x+size/2f, y+size/2f, size*.76f, ink, 2.35f);
+        }
+    }
     public static class SearchText {
         public static int[] MatchPositions(string text, string query) {
             var positions = new List<int>();
@@ -4318,15 +5339,7 @@ namespace JobsExtensionPanel {
                 return;
             }
             float iconScale = (float)(1 + 0.16 * Math.Sin(Math.PI * progress));
-            if (pulseClock.IsRunning) {
-                using (var enlarged = new Font(Font.FontFamily, Font.Size * iconScale, Font.Style, Font.Unit)) {
-                    TextRenderer.DrawText(e.Graphics, icon, enlarged, iconArea, ForeColor,
-                        commonFlags | TextFormatFlags.HorizontalCenter);
-                }
-            } else {
-                TextRenderer.DrawText(e.Graphics, icon, Font, iconArea, ForeColor,
-                    commonFlags | TextFormatFlags.HorizontalCenter);
-            }
+            Symbols.Draw(e.Graphics, "Code", iconLeft + iconWidth/2f, Height/2f, (float)(18*scale)*iconScale, ForeColor);
         }
 
         protected override void OnCheckStateChanged(EventArgs e) {
@@ -4651,6 +5664,9 @@ function Set-JobsPanelControlTheme {
     if ($State.GlassActive) {
         $back = if ($dark) { [Drawing.Color]::FromArgb(31, 43, 58) } else { [Drawing.Color]::FromArgb(235, 243, 250) }
     }
+    if ($Control.Tag -eq 'JobsGroupSurface' -or ($Control.Parent -and $Control.Parent.Tag -eq 'JobsGroupSurface')) {
+        $back = $surface
+    }
     if ([Windows.Forms.SystemInformation]::HighContrast) { $back = [Drawing.SystemColors]::Control; $front = [Drawing.SystemColors]::ControlText; $surface = [Drawing.SystemColors]::Window }
     $Control.BackColor = $back
     $Control.ForeColor = $front
@@ -4662,16 +5678,18 @@ function Set-JobsPanelControlTheme {
         $Control.ForeColor = if ($dark) { [Drawing.Color]::FromArgb(82, 229, 137) } else { [Drawing.Color]::FromArgb(0, 117, 55) }
     }
     if ($Control.Tag -eq 'JobsGroupHeader') {
-        $Control.BackColor = [Drawing.Color]::FromArgb(16, 78, 150)
-        $Control.ForeColor = [Drawing.Color]::White
-        if ($dark) { $Control.BackColor = [Drawing.Color]::FromArgb(30, 86, 149) }
+        $Control.BackColor = if ($dark) { [Drawing.Color]::FromArgb(39,62,89) } else { [Drawing.Color]::FromArgb(222,236,253) }
+        $Control.ForeColor = if ($dark) { [Drawing.Color]::FromArgb(223,238,255) } else { [Drawing.Color]::FromArgb(26,55,91) }
         if ([Windows.Forms.SystemInformation]::HighContrast) {
             $Control.BackColor = [Drawing.SystemColors]::Highlight
             $Control.ForeColor = [Drawing.SystemColors]::HighlightText
         }
     }
-    if ($Control -is [Windows.Forms.Button] -or $Control -is [Windows.Forms.ComboBox]) { $Control.BackColor = $surface; $Control.FlatStyle = 'Flat' }
-    if ([object]::ReferenceEquals($Control, $State.CleanupButton)) { $Control.BackColor = [Drawing.Color]::Firebrick; $Control.ForeColor = [Drawing.Color]::White }
+    if ($Control -is [Windows.Forms.ComboBox]) { $Control.BackColor = $surface; $Control.FlatStyle = 'Flat' }
+    if (-not [Windows.Forms.SystemInformation]::HighContrast -and
+        ($Control -is [Windows.Forms.LinkLabel] -or $Control -eq $State.HeaderDetailsLabel -or $Control -eq $State.StatusLabel -or $Control.Tag -eq 'JobsGroupCounter')) {
+        $Control.ForeColor = if ($dark) { [Drawing.Color]::FromArgb(177,190,207) } else { [Drawing.Color]::FromArgb(84,100,119) }
+    }
     if ($Control -is [Windows.Forms.LinkLabel]) {
         $failed = [Drawing.Color]::Firebrick
         $success = [Drawing.Color]::ForestGreen
@@ -4686,16 +5704,26 @@ function Set-JobsPanelControlTheme {
 }
 # 保存每个静态控件的简体源文本，反复切换不会把译文再次翻译。
 function Add-JobsPanelTextBindings {
-    param($Control, $State)
-    $excluded = @($State.StatusLabel, $State.ConfirmButton, $State.CancelButton, $State.LogView, $State.ThemeBox, $State.LanguageBox)
-    $excluded += @($State.FeatureLabels.Values) + @($State.Groups | ForEach-Object { $_.Counter })
-    if ($null -ne $State.PSObject.Properties['FeatureRows']) { foreach ($row in $State.FeatureRows.Values) { $excluded += @($row.Icon, $row.Title) } }
-    if ($Control -isnot [Windows.Forms.ComboBox] -and $Control -isnot [Windows.Forms.TextBox] -and $Control.Text -and $Control -notin $excluded) {
+    param($Control, $State, $Excluded)
+    # 整棵控件树共享一次排除表，避免逐控件重复枚举全部功能行。
+    if ($null -eq $Excluded) {
+        $Excluded = New-Object 'Collections.Generic.HashSet[object]'
+        foreach ($item in @($State.StatusLabel, $State.ConfirmButton, $State.CancelButton, $State.LogView, $State.ThemeBox, $State.LanguageBox)) {
+            [void]$Excluded.Add($item)
+        }
+        foreach ($item in $State.FeatureLabels.Values) { [void]$Excluded.Add($item) }
+        foreach ($group in $State.Groups) { [void]$Excluded.Add($group.Counter) }
+        foreach ($row in $State.FeatureRows.Values) {
+            [void]$Excluded.Add($row.Icon)
+            [void]$Excluded.Add($row.Title)
+        }
+    }
+    if ($Control -isnot [Windows.Forms.ComboBox] -and $Control -isnot [Windows.Forms.TextBox] -and $Control.Text -and -not $Excluded.Contains($Control)) {
         $State.TextBindings.Add([pscustomobject]@{ Control = $Control; Source = [string]$Control.Text })
     }
     $tip = $State.ToolTip.GetToolTip($Control)
     if ($tip) { $State.ToolTipBindings.Add([pscustomobject]@{ Control = $Control; Source = $tip }) }
-    foreach ($child in $Control.Controls) { Add-JobsPanelTextBindings $child $State }
+    foreach ($child in $Control.Controls) { Add-JobsPanelTextBindings $child $State $Excluded }
 }
 # 卡片身份取清单原始组名，显示译文、视觉顺序与执行清单互不影响。
 function Get-JobsPanelDefaultGroupLayout {
@@ -4769,8 +5797,10 @@ function Move-JobsPanelGroup {
 function Set-JobsPanelGroupLayout {
     param($State)
     if ($State.GroupLayoutUpdating) { return }
+    if ($State.Form -and $State.Form.WindowState -eq 'Minimized') { return }
     $State.GroupLayoutUpdating = $true
     $panel = $State.ContentPanel
+    $State.LastGroupWidth = $panel.ClientSize.Width
     $scroll = New-Object Drawing.Point((-$panel.AutoScrollPosition.X), (-$panel.AutoScrollPosition.Y))
     $panel.SuspendLayout()
     try {
@@ -4778,43 +5808,96 @@ function Set-JobsPanelGroupLayout {
         $gap = [int][Math]::Ceiling(12*$State.Scale)
         $available = [int][Math]::Max(1, $panel.ClientSize.Width-2*$State.Padding-[Windows.Forms.SystemInformation]::VerticalScrollBarWidth)
         $columns = 1
-        if ($State.Groups.Count -gt 1 -and @($State.Groups | Where-Object { $_.IsFlutter }).Count -gt 0 -and $State.Layout.Columns -ge 2 -and $available -ge 2*$State.GroupPanelWidth+$gap) { $columns=2 }
+        if ($State.Groups.Count -gt 1 -and $available -ge 2*$State.GroupPanelWidth+$gap -and
+            @($State.GroupLayout | Where-Object { $_.Column -eq 1 }).Count) { $columns=2 }
         $State.GroupColumns = $columns
-        $width = [int][Math]::Max($State.GroupPanelWidth, [Math]::Floor(($available-$gap*($columns-1))/$columns))
+        $width = [int][Math]::Floor(($available-$gap*($columns-1))/$columns)
+        $inset = [int](8 * $State.Scale)
+        $handleWidth = [int](30 * $State.Scale)
+        $editText = Get-JobsPanelText '编辑' $State.Language
+        $doneText = Get-JobsPanelText '完成' $State.Language
+        $editWidth = (Measure-JobsFeatureText $editText $State.Font).Width
+        $doneWidth = (Measure-JobsFeatureText $doneText $State.Font).Width
+        $editorWidth = [int][Math]::Ceiling([Math]::Max($editWidth,$doneWidth) + 28*$State.Scale)
+        $statusWidth = 0
+        foreach ($text in @('未安装','未安装，无需卸载','已安装','等待中','正在安装 / 更新…','正在卸载…','正在清理…','✅ 安装成功','已完成','失败，见日志','未执行')) {
+            $statusWidth = [Math]::Max($statusWidth,(Measure-JobsFeatureText (Get-JobsPanelText $text $State.Language) $State.Font).Width+10*$State.Scale)
+        }
+        $statusWidth = [int][Math]::Min($statusWidth,[Math]::Max(90*$State.Scale,$width*0.34))
         $tops = @(0,0)
         foreach ($entry in @($State.GroupLayout | Sort-Object Column,Order)) {
             $group = @($State.Groups | Where-Object { $_.Key -ceq $entry.Key })[0]
             $column = 0
             if ($columns -eq 2) { $column = [int]$entry.Column }
             $group.Box.SetBounds(($State.Padding+$column*($width+$gap)), $tops[$column], $width, $group.Box.Height)
-            $statusWidth = 0
-            foreach ($text in @('未安装','未安装，无需卸载','已安装','等待中','正在安装 / 更新…','正在卸载…','正在清理…','✅ 安装成功','已完成','失败，见日志','未执行')) {
-                $statusWidth = [Math]::Max($statusWidth,(Measure-JobsFeatureText (Get-JobsPanelText $text $State.Language) $State.Font).Width+10*$State.Scale)
-            }
-            $statusWidth = [int][Math]::Min($statusWidth,[Math]::Max(90*$State.Scale,$width*0.34))
-            $inset = [int](8 * $State.Scale)
-            $headerHeight = [int][Math]::Max(32 * $State.Scale, $group.Header.Font.Height + 8 * $State.Scale)
-            $handleWidth = [int](34 * $State.Scale)
-            $headerWidth = $group.Box.ClientSize.Width
-            $group.Header.Padding = New-Object Windows.Forms.Padding(([int](13 * $State.Scale)), 0, 0, 0)
-            $group.Header.SetBounds(0, 0, ($headerWidth - $handleWidth), $headerHeight)
-            $group.MoveHandle.SetBounds($group.Header.Right, 0, $handleWidth, $headerHeight)
+            $headerHeight = [int][Math]::Max(36*$State.Scale, $group.Header.Font.Height + 10*$State.Scale)
+            $group.Header.Padding = New-Object Windows.Forms.Padding(([int](12*$State.Scale)), 0, 0, 0)
+            $right = $width - $handleWidth
+            $group.MoveHandle.SetBounds($right, 0, $handleWidth, $headerHeight)
             $group.MoveHandle.SetDotRightInset($inset)
-            $group.All.Top = $headerHeight + $inset
-            $group.None.Top = $group.All.Top
-            $group.Counter.Top = $group.All.Top
-            $top = [int][Math]::Max($group.All.Bottom,$group.Counter.Bottom) + $inset
+            if ($group.Edit) {
+                $right -= $editorWidth
+                $group.Edit.Text = if ($group.Editing) { '✅ ' + $doneText } else { '✍️ ' + $editText }
+                $group.Edit.AccessibleName = if ($group.Editing) { $doneText } else { $editText }
+                $group.Edit.SetBounds($right, 0, $editorWidth, $headerHeight)
+                $group.Edit.Enabled = -not $State.Running -and -not $State.Started
+            }
+            # 选项与计数能排下就并入标题栏，长译文自动换到下一行。
+            $allWidth = (Measure-JobsFeatureText $group.All.Text $State.Font).Width + $inset
+            $noneWidth = (Measure-JobsFeatureText $group.None.Text $State.Font).Width + $inset
+            $countText = (Get-JobsPanelText '已选 {0} / {1}' $State.Language) -f $group.Checks.Count, $group.Checks.Count
+            $counterWidth = (Measure-JobsFeatureText $countText $State.Font).Width + 2*$inset
+            $left = $right - $allWidth - $noneWidth - $counterWidth
+            $titleWidth = (Measure-JobsFeatureText $group.Header.AccessibleName $group.Header.Font).Width + 62*$State.Scale
+            $inline = $left -ge $titleWidth
+            $top = 0
+            $band = $headerHeight
+            if ($inline) {
+                $right = $left
+            } else {
+                $left = $inset
+                $top = $headerHeight
+                $band = [int][Math]::Max(28*$State.Scale, $State.Font.Height + 6*$State.Scale)
+            }
+            $group.Header.SetBounds(0, 0, $right, $headerHeight)
+            $group.All.SetBounds($left,$top,$allWidth,$band)
+            $group.None.SetBounds($group.All.Right,$top,$noneWidth,$band)
+            $group.Counter.SetBounds($group.None.Right,$top,$counterWidth,$band)
+            foreach ($part in @($group.All,$group.None,$group.Counter)) {
+                $part.Tag = if ($inline) { 'JobsGroupHeader' } else { 'JobsGroupCounter' }
+                $part.BackColor = if ($inline) { $group.Header.BackColor } else { $group.Box.BackColor }
+                $part.ForeColor = if ($inline) { $group.Header.ForeColor } else { $group.Box.ForeColor }
+            }
+            $top += $band + [int](4*$State.Scale)
             foreach ($check in $group.Checks) {
                 $label=$State.FeatureLabels[[string]$check.Tag]
                 $label.Width=$statusWidth; $label.Left=$width-$statusWidth-[int](8*$State.Scale)
                 $row=$State.FeatureRows[[string]$check.Tag]
                 $columnsForRow=Get-JobsFeatureRowColumns -Left $check.Left -Width ($label.Left-$check.Left-[int](8*$State.Scale)) -Scale $State.Scale
-                $height=[int][Math]::Max(34*$State.Scale,(Measure-JobsFeatureText $row.Title.Text $State.Font $columnsForRow.TitleWidth).Height+8*$State.Scale)
+                $height=[int][Math]::Max(30*$State.Scale,(Measure-JobsFeatureText $row.Title.Text $State.Font $columnsForRow.TitleWidth).Height+8*$State.Scale)
                 $height=[int][Math]::Max($height,(Measure-JobsFeatureText $label.Text $State.Font $label.Width).Height+8*$State.Scale)
                 $check.SetBounds($columnsForRow.CheckLeft,$top,$columnsForRow.CheckWidth,$height)
                 $row.Icon.SetBounds($columnsForRow.IconLeft,$top,$columnsForRow.IconWidth,$height)
                 $row.Title.SetBounds($columnsForRow.TitleLeft,$top,$columnsForRow.TitleWidth,$height)
-                $label.Top=$top; $label.Height=$height; $top+=$height
+                $label.Top=$top; $label.Height=$height
+                if ($group.Edit) {
+                    $check.Visible = $label.Visible = -not $group.Editing
+                    if ($row.Up) { $row.Up.Visible = $row.Down.Visible = $group.Editing }
+                    $row.Title.Cursor = $row.Icon.Cursor = if ($group.Editing) { [Windows.Forms.Cursors]::SizeNS } else { [Windows.Forms.Cursors]::Hand }
+                    if ($group.Editing) {
+                        $buttonWidth = [int][Math]::Min(32*$State.Scale, [Math]::Floor(($statusWidth-$inset)/2))
+                        $buttonHeight = [int][Math]::Min(24*$State.Scale, $height)
+                        $buttonTop = $top + [int](($height-$buttonHeight)/2)
+                        $row.Down.SetBounds(($label.Right-$buttonWidth), $buttonTop, $buttonWidth, $buttonHeight)
+                        $row.Up.SetBounds(($row.Down.Left-$inset-$buttonWidth), $buttonTop, $buttonWidth, $buttonHeight)
+                        # 以当前可见组的完整顺序为准，移动和拖放后同步更新两个边界。
+                        $row.Up.Enabled = -not [object]::ReferenceEquals($check, $group.Checks[0])
+                        $row.Down.Enabled = -not [object]::ReferenceEquals($check, $group.Checks[-1])
+                        $row.Up.AccessibleName = (Get-JobsPanelText '上移' $State.Language) + ' ' + $row.Title.Text
+                        $row.Down.AccessibleName = (Get-JobsPanelText '下移' $State.Language) + ' ' + $row.Title.Text
+                    }
+                }
+                $top+=$height
             }
             $group.Box.Height=$top+[int](10*$State.Scale)
             $tops[$column] += $group.Box.Height+$gap
@@ -4942,8 +6025,11 @@ function Initialize-JobsPanelGroupDrag {
             $State.GroupDragOrigin = $null
         }.GetNewClosure())
     }
-    $State.ContentPanel.Add_SizeChanged({ Set-JobsPanelGroupLayout $State }.GetNewClosure())
-    Set-JobsPanelGroupLayout $State
+    # 高度随页眉、进度文字或分隔条变化时，无需重新测量每行。
+    $State.ContentPanel.Add_SizeChanged({
+        if ($State.HeaderLayoutUpdating -or $State.PreferenceUpdating -or $State.Form.WindowState -eq 'Minimized') { return }
+        if ($State.ContentPanel.ClientSize.Width -ne $State.LastGroupWidth) { Set-JobsPanelGroupLayout $State }
+    }.GetNewClosure())
 }
 
 # 右上工具组优先与标题同排；空间不足时右对齐换行，正文仍使用完整宽度。
@@ -5077,6 +6163,11 @@ function Set-JobsPanelHeaderLayout {
     $hasSearch = $null -ne $State.PSObject.Properties['SearchBox'] -and $null -ne $State.SearchBox
     $titleArea = $layout.TitleWidth
     $detailsTop = $layout.DetailsTop
+    $operationWidth = 0
+    $operationInSearchRow = $false
+    if ($State.OperationBox) {
+        $operationWidth = $State.OperationBox.Fit(($width - 2*$padding), [int](8*$scale), [int][Math]::Max(30*$scale,$controlHeight))
+    }
     if ($hasSearch) {
         $searchWidth = [int][Math]::Min(360 * $scale, $width - 2 * $padding)
         $gap = [int](12 * $scale)
@@ -5087,16 +6178,20 @@ function Set-JobsPanelHeaderLayout {
             $searchTop = $layout.PreferenceTop
             $titleArea = $searchLeft - $padding - $gap
         }
+        if ($operationWidth -and $searchTop -ge $layout.DetailsTop -and $width-2*$padding-$operationWidth-$gap -ge 150*$scale) {
+            $State.OperationBox.Location = New-Object Drawing.Point($padding,$searchTop)
+            $operationInSearchRow = $true
+            $searchWidth = [int][Math]::Min($searchWidth,$width-2*$padding-$operationWidth-$gap)
+            $searchLeft = $width - $padding - $searchWidth
+            $searchTop += [int][Math]::Max(0,($State.OperationBox.Height-$controlHeight)/2)
+            $detailsTop = [Math]::Max($detailsTop,$State.OperationBox.Bottom + [int](8*$scale))
+        }
         $State.SearchBox.SetBounds($searchLeft, $searchTop, $searchWidth, $controlHeight)
         $detailsTop = [Math]::Max($detailsTop, $State.SearchBox.Bottom + [int](8 * $scale))
     }
     $State.HeaderLabel.SetBounds($padding, $layout.TitleTop, $titleArea, $wrappedTitle.Height)
     $detailsWidth = $width - 2 * $padding
     $gap = [int](8 * $scale)
-    $operationWidth = 0
-    if ($State.OperationBox) {
-        foreach ($item in $State.OperationBox.Items) { $operationWidth = [Math]::Max($operationWidth, (Measure-JobsFeatureText ([string]$item) $State.Font).Width + 40 * $scale) }
-    }
     $leftWidth = $detailsWidth
     $hasTime = $null -ne $State.PSObject.Properties['ElapsedValue'] -and $State.ElapsedValue.Text.Length -gt 0
     if ($hasTime) {
@@ -5121,10 +6216,8 @@ function Set-JobsPanelHeaderLayout {
     $detailsHeight = $State.HeaderDetailsLabel.GetPreferredSize((New-Object Drawing.Size($leftWidth, 0))).Height
     $State.HeaderDetailsLabel.SetBounds($padding, $detailsTop, $leftWidth, $detailsHeight)
     $next = $State.HeaderDetailsLabel.Bottom + $gap
-    if ($State.OperationBox) {
-        $State.OperationBox.Top = $next
-        $State.OperationBox.Width = [int][Math]::Min($leftWidth, $operationWidth)
-        $State.OperationBox.DropDownWidth = [int]$operationWidth
+    if ($State.OperationBox -and -not $operationInSearchRow) {
+        $State.OperationBox.Location = New-Object Drawing.Point($padding,$next)
         $next = $State.OperationBox.Bottom + $gap
     }
     if ($hasTime) {
@@ -5138,14 +6231,16 @@ function Set-JobsPanelHeaderLayout {
     Set-JobsPanelDeploymentRowLayout $State -Top $next -Width $detailsWidth
     $State.PreferredHeaderHeight = $State.DeploymentRow.Bottom + [int](12 * $scale)
     $State.Header.Height = $State.PreferredHeaderHeight
-    $State.LogToolbar.MaximumSize = New-Object Drawing.Size($width, 0)
-    $State.LogToolbar.Size = $State.LogToolbar.GetPreferredSize((New-Object Drawing.Size($width, 0)))
+    $toolbarWidth = $width - 2*$padding
+    $State.LogToolbar.MaximumSize = New-Object Drawing.Size($toolbarWidth, 0)
+    $State.LogToolbar.Size = $State.LogToolbar.GetPreferredSize((New-Object Drawing.Size($toolbarWidth, 0)))
     $State.HeaderTopLayout = $layout
     if ($hasSearch) { [void]$State.SearchBox.LayoutResults() }
 }
 # 语言切换只重排既有控件，不重建窗口、清空勾选或重启后台任务。
 function Update-JobsPanelPresentation {
     param($State, [switch]$Force)
+    if ($State.Form.WindowState -eq 'Minimized') { return }
     $language = Resolve-JobsPanelLanguage $State.Preferences.Language
     $theme = Resolve-JobsPanelTheme $State.Preferences.Theme
     $contrastKey = Get-JobsPanelContrastKey
@@ -5159,8 +6254,10 @@ function Update-JobsPanelPresentation {
     try {
         Set-JobsPanelLanguageFont $State $language
         foreach ($binding in $State.TextBindings) { $binding.Control.Text = Get-JobsPanelText $binding.Source $language }
-        $State.ThemeLabel.Text = '🎨 ' + (Get-JobsPanelText '主题' $language)
-        $State.LanguageLabel.Text = '🌐 ' + (Get-JobsPanelText '语言' $language)
+        $State.HeaderLabel.Font = $State.GroupHeaderFont
+        $State.HeaderLabel.Text = $State.HeaderLabel.Text.Replace('自定义Explorer右键菜单','自定义 Explorer 右键菜单')
+        $State.ThemeLabel.Text = Get-JobsPanelText '主题' $language
+        $State.LanguageLabel.Text = Get-JobsPanelText '语言' $language
         $State.ThemeBox.AccessibleName = Get-JobsPanelText '主题' $language
         $State.LanguageBox.AccessibleName = Get-JobsPanelText '语言' $language
         if ($null -ne $State.PSObject.Properties['SearchBox'] -and $State.SearchBox) {
@@ -5179,49 +6276,30 @@ function Update-JobsPanelPresentation {
         }
         $State.LanguageBox.Items[$script:PanelLanguageCodes.Count-1] = Get-JobsPanelText '跟随系统' $language
         if ($State.OperationBox) {
-            $State.OperationBox.Items[0] = Get-JobsPanelText '安装 / 更新所选功能' $language
-            $State.OperationBox.Items[1] = Get-JobsPanelText '卸载所选功能' $language
+            $State.OperationBox.SetTitles((Get-JobsPanelText '安装 / 更新' $language), (Get-JobsPanelText '卸载' $language))
         }
         $State.RouteBox.Items[0] = Get-JobsPanelText '默认程序安装位置（推荐）' $language
         $State.RouteBox.Items[1] = Get-JobsPanelText '本地临时构建目录（移走或清理后失效）' $language
         $confirm = '安装 / 更新'
-        if ($State.Operation -eq 'Uninstall') { $confirm = '卸载所选' }
+        if ($State.Operation -eq 'Uninstall' -or ($State.Operation -eq 'Cleanup' -and (Test-JobsUninstallSelected $State))) { $confirm = '卸载所选' }
         if ($State.Mode -eq 'Configure') { $confirm = '保存配置' }
         if ($State.Preview) { $confirm = '返回选择' }
         if ($State.Running -and $State.Operation -eq 'Install') { $confirm = '停止安装'; if ($State.StopRequested) { $confirm = '等待停止…' } }
         $State.ConfirmButton.Text = Get-JobsPanelText $confirm $language
         $State.CancelButton.Text = Get-JobsPanelText $State.CancelText $language
-        Set-JobsPanelGroupLayout $State
         foreach ($group in $State.Groups) {
             $count = @($group.Checks | Where-Object { $_.Checked }).Count
             $group.Counter.Text = (Get-JobsPanelText '已选 {0} / {1}' $language) -f $count, $group.Checks.Count
             $groupTitle = Get-JobsPanelGroupTitle (Get-JobsPanelText $group.Name $language)
             $groupCaption = Split-JobsFeatureLabel $groupTitle
             $iconKind = [JobsExtensionPanel.GroupIconKind](Get-JobsPanelGroupIconKind $group.Key)
+            $groupCaption.Title = (Split-JobsFeatureLabel $groupCaption.Title).Title
             $group.Header.SetCaption($groupCaption.Icon, $groupCaption.Title, $iconKind)
             $group.Header.AccessibleName = $groupTitle
             $group.Box.AccessibleName = $groupTitle
             $State.ToolTip.SetToolTip($group.Header, $groupTitle)
             $group.MoveHandle.AccessibleName = Get-JobsPanelText '拖动分组' $language
             $State.ToolTip.SetToolTip($group.MoveHandle, $group.MoveHandle.AccessibleName)
-            $groupTop = $group.Header.Bottom + [int](8 * $State.Scale)
-            foreach ($button in @($group.All, $group.None)) {
-                $metrics = Measure-JobsFeatureText $button.Text $State.Font
-                $button.Width = [int][Math]::Max(74*$State.Scale, $metrics.Width+16*$State.Scale)
-                $button.Height = [int][Math]::Max(30*$State.Scale, $metrics.Height+10*$State.Scale)
-                $button.Top = $groupTop
-            }
-            $group.Counter.Top = $groupTop
-            $group.Counter.Height = [int][Math]::Max(26*$State.Scale, $State.Font.Height+8*$State.Scale)
-            $group.None.Left = $group.All.Right + [int](6 * $State.Scale)
-            $group.Counter.Left = $group.None.Right + [int](6 * $State.Scale)
-            $group.Counter.Width = (Measure-JobsFeatureText ((Get-JobsPanelText '已选 {0} / {1}' $language) -f $group.Checks.Count, $group.Checks.Count) $State.Font).Width + [int](8 * $State.Scale)
-            $statusWidth = 0
-            foreach ($text in @('未安装', '未安装，无需卸载', '已安装', '等待中', '正在安装 / 更新…', '正在卸载…', '正在清理…', '✅ 安装成功', '已完成', '失败，见日志', '未执行')) {
-                $statusWidth = [Math]::Max($statusWidth, (Measure-JobsFeatureText (Get-JobsPanelText $text $language) $State.Font).Width + 10 * $State.Scale)
-            }
-            $statusWidth = [int][Math]::Min($statusWidth, [Math]::Max(90*$State.Scale, $group.Box.ClientSize.Width*0.34))
-            $top = [int][Math]::Max(66 * $State.Scale, [Math]::Max($group.All.Bottom, $group.Counter.Bottom) + 8 * $State.Scale)
             foreach ($check in $group.Checks) {
                 $label = $State.FeatureLabels[[string]$check.Tag]
                 $source = $(if ([string]$check.Tag -in $State.Installed) { '已安装' } else { '未安装' })
@@ -5229,33 +6307,28 @@ function Update-JobsPanelPresentation {
                 $label.Text = Get-JobsPanelText $source $language
                 if ($State.FeatureMessages.ContainsKey([string]$check.Tag)) { Set-JobsPanelFeatureToolTip $State ([string]$check.Tag) $State.FeatureMessages[[string]$check.Tag] }
                 if ($State.FeatureStates.ContainsKey([string]$check.Tag) -and $State.FeatureStates[[string]$check.Tag] -eq 'Failed') { $label.LinkArea = New-Object Windows.Forms.LinkArea(0, $label.Text.Length) }
-                $label.Width = $statusWidth; $label.Left = $group.Box.ClientSize.Width - $statusWidth - [int](8 * $State.Scale)
                 $row = $State.FeatureRows[[string]$check.Tag]
                 $parts = Split-JobsFeatureLabel (Get-JobsPanelText $row.Source $language)
-                $row.Icon.Text = $parts.Icon; $row.Title.Text = $parts.Title; $check.AccessibleName = $parts.Title
-                $columns = Get-JobsFeatureRowColumns -Left $check.Left -Width ($label.Left-$check.Left-[int](8*$State.Scale)) -Scale $State.Scale
-                $height = [int][Math]::Max(34 * $State.Scale, (Measure-JobsFeatureText $row.Title.Text $State.Font $columns.TitleWidth).Height + 8 * $State.Scale)
-                $height = [int][Math]::Max($height, (Measure-JobsFeatureText $label.Text $State.Font $label.Width).Height + 8 * $State.Scale)
-                $check.SetBounds($columns.CheckLeft, $top, $columns.CheckWidth, $height)
-                $row.Icon.SetBounds($columns.IconLeft, $top, $columns.IconWidth, $height)
-                $row.Title.SetBounds($columns.TitleLeft, $top, $columns.TitleWidth, $height)
-                $label.Top = $top; $label.Height = $height; $top += $height
+                $row.Icon.Text = $parts.Icon
+                $row.Icon.AccessibleName = $parts.Title
+                $row.Title.Text = $parts.Title
+                $check.AccessibleName = $parts.Title
             }
-            $group.Box.Height = $top + [int](10 * $State.Scale)
-        }
-        foreach ($button in @($State.SelectAllButton, $State.ClearButton, $State.ConfirmButton, $State.CancelButton)) {
-            $button.Width = [int][Math]::Max(104 * $State.Scale, (Measure-JobsFeatureText $button.Text $State.Font).Width + 24 * $State.Scale)
         }
         Set-JobsPanelGroupLayout $State
         Set-JobsPanelHeaderLayout $State
         Set-JobsFeatureStatusText $State $State.StatusSource
         Set-JobsPanelControlTheme $State.Form $State
+        foreach ($row in $State.FeatureRows.Values) {
+            Set-JobsLanguageRowColor $State $row
+        }
         $State.LogMenu.BackColor = $State.Form.BackColor; $State.LogMenu.ForeColor = $State.Form.ForeColor
         foreach ($item in $State.LogMenu.Items) { $item.BackColor = $State.Form.BackColor; $item.ForeColor = $State.Form.ForeColor }
         $State.LogSplit.AccessibleName = Get-JobsPanelText '功能与日志分隔条' $language
         $State.LogSplit.AccessibleDescription = Get-JobsPanelText '上下拖动调节日志高度' $language
         Update-JobsPanelFeatureSearch $State
     } finally { $State.Form.ResumeLayout($true); $State.PreferenceUpdating = $false }
+    Set-JobsManagementLogLayout $State
 }
 
 function Get-JobsFeatureSelectionLayout {
@@ -5378,6 +6451,14 @@ function Set-JobsManagementLogLayout {
     param($State)
     if ($null -eq $State.PSObject.Properties['LogSplit']) { return }
     $split = $State.LogSplit
+    if ($State.Form.WindowState -eq 'Minimized') { return }
+    # 等待停靠布局完成后，再以实际工具栏高度核对可用空间。
+    $required = $State.Footer.Height + $State.Layout.RowHeight + $State.LogToolbar.Height + [int][Math]::Ceiling(60*$State.Scale) + $split.SplitterWidth
+    if ($split.ClientSize.Height -lt $required -and $State.Header.Height -gt 0) {
+        $State.Header.AutoScroll = $true
+        $State.Header.Height = [int][Math]::Max(1, $State.Form.ClientSize.Height - $required)
+        $State.Form.PerformLayout()
+    }
     $layout = Get-JobsManagementLogLayout -Height $split.ClientSize.Height -FooterHeight $State.Footer.Height -ToolbarHeight $State.LogToolbar.Height -RowHeight $State.Layout.RowHeight -SplitterWidth $split.SplitterWidth -LogHeight $split.Panel2.Height -Scale $State.Scale
     $split.SuspendLayout()
     try {
@@ -5406,22 +6487,29 @@ function Measure-JobsFeatureText {
 function Set-JobsFeatureStatusText {
     param([object]$State, [string]$Text)
     if ($null -ne $State.PSObject.Properties['StatusSource']) { $State.StatusSource = $Text }
-    $State.StatusLabel.Text = Get-JobsPanelText $Text (Get-JobsPanelLanguage $State)
+    $language = Get-JobsPanelLanguage $State
+    $display = Get-JobsPanelText $Text $language
+    if ($State.PSObject.Properties['FollowUp'] -and $State.FollowUp -and $State.FollowUp.Submitted) {
+        $display += "    ⏳ " + (Get-JobsPanelText $State.FollowUp.Title $language) + ' · ' + (Get-JobsPanelText '等待中' $language)
+    }
+    $State.StatusLabel.Text = $display
     if ($null -eq $State.PSObject.Properties['Padding']) { return }
     $padding = [int]$State.Padding
+    if ($State.Form.PSObject.Properties['WindowState'] -and $State.Form.WindowState -eq 'Minimized') { return }
     $scale = [double]$State.Scale
     $width = $State.Form.ClientSize.Width - 2 * $padding
     $preferred = $State.StatusLabel.GetPreferredSize((New-Object Drawing.Size($width, 0)))
-    $height = [int][Math]::Max(26 * $scale, $preferred.Height)
-    $State.StatusLabel.SetBounds($padding, ([int](10 * $scale)), $width, $height)
-    $State.Progress.SetBounds($padding, ($State.StatusLabel.Bottom + [int](5 * $scale)), $width, ([int](6 * $scale)))
-    $buttonsTop = $State.Progress.Bottom + [int](6 * $scale)
+    $height = [int][Math]::Max(22*$scale, $preferred.Height)
+    $State.StatusLabel.SetBounds($padding, ([int](6*$scale)), $width, $height)
+    $State.Progress.SetBounds($padding, ($State.StatusLabel.Bottom + [int](4*$scale)), $width, ([int](4*$scale)))
+    $buttonsTop = $State.Progress.Bottom + [int](8*$scale)
     $gap = [int](10 * $scale)
     $buttons = @($State.SelectAllButton, $State.ClearButton, $State.ConfirmButton, $State.CancelButton)
     foreach ($button in $buttons) {
         $metrics = Measure-JobsFeatureText $button.Text $State.Font
-        $button.Width = [int][Math]::Max(104*$scale, $metrics.Width+24*$scale)
-        $button.Height = [int][Math]::Max(34*$scale, $metrics.Height+12*$scale)
+        $minimum = if ($button -eq $State.ConfirmButton) { 112 } else { 72 }
+        $button.Width = [int][Math]::Max($minimum*$scale, $metrics.Width+22*$scale)
+        $button.Height = [int][Math]::Max(32*$scale, $metrics.Height+10*$scale)
         $button.Top = $buttonsTop
     }
     $State.SelectAllButton.Left = $padding
@@ -5430,7 +6518,7 @@ function Set-JobsFeatureStatusText {
     $cleanupVisible = $State.DeploymentMode -eq 'installed'
     $cleanup.Visible = $cleanupVisible
     $cleanup.Width = [int][Math]::Max(104*$scale, (Measure-JobsFeatureText $cleanup.Text $State.Font).Width + 24*$scale)
-    $cleanup.Height = [int][Math]::Max(34*$scale, (Measure-JobsFeatureText $cleanup.Text $State.Font).Height + 12*$scale)
+    $cleanup.Height = [int][Math]::Max(32*$scale, (Measure-JobsFeatureText $cleanup.Text $State.Font).Height + 10*$scale)
     $actions = @($State.CancelButton, $State.ConfirmButton)
     if ($cleanupVisible) { $actions += $cleanup }
     $clusterWidth = ($actions | Measure-Object -Property Width -Sum).Sum + $gap*($actions.Count-1)
@@ -5443,15 +6531,17 @@ function Set-JobsFeatureStatusText {
         $button.Left=$left; $button.Top=$top; $left=$button.Right+$gap
         $bottom=[Math]::Max($bottom, $button.Bottom)
     }
-    $State.Footer.Height = $bottom + [int](20 * $scale)
+    $State.Footer.Height = $bottom + [int](10 * $scale)
     $State.Layout.FooterHeight = $State.Footer.Height
     if ($null -ne $State.PSObject.Properties['PreferredHeaderHeight']) {
-        $maximumHeader = $State.Form.ClientSize.Height - $State.Footer.Height - $State.Layout.RowHeight - $State.LogToolbar.Height - [int](60 * $scale) - $State.LogSplit.SplitterWidth
+        $maximumHeader = $State.Form.ClientSize.Height - $State.Footer.Height - $State.Layout.RowHeight - $State.LogToolbar.Height - [int][Math]::Ceiling(60 * $scale) - $State.LogSplit.SplitterWidth
         $State.Header.AutoScroll = $State.PreferredHeaderHeight -gt $maximumHeader
         $State.Header.Height = [int][Math]::Min($State.PreferredHeaderHeight, [Math]::Max(48 * $scale, $maximumHeader))
         $State.Form.PerformLayout()
     }
-    Set-JobsManagementLogLayout $State
+    if (-not $State.PSObject.Properties['PreferenceUpdating'] -or -not $State.PreferenceUpdating) {
+        Set-JobsManagementLogLayout $State
+    }
 }
 
 # 成功、无需卸载和失败均计已处理；无需卸载单独统计，未执行不计进度。
@@ -5516,7 +6606,9 @@ function Update-JobsManagementElapsed {
         $State.ElapsedSource = $source
         $State.ElapsedValue.AccessibleName = $caption
         $State.ElapsedLabel.Visible = $State.ElapsedValue.Visible = [bool]$source
-        Set-JobsPanelHeaderLayout $State
+        if (-not $State.Form.PSObject.Properties['WindowState'] -or $State.Form.WindowState -ne 'Minimized') {
+            Set-JobsPanelHeaderLayout $State
+        }
     }
 }
 
@@ -5531,17 +6623,56 @@ function Update-JobsManagementProgress {
     Update-JobsManagementElapsed $State
     $text = '{0}中；已处理 {1} / {2} 项（{3}%，按完成项计数）' -f $action, $progress.Finished, $progress.Total, $progress.Percent
     if ($null -ne $State.PSObject.Properties['StopRequested'] -and $State.StopRequested) { $text = '已请求停止安装；等待当前包事务结束，后续项目不再执行。 ' + $text }
-    if ($State.StatusLabel.Text -cne (Get-JobsPanelText $text (Get-JobsPanelLanguage $State))) { Set-JobsFeatureStatusText $State $text }
+    if (-not $State.PSObject.Properties['StatusSource'] -or $State.StatusSource -cne $text) { Set-JobsFeatureStatusText $State $text }
 }
 
 # 把现有首个图形字素与名称分开，缺少图标时只保留空图标列。
 function Split-JobsFeatureLabel {
     param([string]$Text)
-    if ([string]::IsNullOrEmpty($Text)) { return [pscustomobject]@{ Icon=''; Title='' } }
-    $category = [Globalization.CharUnicodeInfo]::GetUnicodeCategory($Text, 0)
-    if ($category -notin @([Globalization.UnicodeCategory]::OtherSymbol, [Globalization.UnicodeCategory]::ModifierSymbol, [Globalization.UnicodeCategory]::MathSymbol)) { return [pscustomobject]@{ Icon=''; Title=$Text } }
-    $icon = [Globalization.StringInfo]::GetNextTextElement($Text)
-    return [pscustomobject]@{ Icon=$icon; Title=$Text.Substring($icon.Length).TrimStart() }
+    # .NET Framework 的 Unicode 表可能尚未收录新图标；保留完整代理对、变体及 ZWJ 序列。
+    if ($Text -match '^(?<icon>(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\p{So}\p{Sk}\p{Sm}\uFE0E\uFE0F\u200D])+)\s*') {
+        return [pscustomobject]@{ Icon=$Matches.icon; Title=$Text.Substring($Matches[0].Length) }
+    }
+    return [pscustomobject]@{ Icon=''; Title=$Text }
+}
+
+# 键是实际命令标识，译文与标题装饰不参与选图。
+$script:FeatureIconKinds = @{
+    'command-shortcut-create'='Shortcut'; 'git-init'='Branch'; 'github-create'='Repository'
+    'github-init-push'='Publish'; 'git-empty-commit-push'='Publish'; 'git-filter'='Filter'
+    'git-proxy-configure'='Network'; 'git-rollback'='Undo'; 'git-push'='Up'; 'git-pull-latest'='Down'
+    'open-git-remote'='Globe'; 'copy-git-remote'='Link'; 'copy-path'='Copy'; 'open-terminal'='Console'
+    'open-visual-studio'='Code'; 'open-deveco'='Code'; 'open-vscode'='Edit'; 'open-android-studio'='Compass'
+    'open-readme'='Book'; 'file-content-viewer'='File'; 'file-visibility'='Hide'; 'hidden-files-toggle'='Eye'
+    'file-hash'='Hash'; 'file-volumes'='Layers'; 'mermaid-export'='Diagram'; 'codegraph-bootstrap'='Diagram'
+    'run-authorize'='Add'; 'run-authorization-revoke'='Remove'; 'disk-space-info'='Disk'
+    'permanent-delete'='Trash'; 'clean-build-artifacts'='Broom'; 'environment-update'='Refresh'
+    'android-simulator-create'='Device'; 'harmony-simulator-create'='Device'
+    'android-simulator-repair'='Repair'; 'harmony-simulator-repair'='Repair'
+    'pub-get'='Down'; 'gradle-download'='Down'; 'flutter-precache'='Down'; 'precache'='Down'
+    'android-dependencies'='Device'; 'web-dependencies'='Globe'
+    'ohos-dependencies'='Layers'; 'native-dependencies'='Layers'; 'extract'='Export'
+    'sdk-version'='Find'; 'sdk-manage'='Settings'; 'ohos-sdk-manage'='Settings'; 'java-manage'='Settings'
+    'package'='Package'; 'build-harmony'='Package'; 'package-android'='Package'; 'maintenance'='Broom'
+    'project-setup'='Add'; 'configure'='Settings'; 'automation'='Code'; 'codegen'='Code'
+    'pull'='Down'; 'fetch'='Down'; 'deps'='Down'; 'tidy'='Layers'; 'venv'='Add'
+    'run'='Run'; 'build'='Package'; 'release'='Publish'; 'clean'='Broom'; 'test'='Test'
+    'check'='Find'; 'vet'='Find'; 'clippy'='Find'; 'fmt'='Edit'; 'doc'='Book'; 'tasks'='List'
+}
+
+function Get-JobsFeatureIconKind {
+    param([string]$Id)
+    # Flutter 独立包直接传动作 ID，其它面板去掉平台、语言前缀后共用映射。
+    $action = $Id -replace '^(?:(?:frontend|language)-[a-z]+-|flutter-)', ''
+    if ($script:FeatureIconKinds.ContainsKey($action)) { return $script:FeatureIconKinds[$action] }
+    switch -Regex ($action) {
+        '^(?:[a-z]+-)?doctor$' { return 'Doctor' }
+        '^upgrade(?:-|$)'       { return 'Refresh' }
+        '^repair-'              { return 'Repair' }
+        '^export(?:-|$)'        { return 'Export' }
+        '^import(?:-|$)'        { return 'Import' }
+        default                 { return 'Default' }
+    }
 }
 
 function Get-JobsFeatureRowColumns {
@@ -5555,8 +6686,67 @@ function Get-JobsFeatureRowColumns {
 }
 
 # 切换操作只改变可执行范围，原勾选始终保留；未安装项不能进入卸载计划。
+# 正在执行的操作负责时钟与进度，下拉框只决定接下来可提交的动作。
+function Test-JobsUninstallSelected {
+    param($State)
+    return $State.Mode -eq 'Uninstall' -or ($State.OperationBox -and $State.OperationBox.SelectedIndex -eq 1)
+}
+
+# 仅保留本次已提交的功能，清理期间的卸载还要排除未安装项。
+function New-JobsPanelFollowUp {
+    param($State, $Choice)
+    if ($State.Preview -or $State.DeploymentMode -ne 'installed' -or $Choice.DeploymentMode -ne 'installed') { return }
+    $ids = @($Choice.Features)
+    if ($Choice.Mode -eq 'Uninstall') {
+        $mode = 'Cleanup'
+        $title = '🧹 清除构建产物'
+    } elseif ($Choice.Mode -eq 'Cleanup' -and $State.Mode -in @('Manage','Uninstall')) {
+        $mode = 'Uninstall'
+        $title = '卸载所选'
+        $ids = @($ids | Where-Object { $_ -in $State.Installed })
+    } else { return }
+    if ($ids.Count -eq 0) { return }
+    [pscustomobject]@{
+        Mode = $mode; Title = $title; Features = $ids; DeploymentMode = 'installed'
+        AutoCleanup = $false; Submitted = $false
+    }
+}
+
+function Update-JobsPanelFollowUp {
+    param($State)
+    $next = $State.FollowUp
+    $available = $next -and -not $next.Submitted -and $State.DeploymentMode -eq 'installed'
+    $uninstall = Test-JobsUninstallSelected $State
+    $State.CleanupButton.Enabled = $available -and $State.Operation -eq 'Uninstall'
+    $State.ConfirmButton.Enabled = $available -and $State.Operation -eq 'Cleanup' -and $uninstall
+    $text = if ($uninstall) { '卸载所选' } else { '安装 / 更新' }
+    $State.ConfirmButton.Text = Get-JobsPanelText $text (Get-JobsPanelLanguage $State)
+}
+
+# 两项操作共用同一工作区。只接受一个后续请求，等待前一进程退出并排空输出。
+function Request-JobsPanelFollowUp {
+    param($State, [ValidateSet('Uninstall','Cleanup')][string]$Mode)
+    if (-not $State.Running -or $State.Preview -or $State.DeploymentMode -ne 'installed') { return }
+    $next = $State.FollowUp
+    if (-not $next -or $next.Submitted -or $next.Mode -ne $Mode) { return }
+    if ($Mode -eq 'Uninstall' -and ($State.Operation -ne 'Cleanup' -or -not (Test-JobsUninstallSelected $State))) { return }
+    if ($Mode -eq 'Cleanup' -and $State.Operation -ne 'Uninstall') { return }
+    $next.Submitted = $true
+    Update-JobsPanelFollowUp $State
+    Set-JobsFeatureStatusText $State $State.StatusSource
+    $language = Get-JobsPanelLanguage $State
+    Add-JobsManagementLog $State ((Get-JobsPanelText $next.Title $language) + ' · ' + (Get-JobsPanelText '等待中' $language) + '  ' + ($next.Features -join ', '))
+}
+
 function Set-JobsPanelOperation {
     param($State, [ValidateSet('Install','Uninstall')][string]$Operation)
+    if ($State.PSObject.Properties['Running'] -and $State.Running) {
+        if ($State.Operation -eq 'Cleanup') {
+            Update-JobsPanelFollowUp $State
+            Set-JobsFeatureStatusText $State $State.StatusSource
+        }
+        return
+    }
     $State.Operation = $Operation
     Update-JobsManagementElapsed $State -Restore
     $text = if ($Operation -eq 'Uninstall') { '卸载所选' } else { '安装 / 更新' }
@@ -5781,7 +6971,277 @@ function Stop-JobsPanelTray {
     }
 }
 
-# 控件均为GroupBox直接子项；按当前边界命中真实功能行，排除组头/组尾和独立动作。
+# 顺序文件只包含动作 ID。与安装清单分离，修改顺序永远不会启用新动作。
+# 独立面板和总面板共用稳定 ID。文件不包含启用状态，未记录的新动作排在已知动作之后。
+function Read-JobsPanelRowOrder {
+    param([string]$Path)
+    if (-not [IO.File]::Exists($Path)) { return }
+    try {
+        $file = [IO.FileInfo]$Path
+        if ($file.Length -gt 16384 -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+        $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($Path))
+        $lines = @($text.Split([char]10))
+        if ($lines[0] -cne 'JobsPanelOrder-v1') { return }
+        $seen = @{}
+        for ($i=1; $i -lt $lines.Length; $i++) {
+            $id = $lines[$i]
+            if ($id -cnotmatch '^[a-z][a-z0-9-]*\z' -or $seen.ContainsKey($id)) { return }
+            $seen[$id] = $true
+        }
+        $lines | Select-Object -Skip 1
+    } catch { return }
+}
+
+function Get-JobsOrderedPanelChecks {
+    param([object[]]$Checks, [string]$Prefix, [string[]]$Saved)
+    $defaults = @(
+        'command-shortcut-create','git-init','github-create','github-init-push','git-filter','android-simulator-create','harmony-simulator-create'
+        'open-readme','open-visual-studio','open-android-studio','open-vscode','open-terminal','file-content-viewer','open-git-remote'
+        'copy-path','copy-git-remote','git-pull-latest','git-push','git-rollback','git-empty-commit-push','git-proxy-configure'
+        'file-visibility','hidden-files-toggle','file-hash','mermaid-export','run-authorize','run-authorization-revoke','file-volumes'
+        'environment-update','codegraph-bootstrap','android-simulator-repair','harmony-simulator-repair','disk-space-info','clean-build-artifacts','permanent-delete'
+        'flutter-run','flutter-project-setup','flutter-package','flutter-package-android','flutter-build-harmony','flutter-codegen','flutter-clean-build-artifacts','flutter-maintenance'
+        'flutter-export-all-dependencies','flutter-extract','flutter-export-private-dependencies'
+        'flutter-import-all-dependencies','flutter-import-dependencies','flutter-import-private-dependencies'
+        'flutter-gradle-download','flutter-flutter-precache','flutter-native-dependencies'
+    )
+    $remaining = [ordered]@{}
+    foreach ($check in $Checks) { $remaining.Add(($Prefix + $check.Tag), $check) }
+    foreach ($id in @($Saved) + $defaults) {
+        if ($id -and $remaining.Contains($id)) {
+            $remaining[$id]
+            $remaining.Remove($id)
+        }
+    }
+    $remaining.Values
+}
+
+function Save-JobsPanelRowOrder {
+    param($Group)
+    if ($Group.LanguageOrder) { Save-JobsLanguageOrder $Group.OrderPath $Group.Checks; return }
+    $ids = @($Group.Checks | ForEach-Object { $Group.OrderPrefix + $_.Tag })
+    if ($ids.Count -le 1) { return }
+    $path = $Group.OrderPath
+    # 写入前重读其它组，部分卸载视图只替换本次看得见的槽位。
+    $current = @(Read-JobsPanelRowOrder $path)
+    $index = 0
+    $merged = @(foreach ($item in $current) {
+        if ($item -cin $ids) { $ids[$index]; $index++ } else { $item }
+    })
+    while ($index -lt $ids.Count) { $merged += $ids[$index]; $index++ }
+    $text = "JobsPanelOrder-v1`n" + ($merged -join "`n")
+    if ($text.Length -gt 16384) { throw '菜单顺序文件超过大小限制。' }
+    Write-JobsPanelOrderFile $path $text
+}
+
+function Write-JobsPanelOrderFile {
+    param([string]$Path, [string]$Text)
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
+    $temporary = $Path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        [IO.File]::WriteAllText($temporary, $Text, [Text.UTF8Encoding]::new($false))
+        if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temporary,$Path,[NullString]::Value) }
+        else { [IO.File]::Move($temporary,$Path) }
+    } finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
+}
+
+function Read-JobsLanguageOrder {
+    param([string]$Path, [object[]]$Checks)
+    try {
+        if (-not [IO.File]::Exists($Path) -or ([IO.FileInfo]$Path).Length -gt 4096) { return $Checks }
+        $prefix = [string]$Checks[0].Tag
+        $prefix = $prefix.Substring(0, $prefix.LastIndexOf('-') + 1)
+        $lines = [IO.File]::ReadAllLines($Path)
+        if (!$lines.Length -or $lines[0] -cne 'JobsLanguageOrder-v1') { return $Checks }
+        $ordered = @()
+        $seen = @{}
+        for ($index = 1; $index -lt $lines.Length; $index++) {
+            $id = 'language-' + $lines[$index]
+            if (!$id.StartsWith($prefix,[StringComparison]::Ordinal) -or $id -cnotmatch '^language-[a-z]+-[a-z]+$' -or $seen[$id]) { return $Checks }
+            $seen[$id] = $true
+            $ordered += @($Checks | Where-Object { $_.Tag -ceq $id })
+        }
+        return $ordered + @($Checks | Where-Object { -not $seen[$_.Tag] })
+    } catch { return $Checks }
+}
+
+function Save-JobsLanguageOrder {
+    param([string]$Path, [object[]]$Checks)
+    $ids = @($Checks | ForEach-Object { ([string]$_.Tag).Substring('language-'.Length) })
+    Write-JobsPanelOrderFile $Path ("JobsLanguageOrder-v1`n" + ($ids -join "`n"))
+}
+
+function Move-JobsLanguageRow {
+    param($Group, [string]$Id, [int]$Destination)
+    if (!$Group.Editing) { return }
+    $position = [array]::IndexOf(@($Group.Checks.Tag),$Id)
+    if ($position -lt 0 -or $Destination -lt 0 -or $Destination -ge $Group.Checks.Count -or $position -eq $Destination) { return }
+    $items = [Collections.ArrayList]::new([object[]]$Group.Checks)
+    $moving = $items[$position]
+    $items.RemoveAt($position)
+    $items.Insert($Destination,$moving)
+    $Group.Checks = $items.ToArray()
+}
+
+function Get-JobsLanguageInsertion {
+    param($Group, [string]$Id, [int]$Y)
+    $index = 0
+    foreach ($check in $Group.Checks) {
+        if ($check.Tag -ceq $Id) { continue }
+        if ($Y -lt $check.Top + $check.Height / 2) {
+            return [pscustomobject]@{ Index=$index; Top=$check.Top }
+        }
+        $index++
+    }
+    return [pscustomobject]@{ Index=$index; Top=$Group.Checks[-1].Bottom }
+}
+
+function Set-JobsLanguageRowColor {
+    param($State, $Row)
+    if ([Windows.Forms.SystemInformation]::HighContrast) { return }
+    if ($Row.Up) {
+        $Row.Up.BackColor = [Drawing.Color]::FromArgb(213,246,220)
+        $Row.Down.BackColor = [Drawing.Color]::FromArgb(255,244,185)
+    }
+    $dark = $State.Theme -eq 'dark'
+    if ($Row.Check.Checked) {
+        $Row.Title.ForeColor = if ($dark) { [Drawing.Color]::FromArgb(129,193,255) } else { [Drawing.Color]::FromArgb(0,83,167) }
+    } else {
+        $Row.Title.ForeColor = if ($dark) { [Drawing.Color]::FromArgb(190,197,207) } else { [Drawing.Color]::FromArgb(80,88,100) }
+    }
+}
+
+function Initialize-JobsPanelRowOrder {
+    param($State)
+    $module = $ExecutionContext.SessionState.Module
+    $State | Add-Member NoteProperty LanguageDrag $null -Force
+    $base = [IO.Path]::GetDirectoryName($State.PreferencesPath)
+    $path = Join-Path $base 'panel-row-order.txt'
+    $saved = @(Read-JobsPanelRowOrder $path)
+    $localFlutter = $State.Packages[0].PSObject.Properties['LocalActions'] -and $State.Packages[0].LocalActions
+    foreach ($group in $State.Groups) {
+        $group.OrderPath = $path
+        if ($localFlutter) { $group.OrderPrefix = 'flutter-' }
+        if ($group.Checks[0].Tag -cmatch '^language-(rust|java|go|cpp|c|ruby|python)-[a-z]+$') {
+            $prefix = 'language-' + $Matches[1] + '-'
+            if (@($group.Checks | Where-Object { -not $_.Tag.StartsWith($prefix,[StringComparison]::Ordinal) }).Count) { continue }
+            $group.LanguageOrder = $true
+            $group.OrderPath = Join-Path $base ($prefix + 'order.txt')
+            $group.Checks = @(Read-JobsLanguageOrder $group.OrderPath $group.Checks)
+        } else {
+            $group.Checks = @(Get-JobsOrderedPanelChecks $group.Checks $group.OrderPrefix $saved)
+        }
+        $group.Edit = New-Object JobsExtensionPanel.PanelButton
+        $group.Edit.Role = 'Edit'
+        $group.Edit.Tag = 'JobsGroupHeader'
+        $group.Edit.Font = $State.Font
+        $group.Edit.Text = '✍️ 编辑'
+        $group.Box.Controls.Add($group.Edit)
+        $group.Marker = New-Object Windows.Forms.Panel
+        $group.Marker.Visible = $false
+        $group.Marker.Enabled = $false
+        $group.Marker.BackColor = [Drawing.Color]::DodgerBlue
+        $group.Box.Controls.Add($group.Marker)
+        $currentGroup = $group
+        $group.Edit.Add_Click({
+            & $module {
+                param($s,$g)
+                if ((Test-JobsPanelWorkActive $s) -or $s.Started) { return }
+                if ($g.Editing -and -not $s.Preview) {
+                    try { Save-JobsPanelRowOrder $g }
+                    catch { Add-JobsManagementLog $s $_.Exception.Message; return }
+                }
+                if (-not $g.Editing) { Initialize-JobsPanelArrows $s $g }
+                $g.Editing = -not $g.Editing
+                $s.FeatureRowPress = $null
+                & $s.Refresh
+                Set-JobsPanelGroupLayout $s
+            } $State $currentGroup
+        }.GetNewClosure())
+        foreach ($check in $group.Checks) {
+            $row = $State.FeatureRows[$check.Tag]
+            $currentRow = $row
+            $check.Add_CheckedChanged({
+                & $module { param($s,$r) Set-JobsLanguageRowColor $s $r } $State $currentRow
+            }.GetNewClosure())
+        }
+    }
+    $State.Form.Add_Deactivate({
+        if ($State.LanguageDrag) { $State.LanguageDrag.Group.Marker.Visible = $false; $State.LanguageDrag = $null }
+    }.GetNewClosure())
+}
+
+# 仅在该组首次编辑时创建箭头，避免总面板启动就占用每行两个按钮句柄。
+function Initialize-JobsPanelArrows {
+    param($State, $Group)
+    $module = $ExecutionContext.SessionState.Module
+    $currentGroup = $Group
+    foreach ($check in $Group.Checks) {
+        $row = $State.FeatureRows[$check.Tag]
+        if ($row.Up) { continue }
+        $currentRow = $row
+        foreach ($delta in @(-1,1)) {
+            $arrow = New-Object JobsExtensionPanel.PanelButton
+            $arrow.Role = if ($delta -lt 0) { 'Up' } else { 'Down' }
+            $arrow.Text = if ($delta -lt 0) { '↑' } else { '↓' }
+            $arrow.Visible = $false
+            $arrow.FlatStyle = 'Flat'
+            $arrow.Font = $State.Font
+            $arrow.Add_Click({
+                & $module {
+                    param($s,$g,$id,$step)
+                    if (!$g.Editing -or (Test-JobsPanelWorkActive $s)) { return }
+                    $position = [array]::IndexOf(@($g.Checks.Tag),$id)
+                    Move-JobsLanguageRow $g $id ($position+$step)
+                    Set-JobsPanelGroupLayout $s
+                } $State $currentGroup $currentRow.Check.Tag $delta
+            }.GetNewClosure())
+            if ($delta -lt 0) { $row.Up = $arrow } else { $row.Down = $arrow }
+            $group.Box.Controls.Add($arrow)
+        }
+        Set-JobsLanguageRowColor $State $row
+    }
+}
+# 捕获行的鼠标只用于本组插入。离开卡片或丢失焦点时取消，避免误切选择。
+function Invoke-JobsLanguageDrag {
+    param($State,$Group,$Source,$Event,$Phase)
+    if ((Test-JobsPanelWorkActive $State) -or $State.GroupDragKey) { return }
+    if ($Phase -eq 'Down') {
+        $State.LanguageDrag = $null
+        if ([string]$Event.Button -cne 'Left') { return }
+        $hit = Get-JobsFeatureRowHit $State $Group $Source $Event
+        if (!$hit) { return }
+        $Source.Capture = $true
+        $State.LanguageDrag = [pscustomobject]@{ Group=$Group; Source=$Source; Id=$hit.Id; Y=$hit.Y }
+        return
+    }
+    $drag = $State.LanguageDrag
+    if (!$drag -or $drag.Group -ne $Group -or $drag.Source -ne $Source) { return }
+    $point = $Group.Box.PointToClient($Source.PointToScreen($Event.Location))
+    $drop = $null
+    if ([string]$Event.Button -ceq 'Left' -and [Math]::Abs($point.Y-$drag.Y) -ge 5*$State.Scale -and
+        $point.X -ge 0 -and $point.X -lt $Group.Box.Width -and $point.Y -ge $Group.Checks[0].Top -and $point.Y -lt $Group.Box.Height) {
+        $drop = Get-JobsLanguageInsertion $Group $drag.Id $point.Y
+    }
+    if ($Phase -eq 'Move') {
+        $Group.Marker.Visible = $null -ne $drop
+        if ($drop) {
+            $Group.Marker.SetBounds(4, ($drop.Top-1), ($Group.Box.Width-8), [int][Math]::Max(2,2*$State.Scale))
+            $Group.Marker.BackColor = [Drawing.Color]::DodgerBlue
+            $Group.Marker.BringToFront()
+        }
+    } elseif ($Phase -eq 'Up') {
+        $State.LanguageDrag = $null
+        $Source.Capture = $false
+        $Group.Marker.Visible = $false
+        if ($drop) {
+            Move-JobsLanguageRow $Group $drag.Id $drop.Index
+            Set-JobsPanelGroupLayout $State
+        }
+    }
+}
+
+# 控件均为分组容器直接子项；按当前边界命中真实功能行，排除组头/组尾和独立动作。
 function Get-JobsFeatureRowHit {
     param($State, $Group, $Source, $EventArgs)
     $x = [int]$EventArgs.X; $y = [int]$EventArgs.Y
@@ -5844,6 +7304,10 @@ function New-JobsFeatureRowPointerCallback {
         param($sender,$eventArgs)
         & $panelModule {
             param($s,$g,$source,$e,$phaseName)
+            if ($null -ne $g -and $null -ne $g.PSObject.Properties['Editing'] -and $g.Editing) {
+                if ($phaseName -in @('Down','Move','Up')) { Invoke-JobsLanguageDrag $s $g $source $e $phaseName }
+                return
+            }
             switch ($phaseName) {
                 'Down' { Start-JobsFeatureRowPointer $s $g $source $e }
                 'Move' { Move-JobsFeatureRowPointer $s $g $source $e }
@@ -5940,16 +7404,12 @@ function New-JobsFeatureSelectionForm {
         $noneButtonWidth = [int][Math]::Max(80 * $scale, (Measure-JobsFeatureText '全不选' $font).Width + 16 * $scale)
         $counterWidth = 0
         $statusWidth = 0
-        $titleWidth = 0
-        $groupTitleWidth = 0
         $groupTotals = @{}
         foreach ($feature in $features) {
             $groupName = '其它右键功能'
             if ($null -ne $feature.PSObject.Properties['Group']) { $groupName = [string]$feature.Group }
             if (-not $groupTotals.ContainsKey($groupName)) { $groupTotals[$groupName] = 0 }
             $groupTotals[$groupName]++
-            $titleWidth = [Math]::Max($titleWidth, (Measure-JobsFeatureText (Split-JobsFeatureLabel $feature.Label).Title $font).Width + 64 * $scale)
-            $groupTitleWidth = [Math]::Max($groupTitleWidth, (Measure-JobsFeatureText $groupName $font).Width + 20 * $scale)
         }
         foreach ($total in $groupTotals.Values) {
             foreach ($count in 0..$total) { $counterWidth = [Math]::Max($counterWidth, (Measure-JobsFeatureText ('已选 {0} / {1}' -f $count, $total) $font).Width + 4 * $scale) }
@@ -5959,17 +7419,24 @@ function New-JobsFeatureSelectionForm {
         }
         $statusWidth = [int][Math]::Max(90 * $scale, $statusWidth)
         $groupControlsWidth = [int][Math]::Ceiling($allButtonWidth + $noneButtonWidth + $counterWidth + 32 * $scale)
-        $minimumPanelWidth = [int][Math]::Ceiling([Math]::Max($groupTitleWidth, [Math]::Max($groupControlsWidth, $titleWidth + $statusWidth + 28 * $scale)))
+        # 标题可换行，避免一个长标题让总面板在宽屏也退回单列。
+        $minimumPanelWidth = [int][Math]::Max(456*$scale, $groupControlsWidth)
         $contentLayout = Get-JobsFeatureContentLayout -WorkingWidth $area.Width -PreferredColumns $layout.Columns -MinimumPanelWidth $minimumPanelWidth -MinimumCheckWidth ([int](120 * $scale)) -StatusWidth $statusWidth -GroupControlsWidth $groupControlsWidth -Scale $scale
         $layout.Columns = [Math]::Min(2, $contentLayout.Columns)
         $layout.Rows = [int][Math]::Ceiling($features.Count / [double]$layout.Columns)
         $layout.ClientWidth = $contentLayout.ClientWidth
+        if ($groupTotals.Count -gt 1) {
+            $layout.ClientWidth = [int][Math]::Min(1240*$scale, $area.Width-48*$scale)
+        }
         $layout.ClientHeight = [int][Math]::Min($area.Height - 60 * $scale, [Math]::Max($layout.ClientHeight, 560 * $scale))
         if ($layout.ClientHeight -lt 400 * $scale) { throw '当前工作区太矮，无法同时显示选择、操作按钮和实时日志；请提高分辨率或降低缩放。' }
         $form.ClientSize = New-Object System.Drawing.Size($layout.ClientWidth, $layout.ClientHeight)
-        $form.FormBorderStyle = 'FixedDialog'
-        $form.MaximizeBox = $false
-        $form.MinimizeBox = $false
+        $form.FormBorderStyle = 'Sizable'
+        $form.MaximizeBox = $true
+        $form.MinimizeBox = $true
+        $minimumWidth = [int][Math]::Min($layout.ClientWidth, 620*$scale)
+        $minimumHeight = [int][Math]::Min($layout.ClientHeight, 500*$scale)
+        $form.MinimumSize = New-Object Drawing.Size(($minimumWidth + $form.Width - $form.ClientSize.Width), ($minimumHeight + $form.Height - $form.ClientSize.Height))
         $form.StartPosition = 'Manual'
         $form.Location = New-Object System.Drawing.Point(
             ([int]($area.Left + ($area.Width - $form.Width) / 2)),
@@ -5979,7 +7446,8 @@ function New-JobsFeatureSelectionForm {
         $header.Dock = 'Top'
         $preferencePanel = New-Object Windows.Forms.Panel
         $preferencePanel.Font = $font
-        $preferencePanel.Anchor = 'Top, Right'
+        # 右边距由 Set-JobsPanelHeaderLayout 计算，避免停靠布局完成后右锚点再次平移。
+        $preferencePanel.Anchor = 'Top, Left'
         $themeLabel = New-Object Windows.Forms.Label
         $themeLabel.Text = '主题'; $themeLabel.AutoSize = $false; $themeLabel.TextAlign = 'MiddleLeft'
         $themeLabel.Margin = New-Object Windows.Forms.Padding(0, ([int](6 * $scale)), ([int](6 * $scale)), 0)
@@ -6036,12 +7504,9 @@ function New-JobsFeatureSelectionForm {
         $header.Height = $headerDetails.Bottom + [int](14 * $scale)
         $operationBox = $null
         if ($Mode -eq 'Manage') {
-            $operationBox = New-Object System.Windows.Forms.ComboBox
+            $operationBox = New-Object JobsExtensionPanel.OperationSwitch
             $operationBox.Font = $font
-            $operationBox.DropDownStyle = 'DropDownList'
-            $operationBox.SetBounds($padding, ($headerDetails.Bottom + [int](8 * $scale)), ([int](230 * $scale)), ([int](28 * $scale)))
-            [void]$operationBox.Items.AddRange(@('安装 / 更新所选功能', '卸载所选功能'))
-            $operationBox.SelectedIndex = 0
+            $operationBox.SetBounds($padding, ($headerDetails.Bottom + [int](8 * $scale)), ([int](230 * $scale)), ([int](30 * $scale)))
             $header.Controls.Add($operationBox)
             $header.Height = $operationBox.Bottom + [int](14 * $scale)
         }
@@ -6078,13 +7543,11 @@ function New-JobsFeatureSelectionForm {
         $autoCleanup.Text = '安装成功后清除此轮构建产物'
         $autoCleanup.Checked = $false
         $autoCleanup.AutoSize = $false
-        $cleanupButton = New-Object Windows.Forms.Button
+        $cleanupButton = New-Object JobsExtensionPanel.PanelButton
+        $cleanupButton.Role = 'Danger'
         $cleanupButton.Font = $font
         $cleanupButton.Text = '🧹 清除构建产物'
         $cleanupButton.AutoSize = $false
-        $cleanupButton.BackColor = [Drawing.Color]::Firebrick
-        $cleanupButton.ForeColor = [Drawing.Color]::White
-        $cleanupButton.UseVisualStyleBackColor = $false
         $cleanupPanel.Controls.Add($autoCleanup)
         $deploymentRow.Controls.Add($cleanupPanel)
         $cleanupPanel.Visible = $initialRoute -eq 'installed'
@@ -6110,22 +7573,27 @@ function New-JobsFeatureSelectionForm {
                 if ($null -ne $_.PSObject.Properties['Group']) { $name = [string]$_.Group }
                 $name -ceq $groupName
             })
-            $box = New-Object System.Windows.Forms.GroupBox
+            $box = New-Object System.Windows.Forms.Panel
+            $box.Tag = 'JobsGroupSurface'
+            $box.AccessibleRole = 'Grouping'
             $box.Font = $font
             $box.AccessibleName = $groupName
             $box.Size = New-Object System.Drawing.Size($panelWidth, ([int](76 * $scale) + $items.Count * $rowHeight))
             $box.Margin = New-Object System.Windows.Forms.Padding(0, 0, 8, 10)
-            $all = New-Object System.Windows.Forms.Button
+            $all = New-Object JobsExtensionPanel.PanelButton
+            $all.Role = 'Link'
             $all.Font = $font
             $all.Text = '全选'
             $all.SetBounds(([int](8 * $scale)), ([int](24 * $scale)), $allButtonWidth, ([int](30 * $scale)))
-            $none = New-Object System.Windows.Forms.Button
+            $none = New-Object JobsExtensionPanel.PanelButton
+            $none.Role = 'Link'
             $none.Font = $font
             $none.Text = '全不选'
             $none.SetBounds(($all.Right + [int](6 * $scale)), ([int](24 * $scale)), $noneButtonWidth, ([int](30 * $scale)))
             $counter = New-Object System.Windows.Forms.Label
             $counter.Font = $font
             $counter.AutoEllipsis = $false
+            $counter.TextAlign = 'MiddleCenter'
             $counterHeight = [int][Math]::Max(24 * $scale, (Measure-JobsFeatureText ('已选 {0} / {0}' -f $items.Count) $font).Height)
             $counter.SetBounds(($none.Right + [int](6 * $scale)), ([int](29 * $scale)), $counterWidth, $counterHeight)
             $groupHeader = New-Object JobsExtensionPanel.GroupHeader
@@ -6142,9 +7610,10 @@ function New-JobsFeatureSelectionForm {
             $box.Controls.AddRange(@($groupHeader, $moveHandle, $all, $none, $counter))
             $group = [pscustomobject]@{
                 Name = $groupName; Key = $groupName; Box = $box; Checks = @()
+                Edit = $null; Editing = $false; OrderPath = ''; OrderPrefix = ''; LanguageOrder = $false; Marker = $null
                 IsFlutter = @($items | Where-Object { $_.Id -cnotlike 'flutter-*' }).Count -eq 0
                 Header = $groupHeader; MoveHandle = $moveHandle
-                All = $all; None = $none; Counter = $counter; RowHeight = $rowHeight
+                All = $all; None = $none; Counter = $counter
             }
             foreach ($item in $items) { $groupForId[$item.Id] = $group }
             $groupStates += $group
@@ -6172,15 +7641,17 @@ function New-JobsFeatureSelectionForm {
             $group = $groupForId[$feature.Id]
             $columns = Get-JobsFeatureRowColumns -Left ([int](8 * $scale)) -Width $contentLayout.CheckWidth -Scale $scale
             $check.SetBounds($columns.CheckLeft, 0, $columns.CheckWidth, $rowHeight)
-            $icon = New-Object Windows.Forms.Label
-            $icon.Font = $font; $icon.Text = $parts.Icon; $icon.AutoSize = $false; $icon.TextAlign = 'MiddleCenter'
+            $icon = New-Object JobsExtensionPanel.FeatureIcon
+            $icon.Kind = Get-JobsFeatureIconKind -Id $feature.Id
+            $icon.Text = $parts.Icon
+            $icon.AccessibleName = $parts.Title
             $icon.SetBounds($columns.IconLeft, 0, $columns.IconWidth, $rowHeight)
             $title = New-Object JobsExtensionPanel.TitleLabel
             $title.UseMnemonic = $false
-            $title.UseCompatibleTextRendering = $true
+            $title.UseCompatibleTextRendering = $false
             $title.Font = $font; $title.Text = $parts.Title; $title.AutoSize = $false; $title.TextAlign = 'MiddleLeft'
             $title.SetBounds($columns.TitleLeft, 0, $columns.TitleWidth, $rowHeight)
-            $row = [pscustomobject]@{ Check=$check; Icon=$icon; Title=$title; Source=[string]$feature.Label; GroupName=$group.Name }
+            $row = [pscustomobject]@{ Check=$check; Icon=$icon; Title=$title; Source=[string]$feature.Label; GroupName=$group.Name; Up=$null; Down=$null }
             $featureRows[$feature.Id] = $row
             $localRow = $row
             $check.Add_EnabledChanged({ $localRow.Icon.Enabled=$localRow.Check.Enabled; $localRow.Title.Enabled=$localRow.Check.Enabled }.GetNewClosure())
@@ -6198,29 +7669,12 @@ function New-JobsFeatureSelectionForm {
             $featureStatus.AutoEllipsis = $false
             $featureStatus.TextAlign = 'MiddleRight'
             $featureStatus.SetBounds(($panelWidth - $statusWidth - [int](8 * $scale)), 0, $statusWidth, $rowHeight)
-            $preferredHeight = $check.GetPreferredSize((New-Object Drawing.Size($check.Width, 0))).Height
-            $wrappedHeight = (Measure-JobsFeatureText $title.Text $font $title.Width).Height + [int](8 * $scale)
-            $group.RowHeight = [int][Math]::Max($group.RowHeight, [Math]::Max($preferredHeight, $wrappedHeight))
             $group.Box.Controls.Add($featureStatus)
             $featureLabels[$feature.Id] = $featureStatus
             $check.TabIndex = $index
             $group.Box.Controls.Add($check)
             $group.Checks += $check
             $checks += $check
-        }
-        foreach ($group in $groupStates) {
-            $top = [int][Math]::Max(66 * $scale, [Math]::Max($group.All.Bottom, $group.Counter.Bottom) + 8 * $scale)
-            foreach ($check in $group.Checks) {
-                $check.Top = $top
-                $check.Height = $group.RowHeight
-                $row = $featureRows[[string]$check.Tag]
-                $row.Icon.Top = $top; $row.Icon.Height = $group.RowHeight
-                $row.Title.Top = $top; $row.Title.Height = $group.RowHeight
-                $featureLabels[[string]$check.Tag].Top = $top
-                $featureLabels[[string]$check.Tag].Height = $group.RowHeight
-                $top += $group.RowHeight
-            }
-            $group.Box.Height = $top + [int](10 * $scale)
         }
 
         $footer = New-Object System.Windows.Forms.Panel
@@ -6235,23 +7689,21 @@ function New-JobsFeatureSelectionForm {
         $footer.Controls.Add($cleanupButton)
         $buttons = @()
         foreach ($text in @('全选', '全不选', $action, '取消')) {
-            $button = New-Object System.Windows.Forms.Button
+            $button = New-Object JobsExtensionPanel.PanelButton
             $button.Font = $font
             $button.Text = $text
             $button.Size = New-Object System.Drawing.Size(([int](104 * $scale)), ([int](34 * $scale)))
             $buttons += $button
             $footer.Controls.Add($button)
         }
-        $buttons[0].Location = New-Object System.Drawing.Point($padding, ([int](46 * $scale)))
-        $buttons[1].Location = New-Object System.Drawing.Point(($padding + [int](114 * $scale)), ([int](46 * $scale)))
-        $buttons[2].Location = New-Object System.Drawing.Point(($layout.ClientWidth - $padding - [int](218 * $scale)), ([int](46 * $scale)))
-        $buttons[3].Location = New-Object System.Drawing.Point(($layout.ClientWidth - $padding - [int](104 * $scale)), ([int](46 * $scale)))
+        $buttons[2].Role = 'Primary'
         $progress = New-Object System.Windows.Forms.ProgressBar
         $progress.SetBounds($padding, ([int](36 * $scale)), ($layout.ClientWidth - 2 * $padding), ([int](6 * $scale)))
         $footer.Controls.Add($progress)
         $logPanel = New-Object System.Windows.Forms.Panel
         $logPanel.Dock = 'Fill'
-        $logPanel.Height = [int][Math]::Min(180 * $scale, [Math]::Max(100 * $scale, $layout.ClientHeight * 0.25))
+        $logPanel.Padding = New-Object Windows.Forms.Padding($padding,0,$padding,0)
+        $logPanel.Height = [int][Math]::Min(162*$scale, [Math]::Max(100*$scale, $layout.ClientHeight*0.20))
         $logToolbar = New-Object System.Windows.Forms.FlowLayoutPanel
         $logToolbar.Font = $font
         $logToolbar.Dock = 'Top'
@@ -6265,7 +7717,8 @@ function New-JobsFeatureSelectionForm {
         $logTitle.AutoSize = $true
         $logTitle.Anchor = 'None'
         $logTitle.TextAlign = 'MiddleLeft'
-        $copyLog = New-Object System.Windows.Forms.Button
+        $copyLog = New-Object JobsExtensionPanel.PanelButton
+        $copyLog.Role = 'Link'
         $copyLog.Font = $font
         $copyLog.Text = '复制全部日志'
         $copyLog.AutoSize = $true
@@ -6276,11 +7729,12 @@ function New-JobsFeatureSelectionForm {
         $followLog.Checked = $true
         $followLog.AutoSize = $true
         $followLog.Anchor = 'None'
-        $logToolbar.Controls.AddRange(@($logTitle, $copyLog, $followLog))
+        $logToolbar.Controls.AddRange(@($logTitle, $followLog, $copyLog))
         $logToolbar.Size = $logToolbar.GetPreferredSize((New-Object Drawing.Size($layout.ClientWidth, 0)))
-        $logPanel.Height = [int][Math]::Max($logPanel.Height, $logToolbar.Height + 80 * $scale)
+        $logPanel.Height = [int][Math]::Max($logPanel.Height, $logToolbar.Height + 64*$scale)
         Initialize-JobsManagementLogFormat
         $logView = New-Object JobsManagementLog.View
+        $logView.BorderStyle = 'None'
         $logView.Dock = 'Fill'
         $logView.ReadOnly = $true
         $logView.WordWrap = $false
@@ -6304,6 +7758,8 @@ function New-JobsFeatureSelectionForm {
         $buttons[3].DialogResult = [System.Windows.Forms.DialogResult]::None
         $form.CancelButton = $buttons[3]
         $logSplit = New-Object System.Windows.Forms.SplitContainer
+        $reserve = $footer.Height + $rowHeight + $logToolbar.Height + [int][Math]::Ceiling(68*$scale)
+        $header.Height = [int][Math]::Min($header.Height, $layout.ClientHeight-$reserve)
         $logSplit.Size = New-Object Drawing.Size($layout.ClientWidth, ($layout.ClientHeight - $header.Height))
         $logSplit.Orientation = 'Horizontal'
         $logSplit.Dock = 'Fill'
@@ -6325,6 +7781,7 @@ function New-JobsFeatureSelectionForm {
         $state = [pscustomobject]@{
             Preferences = $preferences; PreferencesPath = (Get-JobsPanelPreferencesPath $PreferencesPath)
             Language = 'zh-Hans'; Theme = ''; ThemeBox = $themeBox; LanguageBox = $languageBox; PreferencePanel = $preferencePanel; ThemeLabel = $themeLabel; LanguageLabel = $languageLabel; PreferenceUpdating = $false
+            BatchSelecting = $false
             HeaderLayoutUpdating = $false; HeaderTopLayout = $null
             PreferenceTimer = (New-Object Windows.Forms.Timer); TextBindings = (New-Object 'Collections.Generic.List[object]'); ToolTipBindings = (New-Object 'Collections.Generic.List[object]')
             StatusSource = ''; CancelText = '取消'; FeatureStatusSources = @{}; FeatureMessages = @{}; PreferredHeaderHeight = $header.Height
@@ -6335,12 +7792,12 @@ function New-JobsFeatureSelectionForm {
             SearchBox = $searchBox
             ElapsedLabel = $elapsedLabel; ElapsedValue = $elapsedValue; ElapsedSource = ''; CompletedOperations = @{}
             GlassRequested = $false; GlassActive = $false
-            GroupLayout = @(); GroupLayoutPath = ''; GroupColumns = 1; GroupPanelWidth = $panelWidth
-            GroupLayoutUpdating = $false; GroupDragToken = [guid]::NewGuid().ToString('N'); GroupDragKey = ''; GroupDragOrigin = $null; GroupDrop = $null; GroupDropMarker = $null
+            GroupLayout = @(); GroupLayoutPath = ''; GroupColumns = 1; GroupPanelWidth = $minimumPanelWidth
+            GroupLayoutUpdating = $false; LastGroupWidth = 0; GroupDragToken = [guid]::NewGuid().ToString('N'); GroupDragKey = ''; GroupDragOrigin = $null; GroupDrop = $null; GroupDropMarker = $null
             Header = $header; HeaderLabel = $headerLabel; HeaderDetailsLabel = $headerDetails; LogToolbar = $logToolbar; Padding = $padding; Scale = $scale
             Packages = @($Packages); RouteBox = $routeBox; DeploymentRow = $deploymentRow; DeploymentRowLayout = $null; CleanupPanel = $cleanupPanel; AutoCleanup = $autoCleanup; CleanupButton = $cleanupButton
             DeploymentMode = $initialRoute; DeploymentLocked = $deploymentLocked; StopRequestPath = $null; StopRequested = $false; Stopped = $false
-            BuildPlan = $BuildPlan; WorkerPath = $WorkerPath; Running = $false; Started = $false
+            BuildPlan = $BuildPlan; WorkerPath = $WorkerPath; Running = $false; Started = $false; FollowUp = $null
             ExitRequested = $false; SelectionAccepted = $false; ClosePromptOpen = $false; TrayHidden = $false; TrayWindowState = 'Normal'; TrayDisposed = $false; TrayError = ''
             TrayIcon = $null; TrayMenu = $null; TrayRestore = $null; TrayStatus = $null; TrayExit = $null; TrayOwnedIcon = $null
             FeatureRows = $featureRows; FeatureLabels = $featureLabels; FeatureStates = @{}; FeatureOperations = @{}; Progress = $progress
@@ -6351,22 +7808,29 @@ function New-JobsFeatureSelectionForm {
             RunClocks = @{ Install = (New-Object Diagnostics.Stopwatch); Uninstall = (New-Object Diagnostics.Stopwatch); Cleanup = (New-Object Diagnostics.Stopwatch) }
             Preview = [bool]$Preview; OperationBox = $operationBox; Operation = $(if ($Mode -eq 'Manage') { 'Install' } else { $Mode }); Installed = @($Installed)
         }
+        Initialize-JobsPanelRowOrder $state
         Initialize-JobsPanelGroupDrag $state
         Initialize-JobsFeatureRowSelection $state
         Initialize-JobsPanelCenteredChoice $themeBox
         Initialize-JobsPanelCenteredChoice $languageBox
         # 闭包保留表单状态，事件不依赖已返回的构造函数局部作用域。
         # 动态闭包模块只能按已捕获的函数体调用私有选择门禁。
+        $panelModule = $ExecutionContext.SessionState.Module
         $getActiveSelection = ${function:Get-JobsPanelActiveSelection}
         $setPanelOperation = ${function:Set-JobsPanelOperation}
+        $requestFollowUp = ${function:Request-JobsPanelFollowUp}
         $refresh = {
-            if ($state.Running -or $state.Started) { return }
+            if ($state.BatchSelecting -or $state.Running -or $state.Started) { return }
             $count = @($state.Checks | Where-Object { $_.Checked }).Count
             Set-JobsFeatureStatusText $state ('已选 {0} / {1} 项；关闭或取消窗口不执行操作。' -f $count, $state.Checks.Count)
             $activeCount = @(& $getActiveSelection $state).Count
             $state.ConfirmButton.Enabled = $activeCount -gt 0 -or $state.Mode -eq 'Configure'
             $state.CleanupButton.Enabled = $activeCount -gt 0 -and -not $state.Running -and $state.DeploymentMode -eq 'installed'
             $state.AutoCleanup.Enabled = -not $state.Running -and $state.DeploymentMode -eq 'installed'
+            if (@($state.Groups | Where-Object { $_.Editing }).Count -gt 0) {
+                $state.ConfirmButton.Enabled = $false
+                $state.CleanupButton.Enabled = $false
+            }
             $state.Form.AcceptButton = $null
             if ($state.ConfirmButton.Enabled) { $state.Form.AcceptButton = $state.ConfirmButton }
             foreach ($group in $state.Groups) {
@@ -6377,30 +7841,49 @@ function New-JobsFeatureSelectionForm {
                 if ($null -ne $group.PSObject.Properties['Header']) {
                     $eligible = @($group.Checks | Where-Object { $_.Enabled })
                     $checked = @($eligible | Where-Object { $_.Checked }).Count
-                    $group.Header.Enabled = $eligible.Count -gt 0
+                    if ($group.Edit) { $group.Edit.Enabled = $true }
+                    if ($group.Editing) { $group.All.Enabled = $group.None.Enabled = $false }
+                    $group.Header.Enabled = $eligible.Count -gt 0 -and -not $group.Editing
                     $group.Header.CheckState = if ($checked -eq 0) { 'Unchecked' } elseif ($checked -eq $eligible.Count) { 'Checked' } else { 'Indeterminate' }
                 }
             }
         }.GetNewClosure()
         $state | Add-Member -NotePropertyName Refresh -NotePropertyValue $refresh
+        $selectChecks = {
+            param($items, [bool]$select)
+            $state.BatchSelecting = $true
+            try {
+                foreach ($check in $items) {
+                    if ($check.Enabled -or -not $select) { $check.Checked = $select }
+                }
+            } finally {
+                $state.BatchSelecting = $false
+                & $state.Refresh
+            }
+        }.GetNewClosure()
         foreach ($check in $checks) { $check.Add_CheckedChanged($refresh) }
         foreach ($group in $groupStates) {
             $localGroup = $group
-            $group.All.Add_Click({ foreach ($check in $localGroup.Checks) { if ($check.Enabled) { $check.Checked = $true } } }.GetNewClosure())
-            $group.None.Add_Click({ foreach ($check in $localGroup.Checks) { $check.Checked = $false } }.GetNewClosure())
+            $group.All.Add_Click({ & $selectChecks $localGroup.Checks $true }.GetNewClosure())
+            $group.None.Add_Click({ & $selectChecks $localGroup.Checks $false }.GetNewClosure())
             $group.Header.Add_Click({
                 if ($state.Running -or $state.Started) { return }
                 $eligible = @($localGroup.Checks | Where-Object { $_.Enabled })
                 if ($eligible.Count -eq 0) { return }
                 $select = @($eligible | Where-Object { -not $_.Checked }).Count -gt 0
-                foreach ($check in $eligible) { $check.Checked = $select }
+                & $selectChecks $eligible $select
                 $localGroup.Header.AnimateIcon()
             }.GetNewClosure())
         }
-        $buttons[0].Add_Click({ foreach ($check in $state.Checks) { if ($check.Enabled) { $check.Checked = $true } } }.GetNewClosure())
-        $buttons[1].Add_Click({ foreach ($check in $state.Checks) { $check.Checked = $false } }.GetNewClosure())
+        $buttons[0].Add_Click({ & $selectChecks $state.Checks $true }.GetNewClosure())
+        $buttons[1].Add_Click({ & $selectChecks $state.Checks $false }.GetNewClosure())
         $buttons[2].Add_Click({
-            if ($state.Running) { Request-JobsManagementStop $state; return }
+            if ($state.Running) {
+                if ($state.Operation -eq 'Install') { Request-JobsManagementStop $state }
+                elseif ($state.Operation -eq 'Cleanup') { & $requestFollowUp $state 'Uninstall' }
+                return
+            }
+            if (@($state.Groups | Where-Object { $_.Editing }).Count) { return }
             $ids = @(& $getActiveSelection $state)
             # 即使事件被程序直接调用，也不能绕过空选门禁。
             if ($ids.Count -eq 0 -and $state.Mode -ne 'Configure') { return }
@@ -6426,7 +7909,7 @@ function New-JobsFeatureSelectionForm {
             if ($state.RouteBox.SelectedIndex -eq 1) { $state.DeploymentMode = 'build' }
             $state.CleanupPanel.Visible = $state.DeploymentMode -eq 'installed'
             Set-JobsFeatureStatusText $state $state.StatusSource
-            Set-JobsPanelHeaderLayout $state
+            & $panelModule { param($s) Set-JobsPanelHeaderLayout $s } $state
             $state.Installed = @(Get-JobsManagementRouteInstalled -Packages $state.Packages -DeploymentMode $state.DeploymentMode)
             foreach ($check in $state.Checks) {
                 $check.Checked = $false
@@ -6437,7 +7920,9 @@ function New-JobsFeatureSelectionForm {
             & $refresh
         }.GetNewClosure())
         $cleanupButton.Add_Click({
-            if ($state.Running -or $state.Started -or $state.DeploymentMode -ne 'installed') { return }
+            if ($state.Running) { & $requestFollowUp $state 'Cleanup'; return }
+            if ($state.Started -or $state.DeploymentMode -ne 'installed') { return }
+            if (@($state.Groups | Where-Object { $_.Editing }).Count) { return }
             $ids = @(& $getActiveSelection $state)
             if ($ids.Count -eq 0) { return }
             $choice = [pscustomobject]@{ Features = $ids; Mode = 'Cleanup'; DeploymentMode = 'installed'; AutoCleanup = $false }
@@ -6453,7 +7938,6 @@ function New-JobsFeatureSelectionForm {
         }
         $state.Timer.Interval = 100
         $state.Timer.Add_Tick((New-JobsManagementTimerCallback $state))
-        $panelModule = $ExecutionContext.SessionState.Module
         if ($searchBox) {
             $searchBox.Attach($form)
             $searchBox.Add_TextChanged({ & $panelModule { param($s) Update-JobsPanelFeatureSearch $s } $state }.GetNewClosure())
@@ -6521,17 +8005,24 @@ function New-JobsFeatureSelectionForm {
         $languageBox.Add_SelectedIndexChanged($preferenceChanged)
         $state.PreferenceTimer.Interval = 1000
         $state.PreferenceTimer.Add_Tick({ Update-JobsPanelPresentation $state; & $panelModule { param($s) Update-JobsPanelTray $s } $state }.GetNewClosure())
-        $form.Add_Shown({ Update-JobsPanelPresentation $state -Force; $state.PreferenceTimer.Start() }.GetNewClosure())
+        $form.Add_Shown({ Update-JobsPanelPresentation $state; $state.PreferenceTimer.Start() }.GetNewClosure())
         $form.Add_Disposed({ $state.ElapsedValue.Font.Dispose(); $state.GroupHeaderFont.Dispose(); $state.PreferenceTimer.Stop(); $state.PreferenceTimer.Dispose(); & $panelModule { param($s) Stop-JobsPanelTray $s } $state }.GetNewClosure())
-        $form.Add_ClientSizeChanged({
-            if ($state.HeaderLayoutUpdating -or $state.Form.IsDisposed) { return }
+        # 拖动窗口边框时只在松手后重排功能行，最大化与程序调整立即响应。
+        $resize = {
+            if ($state.HeaderLayoutUpdating -or $state.Form.IsDisposed -or $state.Form.WindowState -eq 'Minimized') { return }
             $state.HeaderLayoutUpdating = $true
             try {
-                Set-JobsPanelGroupLayout $state
-                Set-JobsPanelHeaderLayout $state
-                Set-JobsFeatureStatusText $state $state.StatusSource
+                & $panelModule {
+                    param($s)
+                    Set-JobsPanelHeaderLayout $s
+                    Set-JobsFeatureStatusText $s $s.StatusSource
+                    Set-JobsPanelGroupLayout $s
+                } $state
             } finally { $state.HeaderLayoutUpdating = $false }
-        }.GetNewClosure())
+        }.GetNewClosure()
+        $form.Add_ResizeBegin({ $state.HeaderLayoutUpdating = $true }.GetNewClosure())
+        $form.Add_ResizeEnd({ $state.HeaderLayoutUpdating = $false; & $resize }.GetNewClosure())
+        $form.Add_ClientSizeChanged($resize)
         Update-JobsPanelPresentation $state -Force
         Initialize-JobsPanelTray $state
         if ($preferences.Error) { Set-JobsFeatureStatusText $state ('读取偏好失败：' + $preferences.Error) }
@@ -6812,6 +8303,11 @@ function Complete-JobsManagementRun {
     $clock = Get-JobsManagementClock $State
     $clock.Stop()
     $State.Timer.Stop()
+    $next = $null
+    if ($State.PSObject.Properties['FollowUp']) {
+        if ($State.FollowUp -and $State.FollowUp.Submitted) { $next = $State.FollowUp }
+        $State.FollowUp = $null
+    }
     $State.Running = $false
     $State.Progress.Style = 'Continuous'
     foreach ($id in @($State.FeatureStates.Keys)) {
@@ -6836,6 +8332,9 @@ function Complete-JobsManagementRun {
     $State.Form.CancelButton = $State.CancelButton
     if ($null -ne $State.PSObject.Properties['Refresh']) {
         $State.Started = $false
+        if ($State.OperationBox) { $State.OperationBox.Enabled = $true }
+        $State.SelectAllButton.Enabled = $true
+        $State.ClearButton.Enabled = $true
         $State.RouteBox.Enabled = -not $State.DeploymentLocked
         $State.Installed = @(Get-JobsManagementRouteInstalled -Packages $State.Packages -DeploymentMode $State.DeploymentMode)
         $State.Operation = $(if ($State.OperationBox -and $State.OperationBox.SelectedIndex -eq 1) { 'Uninstall' } elseif ($State.Mode -eq 'Uninstall') { 'Uninstall' } else { 'Install' })
@@ -6849,6 +8348,17 @@ function Complete-JobsManagementRun {
     if ($null -ne $State.PSObject.Properties['Stopped'] -and $State.Stopped) { $level = 'warning' }
     $summary = $messageWithProgress + '；' + $clockLabel + ' ' + (Format-JobsManagementElapsedTime $clock.Elapsed)
     Add-JobsManagementLog $State ($summary + ' 日志：' + $State.LogPath) -Level $level
+    if ($next) {
+        if ($next.Mode -eq 'Uninstall') {
+            $next.Features = @($next.Features | Where-Object { $_ -in $State.Installed })
+        }
+        if ($Success -and $State.DeploymentMode -eq 'installed' -and $next.Features.Count -gt 0) {
+            Start-JobsManagementRun $State $next -FollowUp
+        } else {
+            $language = Get-JobsPanelLanguage $State
+            Add-JobsManagementLog $State ((Get-JobsPanelText $next.Title $language) + ' · ' + (Get-JobsPanelText '未执行' $language)) -Level warning
+        }
+    }
 }
 
 function Read-JobsManagementOutput {
@@ -6916,6 +8426,7 @@ function Get-JobsManagementRouteInstalled {
                     if ($null -ne $feature.PSObject.Properties['LocalActions'] -and $feature.LocalActions) { $current.ActionIds }
                     else { $current.ActionIds | ForEach-Object { 'flutter-' + $_ } }
                 }
+                elseif ($null -ne $current.PSObject.Properties['FeatureIds']) { $current.FeatureIds }
                 else { $current.Id }
             }
         } catch { Write-Warning ('当前路线状态不可读：' + $path + '；' + $_.Exception.Message) }
@@ -6923,7 +8434,7 @@ function Get-JobsManagementRouteInstalled {
 }
 
 function Start-JobsManagementRun {
-    param($State, $Choice)
+    param($State, $Choice, [switch]$FollowUp)
     if ($State.Running -or $State.Started) { return }
     $State.Operation = $Choice.Mode
     $clock = Get-JobsManagementClock $State
@@ -6959,12 +8470,17 @@ function Start-JobsManagementRun {
     $State.CleanupButton.Enabled = $false
     $State.SelectAllButton.Enabled = $false
     $State.ClearButton.Enabled = $false
-    if ($State.OperationBox) { $State.OperationBox.Enabled = $false }
+    if ($State.OperationBox) { $State.OperationBox.Enabled = $State.Operation -eq 'Cleanup' }
+    if ($State.PSObject.Properties['FollowUp'] -and $State.Operation -in @('Uninstall','Cleanup')) {
+        if (-not $FollowUp) { $State.FollowUp = New-JobsPanelFollowUp $State $Choice }
+        Update-JobsPanelFollowUp $State
+    }
     foreach ($check in $State.Checks) { $check.Enabled = $false }
     foreach ($group in $State.Groups) {
         $group.All.Enabled = $false
         $group.None.Enabled = $false
         if ($null -ne $group.PSObject.Properties['Header']) { $group.Header.Enabled = $false }
+        if ($null -ne $group.PSObject.Properties['Edit'] -and $group.Edit) { $group.Edit.Enabled = $false }
     }
     foreach ($operation in $plan) {
         foreach ($id in @($operation.FeatureIds)) { $State.FeatureStates[$id] = 'Pending'; $State.FeatureOperations[$id] = [string]$operation.Mode }

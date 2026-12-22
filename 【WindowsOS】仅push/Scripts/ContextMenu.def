@@ -1,0 +1,4 @@
+LIBRARY JobsGitPusherContextMenu
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

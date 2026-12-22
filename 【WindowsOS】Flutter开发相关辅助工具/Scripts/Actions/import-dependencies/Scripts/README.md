@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：26（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 统一 [**Flutter**](https://flutter.dev/) 菜单的“📤 导入Flutter第三方依赖”业务核心。目标只需有效 Flutter 项目声明，不要求已有 `lib/`。先识别本工具的完整依赖导出结果，再向所选工程配置本地源码依赖；入口、安装选择和项目条件见[统一包说明](../../../../README.md)。此目录随统一包交付，不单独注册菜单。
 
 ## 一、<span id="usage">输入与交互</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：17（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 使用 PowerShell 与临时工程验证独立 Runner 和统一 Flutter Tools 内嵌 run；不安装 SDK、创建真实模拟器、注册菜单或运行用户项目。
 
 ## 一、<span id="usage">运行与覆盖</span>

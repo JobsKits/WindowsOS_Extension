@@ -1,0 +1,13 @@
+{
+  "Id": "github-init-push",
+  "Name": "JobsGitHubInitializer",
+  "Label": "🚀 创建GitHub仓库并同步",
+  "Description": "创建公开仓库和本地首次提交，确认后推送。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "Invoke.ps1",
+    "SelectionPanel.psm1"
+  ]
+}

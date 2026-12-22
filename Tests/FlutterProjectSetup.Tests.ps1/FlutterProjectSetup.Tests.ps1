@@ -485,7 +485,7 @@ try {
     Assert ($mirrorText.Contains('whenObjectAdded') -and $mirrorText.Contains('flutter_tools') -and $mirrorText.Contains('dependencyResolutionManagement.repositories') -and $mirrorText.Contains('includeGroup') -and $mirrorText -notmatch 'credentials|\.clear\(|\bp\.repositories') 'Flutter included build 只在设置中增加匿名公共工具链源，保留原有私库'
     # 运行真实预热、退出码分类和后续 Maven 派发，仅替换外部进程、地区探测及退避等待。
     $probeCase = {
-        param($root,$mode,$regions,$failures,$stop='',[switch]$Standalone)
+        param($root,$mode,$regions,$failures,$stop='',[switch]$Standalone,[switch]$WrapFailure)
         $script:SetupMavenMode=$mode
         $trace=@{Steps=@();Delays=@();Queries=0;Help=0;Files=@();Stopped=$false}
         function Import-JobsSdkDownloadRoute {}
@@ -526,7 +526,12 @@ try {
             }
             function Invoke-JobsProcess { $fixture }
             function Invoke-JobsSetupLiveProcess { $fixture }
-            Invoke-JobsSetupProcessOnce 'fixture.exe' $arguments $directory
+            try {
+                Invoke-JobsSetupProcessOnce 'fixture.exe' $arguments $directory
+            } catch {
+                if (-not $WrapFailure) { throw }
+                throw [System.Management.Automation.RuntimeException]::new($_.Exception.Message, $_.Exception)
+            }
         }
         $sdk=[pscustomobject]@{Flutter='flutter';Root=$root}
         try {
@@ -547,6 +552,10 @@ try {
     Assert (($run.Steps -join ',') -ceq 'pub,help+mirror,help,help+mirror,help,help+mirror,help,help+mirror,jobsResolveDependencyArtifacts+mirror') '大陆镜像优先，逐次切换，Pub 和最终解析只执行一次，复用成功路线'
     Assert (($run.Delays -join ',') -ceq '2,4,8,16,30,30' -and $run.Queries -eq 8) '超过旧上限仍重试，等待封顶且逐次核对出口'
     Assert (-not @($run.Files | Where-Object { [IO.File]::Exists($_) }).Count) '成功后清理本轮 init script'
+    $run = & $module $probeCase $project official @('CN') 1 -WrapFailure
+    Assert (($run.Steps -join ',') -ceq 'pub,help,help,jobsResolveDependencyArtifacts' -and ($run.Delays -join ',') -ceq '2') '宿主包装异常后仍识别原工具的临时网络失败'
+    $run = & $module $probeCase $project official @('CN') 1 'auth' -WrapFailure
+    Assert ($run.Stopped -and ($run.Steps -join ',') -ceq 'pub,help' -and -not $run.Delays.Count) '宿主包装异常后认证失败仍立即停止'
     foreach ($region in @('JP','HK','unknown')) {
         $run = & $module $probeCase $project auto @($region) 2
         Assert (($run.Steps -join ',') -ceq 'pub,help,help,help,jobsResolveDependencyArtifacts') "非大陆及未知出口全程不加入镜像 $region"

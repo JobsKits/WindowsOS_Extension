@@ -360,7 +360,12 @@ try {
     $module = New-RunnerFixture
     & $module {
         function script:Test-JobsRunnerInteractiveMenu { return $true }
-        function script:Select-JobsFzfItems {param($Title,$Items,[switch]$Child)return [pscustomobject]@{Action=$script:FakeAction;Items=$(if($script:FakeAction-ceq'selected'){@($Items[0])}else{@()})}}
+        function script:Select-JobsFzfItems {
+            param($Title, $Items, [switch]$Child, [switch]$RequireConfirmation)
+            # 与真实选择器一致，单项也保留数组，避免 Windows PowerShell 5.1 展开为标量。
+            $selected = @(if ($script:FakeAction -ceq 'selected') { $Items[0] })
+            return [pscustomobject]@{ Action = $script:FakeAction; Items = $selected }
+        }
         $script:FakeAction='back'
     }
     $selection = & $module { Select-JobsRunnerChoice '镜像' @('Android 35') -Back }
@@ -389,6 +394,7 @@ try {
         $script:Selections = [Collections.Generic.Queue[object]]::new()
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Back'; Index = -1 })
+        $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
         $script:ImageInstalled = $true
@@ -442,14 +448,16 @@ try {
         $script:Calls.Clear()
         $script:CreatedName = ''
         $script:Answers.Enqueue('')
-        foreach ($answer in @('CON','bad/name','existing','Demo_7.1')) { $script:Answers.Enqueue($answer) }
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
+        $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
+        $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Back'; Index = -1 })
+        foreach ($answer in @('CON','bad/name','existing','First_Name','Demo_7.1')) { $script:Answers.Enqueue($answer) }
         $script:Selections.Enqueue([pscustomobject]@{ Kind = 'Selected'; Index = 0 })
     }
     $name = & $module { param($Sdk, $Project) New-JobsRunnerAndroidAvd $Sdk $Project @('Existing') } (Join-Path $temporary 'sdk') $project
-    Assert-AndroidRunner ($name -ceq 'Demo_7.1' -and (& $module { $script:Answers.Count }) -eq 0) '保留名、非法名和重名只重问名称，有效自定义名直接传给创建命令'
+    Assert-AndroidRunner ($name -ceq 'Demo_7.1' -and (& $module { $script:Answers.Count }) -eq 0) '保留名、非法名和重名只重问名称，从确认页返回命名后仅提交新值'
     $calls = @(& $module { $script:Calls.ToArray() })
-    Assert-AndroidRunner (@($calls | Where-Object { $_ -like '*--install system-images;android-35;google_apis;x86_64' }).Count -eq 1) '提交名称后直接下载所选镜像'
+    Assert-AndroidRunner (@($calls | Where-Object { $_ -like '*--install system-images;android-35;google_apis;x86_64' }).Count -eq 1) '核对创建清单后下载所选镜像'
     Assert-AndroidRunner ($calls.IndexOf('sdkmanager:--sdk_root=' + (Join-Path $temporary 'sdk') + ' --licenses') -lt $calls.IndexOf('sdkmanager:--sdk_root=' + (Join-Path $temporary 'sdk') + ' --install system-images;android-35;google_apis;x86_64')) '镜像安装前交由官方工具确认许可证'
     Remove-Module $module
 

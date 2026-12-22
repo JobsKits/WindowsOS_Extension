@@ -7,6 +7,7 @@
 <details>
 <summary>📚 目录（点击展开 / 收起）</summary>
 
+- [🔥 前言](#jobs-toc-heading-1)
 - [一、入口](#sources)
 - [二、验证](#validation)
 
@@ -14,6 +15,10 @@
 <!-- jobs-toc:end -->
 
 ---
+
+## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 前言</span><!-- jobs-toc:heading-end -->
+
+> 当前总行数：13（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 ## 一、<span id="sources">入口</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -23,8 +28,8 @@
 
 - WindowsOS 通过 vswhere 检查 MSBuild 和 MSVC，核对本机 Windows SDK 后只运行 `-t:Restore`。Web 沿用工程的包管理器与本地 Expo CLI。鸿蒙调用随包的[版本解析器](../Support/ResolveRNOH.cjs/ResolveRNOH.cjs)，首次传入 `--select`，确认最高兼容稳定版后按该版本重验并安装。未确认则该平台待处理。工具环境仅在本轮鸿蒙步骤内生效。
 
-- [连线](./SetupConnector.psm1) 按目标节点切换灰色虚线或实线。此模块和 Flutter 包内同名文件独立分发，由[独立包与菜单测试](../../Tests/FrontendManagement.Tests.ps1)比对字节、校验任务收尾和终端事件。[前端动作测试](../../Tests/FrontendActions.Tests.ps1)在替身工具上验证动态领取、平台失败隔离、NuGet 还原、Web 补齐、鸿蒙确认和 Expo 复核。
-- [Invoke.ps1](./Invoke.ps1/Invoke.ps1) 复核当前发布状态与真实目标，由 [Action.psm1](./Action.psm1) 将项目目录和动作交给 [项目辅助脚本](../Support/JobsFrontendTools.ps1)。运行时在自述开头突出显示项目目录名，确认且核对工程后，在纯文本日志首行记录该项目。
+- [连线](./SetupConnector.psm1) 按目标节点切换灰色虚线或实线。此模块和 Flutter 包内同名文件独立分发，由[独立包与菜单测试](../../Tests/FrontendManagement.Tests.ps1/FrontendManagement.Tests.ps1)比对字节、校验任务收尾和终端事件。[前端动作测试](../../Tests/FrontendActions.Tests.ps1/FrontendActions.Tests.ps1)在替身工具上验证动态领取、平台失败隔离、NuGet 还原、Web 补齐、鸿蒙确认和 Expo 复核。
+- [Invoke.ps1](./Invoke.ps1/Invoke.ps1) 复核当前发布状态与真实目标，由 [Action.psm1](./Action.psm1) 将项目目录和动作交给 [项目辅助脚本](../Support/JobsFrontendTools.ps1/JobsFrontendTools.ps1)，详见[入口参数](../Support/JobsFrontendTools.ps1/README.md)。运行时在自述开头突出显示项目目录名，确认且核对工程后，在纯文本日志首行记录该项目。
 - [PackageInstaller.psm1](./PackageInstaller.psm1) 复制核对本包资源，先构建 DLL 再写当前用户注册表。其它安装面板能力沿用项目通用组件。
 
 ## 二、<span id="validation">验证</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

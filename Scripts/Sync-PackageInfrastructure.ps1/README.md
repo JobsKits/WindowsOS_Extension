@@ -19,15 +19,19 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-[打开 README.md](<../../【WindowsOS】打开 README.md/README.md>) 单独维护原生安装器和十语面板，清单只允许覆盖 `PackageInstaller.psm1` 与 `SelectionPanel.psm1`。
-
-[Mermaid 导出](<../../【WindowsOS】导出 Mermaid 图/README.md>)在清单中明确覆盖 `PackageInstaller.psm1`、`Invoke.ps1` 和 `SelectionPanel.psm1`。同步保留其两处菜单、文档可选参数以及本包的十语言词库。
-
-Sync-PackageInfrastructure.ps1 | WindowsOS@Extension 基础设施副本检查 默认只验证；-Write 更新包内六份通用机制及 GUI 转交入口，不覆盖 Action 或功能清单。
+> 当前总行数：21（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本包保存真正脚本 [Sync-PackageInfrastructure.ps1](./Sync-PackageInfrastructure.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
 ## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+[编程语言包](../../【WindowsOS】编程语言开发辅助工具/README.md) 在覆盖白名单保留专用安装器、运行入口、管理面板、管理入口与后台事务。其余模板和快捷方式解析器继续校验字节一致性。
+
+[新建Git本地仓并同步](../../【WindowsOS】新建Git本地仓并同步/README.md)、[🐙 仅创建GitHub远程仓库](../../【WindowsOS】仅创建GitHub远程仓库/README.md)、[🚀 创建GitHub仓库并同步](../../【WindowsOS】创建GitHub仓库并同步/README.md)、[配置 Git 过滤器](<../../【WindowsOS】配置 Git 过滤器/README.md>)、[仅push](../../【WindowsOS】仅push/README.md)与[打开 README.md](<../../【WindowsOS】打开 README.md/README.md>) 单独维护原生安装器 `PackageInstaller.psm1` 和十语面板 `SelectionPanel.psm1`。其中 `git-init`、`github-init-push` 和 `git-push` 还覆盖 `Invoke.ps1`，确保回答是否打开远端后无需再次按回车关闭窗口。
+
+[Mermaid 导出](<../../【WindowsOS】导出 Mermaid 图/README.md>)在清单中明确覆盖 `PackageInstaller.psm1`、`Invoke.ps1` 和 `SelectionPanel.psm1`。同步保留其两处菜单、文档可选参数以及本包的十语言词库。
+
+Sync-PackageInfrastructure.ps1 | WindowsOS@Extension 基础设施副本检查 默认只验证；-Write 更新包内六份通用机制及 GUI 转交入口，不覆盖 Action 或功能清单。
 
 - 文件夹与真正脚本完整同名，整体复制时保留上级功能目录的资源与模块；本内部脚本包不等于脱离功能目录后的独立软件。
 - 当前项目最低系统目标为 Windows 10 64 位（x64）；解释器、宿主与 SDK 依赖继续服从脚本原有要求，跨端运行结果另行验证。VBS 使用系统 WScript，CMD 使用系统命令解释器，PowerShell 入口延续原宿主和版本约束。

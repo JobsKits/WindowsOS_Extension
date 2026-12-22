@@ -15,3 +15,16 @@ struct SYSTEM_INFO { unsigned short wProcessorArchitecture; };
 void GetNativeSystemInfo(SYSTEM_INFO*);
 LSTATUS RegGetValueW(HKEY, LPCWSTR, LPCWSTR, DWORD, DWORD*, void*, DWORD*);
 
+
+constexpr DWORD ERROR_PATH_NOT_FOUND = 3;
+constexpr DWORD GENERIC_READ = 1, FILE_SHARE_READ = 1, FILE_SHARE_WRITE = 2, FILE_SHARE_DELETE = 4;
+constexpr DWORD OPEN_EXISTING = 3, FILE_FLAG_OPEN_REPARSE_POINT = 0x200000;
+struct WIN32_FIND_DATAW { wchar_t cFileName[MAX_PATH]; };
+struct BY_HANDLE_FILE_INFORMATION { DWORD dwFileAttributes, nFileSizeHigh, nFileSizeLow; };
+HANDLE FindFirstFileW(LPCWSTR, WIN32_FIND_DATAW*);
+BOOL FindNextFileW(HANDLE, WIN32_FIND_DATAW*);
+BOOL FindClose(HANDLE);
+HANDLE CreateFileW(LPCWSTR, DWORD, DWORD, void*, DWORD, DWORD, HANDLE);
+BOOL GetFileInformationByHandle(HANDLE, BY_HANDLE_FILE_INFORMATION*);
+BOOL ReadFile(HANDLE, void*, DWORD, DWORD*, void*);
+BOOL PathIsUNCW(LPCWSTR);

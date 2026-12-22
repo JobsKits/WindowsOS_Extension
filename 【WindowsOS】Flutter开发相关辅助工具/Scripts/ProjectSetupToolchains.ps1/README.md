@@ -19,17 +19,21 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+本包保存真正脚本 [ProjectSetupToolchains.ps1](./ProjectSetupToolchains.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
+
+## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
 ProjectSetupToolchains.ps1 | 一键配置按平台复用的工具发现、准备与复检。 仅由 ProjectSetup 加载；安装前明确选择，运行时 PATH 变化由上层 finally 恢复。
 
 自动选源时，只有明确为中国大陆才探测 npm 大陆镜像。境外和地区未知时只用官方源。Flutter 版本清单交给随包选路模块处理，保留显式配置。
 
 [**WindowsOS**](https://docs.flutter.dev/platform-integration/windows/setup) 通过 `vswhere` 查找同一实例中的桌面 C++ 工作负载、MSVC 与 CMake。优先选择正式版。修复完整版时选择 `NativeDesktop`，独立 Build Tools 使用 `VCTools`，ARM64 额外核对对应的编译器。
 
-本包保存真正脚本 [ProjectSetupToolchains.ps1](./ProjectSetupToolchains.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
+
 
 终端用红字提示当前 SDK 缺少 HAP 构建能力，绿色提示可按回车查询。查询后先推荐符合工程约束的最高正式版。暂无匹配时，可选「推荐安装」并在临时工程复检最高正式版，也可重新查询。安装优先使用 FVM，必要时使用当前用户的全局鸿蒙 SDK。复检仍有版本差距时，保留独立 SDK 缓存，将结果传给面板，跳过本工程的鸿蒙依赖和构建，继续其余目标。
-
-## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 - 文件夹与真正脚本完整同名，整体复制时保留上级功能目录的资源与模块；本内部脚本包不等于脱离功能目录后的独立软件。
 - 当前项目最低系统目标为 Windows 10 64 位（x64）；解释器、宿主与 SDK 依赖继续服从脚本原有要求，跨端运行结果另行验证。VBS 使用系统 WScript，CMD 使用系统命令解释器，PowerShell 入口延续原宿主和版本约束。

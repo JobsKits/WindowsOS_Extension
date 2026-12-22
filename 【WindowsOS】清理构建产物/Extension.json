@@ -1,8 +1,8 @@
 {
   "Id": "clean-build-artifacts",
   "Name": "JobsBuildArtifactCleaner",
-  "Label": "🧯 清理构建产物",
-  "Description": "识别当前 Flutter / Android 工程并预览清理范围；Windows 不提供 iOS 清理。",
+  "Label": "🧯 清理 Android / OpenHarmony 构建产物",
+  "Description": "只清理当前 Flutter、Android 或 OpenHarmony 工程的 Android 和 OpenHarmony 构建产物，保留其它平台与共享缓存。",
   "DirectoryOnly": true,
   "Console": true
 }

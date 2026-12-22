@@ -100,9 +100,34 @@
     "Folder": "【WindowsOS】前端开发相关辅助工具"
   },
   {
+    "Id": "language-tools",
+    "Name": "JobsLanguageTools",
+    "Folder": "【WindowsOS】编程语言开发辅助工具"
+  },
+  {
     "Id": "codegraph-bootstrap",
     "Name": "JobsCodeGraphUpdater",
     "Folder": "【WindowsOS】更新代码地图（.codegraph）"
+  },
+  {
+    "Id": "git-init",
+    "Name": "JobsGitInitializer",
+    "Folder": "【WindowsOS】新建Git本地仓并同步"
+  },
+  {
+    "Id": "github-create",
+    "Name": "JobsGitHubCreator",
+    "Folder": "【WindowsOS】仅创建GitHub远程仓库"
+  },
+  {
+    "Id": "github-init-push",
+    "Name": "JobsGitHubInitializer",
+    "Folder": "【WindowsOS】创建GitHub仓库并同步"
+  },
+  {
+    "Id": "git-filter",
+    "Name": "JobsGitFilter",
+    "Folder": "【WindowsOS】配置 Git 过滤器"
   },
   {
     "Id": "git-empty-commit-push",
@@ -113,6 +138,11 @@
     "Id": "git-pull-latest",
     "Name": "JobsGitPuller",
     "Folder": "【WindowsOS】拉取 Git 到最新"
+  },
+  {
+    "Id": "git-push",
+    "Name": "JobsGitPusher",
+    "Folder": "【WindowsOS】仅push"
   },
   {
     "Id": "git-rollback",

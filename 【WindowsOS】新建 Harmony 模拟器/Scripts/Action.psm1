@@ -273,6 +273,7 @@ function Select-JobsFzfItems {
         $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
         $confirmKey = if ($ConfirmWithSpace) { '空格确认' } else { '回车确认' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；$confirmKey；$navigation；Esc / Ctrl+C 取消" }
+        if ($Child -and -not $query -and -not $Multiple) { $position = 2 }
         $position = [Math]::Min($position, $rows.Count)
         $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
@@ -282,7 +283,7 @@ function Select-JobsFzfItems {
         $key = if ($lines.Count -gt 1) { [string]$lines[1] } else { '' }
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
         if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
-            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            Clear-JobsHarmonyBackKeys
             return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
         }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
@@ -292,7 +293,7 @@ function Select-JobsFzfItems {
         $position = $rows.IndexOf($record) + 1
         if ($null -ne $State) { $State.Position = $position }
         $tag = ($record -split "`t", 2)[0]
-        if ($tag -ceq 'B') { return [pscustomobject]@{ Action = 'back'; Items = @() } }
+        if ($tag -ceq 'B') { Clear-JobsHarmonyBackKeys; return [pscustomobject]@{ Action = 'back'; Items = @() } }
         if ($Multiple) {
             if ($tag -ceq 'K' -or $key -ceq 'space') {
                 $chosen = @()
@@ -528,11 +529,12 @@ function ConvertTo-JobsHarmonyPlainText {
 }
 # 将鸿蒙工具诊断写入当前展示与纯文本日志，保持原颜色职责。
 function Write-JobsHarmonyMessage {
-    param([string]$Text)
+    param([string]$Text, [ConsoleColor]$Color)
     $Text = $Text -replace '\x1b\][^\x07]*(?:\x07|\x1b\\)', '' -replace '\x1b\[[0-?]*[ -/]*[@-~]', ''
     $Text = $Text -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@' -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]' -replace '(?im)((?:token|password|secret|authorization)\s*[:=]\s*)\S+', '$1[已省略]'
     $plain = ConvertTo-JobsHarmonyPlainText $Text
-    Write-JobsEnterChoiceText $plain
+    if ($PSBoundParameters.ContainsKey('Color')) { Write-JobsEnterChoiceText $plain -ForegroundColor $Color }
+    else { Write-JobsEnterChoiceText $plain }
     if (Get-Variable -Name HarmonyLog -Scope Script -ErrorAction SilentlyContinue) {
         [IO.File]::AppendAllText($script:HarmonyLog, $plain + [Environment]::NewLine, (New-Object Text.UTF8Encoding($true)))
     }
@@ -681,7 +683,7 @@ function Get-JobsHarmonyInstances {
 # 按当前层级保留查询状态并返回明确的选择、返回或取消结果。
 function Select-JobsHarmonyChoice {
     param([string]$Title, [string[]]$Choices, [switch]$Child)
-    $result = Select-JobsFzfItems $Title $Choices -Child:$Child
+    $result = Select-JobsFzfItems $Title $Choices -Child:$Child -RequireConfirmation:$Child
     if ($result.Action -ceq 'selected') { return $result.Items[0] }
     $errorValue = New-Object OperationCanceledException('选择已取消，未执行业务。')
     $errorValue.Data['JobsPickerAction'] = $result.Action
@@ -700,17 +702,101 @@ function New-JobsHarmonyName {
     }
     throw '无法生成唯一实例名，没有开始创建。'
 }
+# 同一机型下只列出官方清单中实际配套的系统。
+function Select-JobsHarmonyImage {
+    param([object[]]$Images, [string]$Model = '', [switch]$Download)
+    $models = @($Images | ForEach-Object { $_.DeviceType } | Select-Object -Unique)
+    $title = if ($Download) { '选择要下载的鸿蒙系统（Release，可能数 GB）' } else { '选择已下载的鸿蒙系统（Release）' }
+    while ($true) {
+        if (-not $Model) { $Model = Select-JobsHarmonyChoice '选择鸿蒙机型' $models -Child }
+        $matching = @($Images | Where-Object { $_.DeviceType -ceq $Model })
+        try { $version = Select-JobsHarmonyChoice $title @($matching | ForEach-Object { $_.OsVersion }) -Child }
+        catch [OperationCanceledException] {
+            if ($_.Exception.Data['JobsPickerAction'] -cne 'back') { throw }
+            $Model = ''
+            continue
+        }
+        $image = @($matching | Where-Object { $_.OsVersion -ceq $version })
+        if ($image.Count -ne 1) { throw '机型与镜像组合不唯一，停止。' }
+        return $image[0]
+    }
+}
+# 区分空回车和方向键。回退时清掉已排队的重复按键。
+function Read-JobsHarmonyNameInput {
+    param([string]$Prompt)
+    if ([Console]::IsInputRedirected -or $Host.Name -ne 'ConsoleHost') { return Read-JobsHarmonyInput $Prompt }
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
+    $answer = ''
+    while ($true) {
+        $key = [Console]::ReadKey($true)
+        switch ($key.Key) {
+            'LeftArrow' {
+                [Console]::WriteLine()
+                Clear-JobsHarmonyBackKeys
+                return $null
+            }
+            'Escape' { throw [OperationCanceledException]::new('已取消，未创建模拟器。') }
+            'Enter' { [Console]::WriteLine(); return $answer }
+            'Backspace' {
+                if ($answer.Length) {
+                    $answer = $answer.Substring(0, $answer.Length - 1)
+                    [Console]::Write("`b `b")
+                }
+            }
+            default {
+                if ([int]$key.KeyChar -in @(3,4,26)) { throw [OperationCanceledException]::new('输入已结束，未创建模拟器。') }
+                if (-not [char]::IsControl($key.KeyChar)) {
+                    $answer += $key.KeyChar
+                    [Console]::Write($key.KeyChar)
+                }
+            }
+        }
+    }
+}
+function Clear-JobsHarmonyBackKeys {
+    if ([Console]::IsInputRedirected) { return }
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.ElapsedMilliseconds -lt 120) {
+        if ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+        else { Start-Sleep -Milliseconds 10 }
+    }
+}
 function Read-JobsHarmonyName {
     param([object[]]$Existing)
     $proposed = New-JobsHarmonyName -Existing $Existing
     while ($true) {
-        $name = Read-JobsHarmonyInput ("模拟器名称（回车使用 $proposed 并创建，Ctrl+C 取消）")
-        if ($null -eq $name) { throw '输入已结束，未创建模拟器。' }
+        $name = Read-JobsHarmonyNameInput "模拟器名称（回车使用 $proposed，← 返回系统选择，Ctrl+C 取消）"
+        if ($null -eq $name) { return $null }
         if ($name.Length -eq 0) { return $proposed }
         try { return New-JobsHarmonyName -Existing $Existing -Name $name }
         catch { Write-Warning $_.Exception.Message }
     }
 }
+function Show-JobsHarmonyCreationIntro {
+    Write-JobsEnterChoiceText ('Jobs 新建 Harmony 模拟器 · 来源：' + $PSScriptRoot) -ForegroundColor Green
+    Write-JobsEnterChoiceText '仅支持 x64 Windows 10 / 11 物理机。回车授权从 SDL 下载缺失的 CLT（约 2.60 GB），校验后安装到独立目录。健康工具直接复用，按需准备 fzf。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '先选机型，再选系统。缺少镜像时从官方清单选择并下载 Release 镜像。输入模拟器名或直接回车用默认名，核对清单后回车确认创建。← 返回上一层，Esc / Ctrl+C 取消菜单。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '下载或启动前请阅读许可，回车表示本人同意，非空取消。手机等模拟器受官方区域限制，账号授权在 DevEco Studio 完成。保留已有实例，不修改系统代理或持久 PATH，日志在当前用户工具目录。' -ForegroundColor Green
+    do {
+        $introAnswer = Read-JobsHarmonyInput '按回车继续，Ctrl+C 取消'
+        if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
+    } until ($introAnswer.Length -eq 0)
+}
+function Confirm-JobsHarmonyCreation {
+    param($Image, [string]$Name, [string]$Emulator, [string]$Action)
+    Write-JobsHarmonyMessage '━━━━ 鸿蒙模拟器创建清单 ━━━━' -Color Green
+    Write-JobsHarmonyMessage ('机型：' + $Image.DeviceType) -Color Green
+    Write-JobsHarmonyMessage ('系统：' + $Image.OsVersion) -Color Green
+    Write-JobsHarmonyMessage ('模拟器名：' + $Name) -Color Green
+    Write-JobsHarmonyMessage ('来源：Huawei DevEco Emulator · ' + $Emulator) -Color Yellow
+    Write-JobsHarmonyMessage '实例与镜像目录沿用 DevEco 配置，机型使用官方模板。只新增，不覆盖现有设备。' -Color Yellow
+    Write-JobsHarmonyMessage ('日志：' + $script:HarmonyLog) -Color Yellow
+    $result = Select-JobsFzfItems '确认创建' @($Action) -RequireConfirmation -Child
+    if ($result.Action -ceq 'back') { return $false }
+    if ($result.Action -cne 'selected' -or $result.Items[0] -cne $Action) { throw [OperationCanceledException]::new('已取消，未创建模拟器。') }
+    return $true
+}
+
 function Invoke-JobsHarmonyInteractive {
     param([string]$Emulator, [string[]]$Arguments)
     Write-JobsHarmonyMessage ('执行官方工具：' + $Emulator + ' ' + ($Arguments -join ' '))
@@ -773,21 +859,8 @@ function Install-JobsHarmonyImage {
     Write-JobsHarmonyMessage '没有本地 Release 镜像，正在读取官方可下载清单（最长 60 秒）…'
     $available = @(Get-JobsHarmonyImages $Emulator -Available)
     if ($available.Count -eq 0) { throw '官方没有返回可下载的 Release 镜像，请在 DevEco Device Manager 核对网络或账号要求。' }
-    $labels = @($available | ForEach-Object { $_.Label })
-    $title = '下载系统镜像（默认最新稳定版手机；可能数 GB）'
-    if ($RunAfterCreate) {
-        $result = Select-JobsFzfItems '选择 Harmony 机型与系统镜像（可能数 GB）' $labels -RequireConfirmation -Child
-        if ($result.Action -cne 'selected') {
-            $navigation = New-Object OperationCanceledException('未创建模拟器。')
-            $navigation.Data['JobsPickerAction'] = $result.Action
-            throw $navigation
-        }
-        $selected = $result.Items[0]
-    } else {
-        $selected = Select-JobsHarmonyChoice $title $labels
-    }
-    $image = @($available | Where-Object { $_.Label -ceq $selected })
-    if ($image.Count -ne 1) { throw '选择器返回了无效下载镜像。' }
+    $image = @(Select-JobsHarmonyImage $available -Download)
+    $selected = $image[0].Label
     Write-JobsHarmonyMessage ('官方 Emulator 下载：' + $selected + '；目录沿用 DevEco 既有配置。')
     Write-JobsHarmonyMessage '已选择镜像，自动补齐；失败持续重试，Ctrl+C 可停止。'
     Confirm-JobsHarmonyLicenses $Emulator
@@ -948,54 +1021,41 @@ function Invoke-JobsHarmonySimulatorAction {
     if (-not (Test-JobsHarmonyDesktop $Target)) { throw '此入口仅适用于系统桌面空白。' }
     Remove-Variable -Name HarmonyLog -Scope Script -ErrorAction SilentlyContinue
     $script:HarmonyLicensesConfirmed = $false
-    $introStyle = @{}
-    if (Test-JobsEnterChoiceColor) { $introStyle.ForegroundColor = 'Green' }
-    Write-Host @introStyle ('Jobs 新建 Harmony 模拟器 · 来源：' + $PSScriptRoot)
-    Write-Host @introStyle '仅支持 x64 Windows 10 / 11 物理机；缺少兼容工具时从 SDL 镜像免登录下载 CLT 6.1.1.280（约 2.60 GB）。'
-    $steps = if ($RunAfterCreate) { '选定机型和系统后可输入模拟器名称，直接回车使用默认名。提交名称即创建并启动。' } else { '创建和启动分别按空格确认，Esc / Ctrl+C 取消。' }
-    Write-Host @introStyle ('检查并按需安装工具依赖到独立目录；健康工具直接复用。缺镜像时读取官方清单，按实际清单选择镜像。' + $steps + '键盘选择器缺失时沿当前流程准备 fzf。')
-    Write-Host @introStyle '华为官网下载工具需登录；SDL 是工具包的替代下载源，不含系统镜像。下载或启动前展示随附许可原文，回车表示本人同意；非空输入取消。不覆盖旧实例、不改系统代理或持久 PATH；仅当前流程刷新所需工具搜索路径。'
-    Write-Host @introStyle '手机等模拟器受官方中国大陆使用区域限制；需要账号授权的镜像请在 DevEco Studio 操作，不绕过限制。'
-    if (-not $RunAfterCreate) {
-        do {
-            $introAnswer = Read-JobsHarmonyInput '按回车继续，Ctrl+C 取消'
-            if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
-        } until ($introAnswer.Length -eq 0)
-    }
+    $ReturnToCaller = $RunAfterCreate
+    $creationAction = if ($RunAfterCreate) { '创建并启动' } else { '创建模拟器' }
+    Show-JobsHarmonyCreationIntro
     $logDirectory = Join-Path (Get-JobsInstallRoot) 'logs'
     [void][IO.Directory]::CreateDirectory($logDirectory)
     $script:HarmonyLog = Join-Path $logDirectory ('create-' + (Get-Date -Format 'yyyy-MM-dd-HH-mm-ss') + '-' + [guid]::NewGuid().ToString('N') + '.log')
     Write-JobsHarmonyMessage ('日志：' + $script:HarmonyLog)
     $check = Get-JobsHarmonyCheck $EmulatorBin -InstallMissing
-    $downloaded = $check.Images.Count -eq 0
-    if ($downloaded) { $check.Images = @(Install-JobsHarmonyImage $check.Emulator -RunAfterCreate:$RunAfterCreate) }
-    $imageState = @{}
+    $model = ''
+    $image = @()
     while ($true) {
-        if ($RunAfterCreate -and $downloaded) {
-            # 下载步骤已经显式选定唯一机型和系统。
-            $selected = $check.Images[0].Label
-        } else {
-            $choice = Select-JobsFzfItems '选择已下载的 Harmony 机型与系统镜像' @($check.Images | ForEach-Object { $_.Label }) -State $imageState -RequireConfirmation:$RunAfterCreate -Child:$RunAfterCreate
-            if ($choice.Action -cne 'selected') {
-                $navigation = New-Object OperationCanceledException('已取消，未创建模拟器。')
-                $navigation.Data['JobsPickerAction'] = $choice.Action
-                throw $navigation
+        if (-not $image.Count) {
+            try {
+                if ($check.Images.Count -eq 0) {
+                    $check.Images = @(Install-JobsHarmonyImage $check.Emulator)
+                    $image = @($check.Images)
+                } else {
+                    $image = @(Select-JobsHarmonyImage $check.Images -Model $model)
+                }
+            } catch [OperationCanceledException] {
+                if ($_.Exception.Data['JobsPickerAction'] -cne 'back' -or $ReturnToCaller) { throw }
+                Show-JobsHarmonyCreationIntro
+                continue
             }
-            $selected = [string]$choice.Items[0]
         }
-        $image = @($check.Images | Where-Object { $_.Label -ceq $selected })
-        if ($image.Count -ne 1) { throw '镜像选择不唯一，停止。' }
-        $nameValue = if ($RunAfterCreate -and -not $Name) { Read-JobsHarmonyName $check.Instances }
-                     else { New-JobsHarmonyName -Existing $check.Instances -Name $Name }
-        $arguments = @('-create', $nameValue, '-deviceType', $image[0].DeviceType, '-osVersion', $image[0].OsVersion)
-        Write-JobsHarmonyMessage ('即将创建：' + $nameValue + '；镜像：' + $selected)
-        Write-JobsHarmonyMessage '实例与镜像路径沿用 DevEco 既有配置；机型使用官方最新默认模板。'
-        if ($RunAfterCreate) { break }
-        $confirmation = Select-JobsFzfItems '确认新建模拟器（按空格确认）' @('新建以上明确实例') -ConfirmWithSpace -Child:($check.Images.Count -gt 1)
-        if ($confirmation.Action -ceq 'back') { continue }
-        if ($confirmation.Action -cne 'selected') { throw (New-Object OperationCanceledException('已取消，未创建模拟器。')) }
-        break
+        if ($image.Count -ne 1) { throw '选择器返回了无效镜像。' }
+        $model = $image[0].DeviceType
+        $nameValue = if ($Name) { New-JobsHarmonyName -Existing $check.Instances -Name $Name }
+                     else { Read-JobsHarmonyName $check.Instances }
+        if ($null -eq $nameValue) { $image = @(); continue }
+        if (Confirm-JobsHarmonyCreation $image[0] $nameValue $check.Emulator $creationAction) { break }
+        if ($Name) { $image = @() }
     }
+    $arguments = @('-create', $nameValue, '-deviceType', $image[0].DeviceType, '-osVersion', $image[0].OsVersion)
+
     $latest = @(Get-JobsHarmonyInstances $check.Emulator)
     [void](New-JobsHarmonyName -Existing $latest -Name $nameValue)
     Invoke-JobsHarmonyInteractive $check.Emulator $arguments

@@ -152,6 +152,41 @@ try {
     Assert-CleanTest ($failed -eq 0 -and -not [IO.File]::Exists($old) -and [IO.File]::Exists($recent)) '隔离缓存仅删除确认候选'
     Assert-CleanTest ([IO.File]::Exists($devCache)) '常规清理后未选开发缓存保留'
     Assert-CleanTest ([IO.File]::Exists($protectedTemp)) 'Temp中的工程build也保留，不能绕过分组未选项'
+    # 自定义 Pub 根目录可能处于其他缓存中，且只剩哈希或没有清单。
+    & {
+        $scope = Join-Path $temporary 'Pub 用户'
+        $isolated = [pscustomobject]@{ Profile = $scope; Local = (Join-Path $scope 'Local'); Now = [DateTime]::UtcNow }
+        $tempRoot = Join-Path $isolated.Local 'Temp'
+        $cache = Join-Path $isolated.Local 'pip/Cache'
+        $previous = $env:PUB_CACHE
+        try {
+            foreach ($child in @('project/.dart_tool/package_config.json', 'sdk/.pub-cache/log.txt', 'relocated/hosted/pub.dev/pkg/lib.dart',
+                                'hashes/hosted-hashes/pub.dev/pkg.sha256', 'windows/Pub/Cache/partial', 'user/store/incomplete', 'other/ordinary')) {
+                Write-CleanFixture (Join-Path $tempRoot $child)
+            }
+            foreach ($folder in [IO.Directory]::GetDirectories($tempRoot)) {
+                [IO.Directory]::SetLastWriteTimeUtc($folder, $isolated.Now.AddDays(-10))
+            }
+            $env:PUB_CACHE = Join-Path $tempRoot 'user/store'
+            $safePlan = Get-CleanPlan $isolated 'cache'
+            Assert-CleanTest ($safePlan.Entries.Count -eq 1 -and $safePlan.Entries[0].Path -eq (Join-Path $tempRoot 'other')) 'Temp 全选不包含依赖树、自定义 Pub 的父目录或仅剩哈希的目录'
+            $env:PUB_CACHE = Join-Path $tempRoot 'other'
+            Assert-CleanThrows { Invoke-CleanEntry $safePlan.Entries[0] $null } '确认后目标变成 Pub 根目录，单项执行复核必须保留'
+            Assert-CleanTest ([IO.File]::Exists((Join-Path $tempRoot 'other/ordinary'))) '复核失败没有移走原目标'
+            Write-CleanFixture (Join-Path $cache 'data/file')
+            Write-CleanFixture (Join-Path $cache 'data-old/file')
+            $env:PUB_CACHE = Join-Path $cache 'data'
+            $devPlan = Get-CleanPlan $isolated 'dev-caches'
+            Assert-CleanTest ($devPlan.Entries.Count -eq 1 -and $devPlan.Entries[0].Path -eq (Join-Path $cache 'data-old')) '同名缓存保留，近似前缀仍可选'
+            $env:PUB_CACHE = $cache
+            Assert-CleanTest ((Get-CleanPlan $isolated 'dev-caches').Entries.Count -eq 0) '开发缓存根与 PUB_CACHE 重合时不清理其子项'
+            $project = Join-Path $scope '.dart_tool/example'
+            Write-CleanFixture (Join-Path $project 'pubspec.yaml') "name: example`nflutter:`n  sdk: flutter"
+            Write-CleanFixture (Join-Path $project 'lib/main.dart')
+            Write-CleanFixture (Join-Path $project 'build/windows/x64/runner/Release/example.exe')
+            Assert-CleanTest ((Get-CleanPlan $isolated 'build-apps' $project).Entries.Count -eq 0) '显式选择的嵌套工程不能绕过 .dart_tool 保护'
+        } finally { $env:PUB_CACHE = $previous }
+    }
     # Windows 暂存的是 _cacache 的单个子树。模拟删除受阻时 npm 已经重建了同名目录。
     & {
         $scope = Join-Path $temporary 'npm 用户'

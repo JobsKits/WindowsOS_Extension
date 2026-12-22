@@ -332,6 +332,30 @@ try {
         $revoker = Resolve-JobsScriptLayoutPath (Join-Path $root ('【WindowsOS】移除执行权限/Scripts/' + $name))
         Assert ((Get-FileHash -LiteralPath $authorizer).Hash -ceq (Get-FileHash -LiteralPath $revoker).Hash) 'paired packages carry identical independent core'
     }
+    # 两个独立包都保留平铺发布路径。分发探针使用隔离副本与空实现，不触碰真实 ACL。
+    foreach ($name in @('【WindowsOS】授予执行权限','【WindowsOS】移除执行权限')) {
+        $package = Join-Path $root $name
+        $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking -Force
+        $release = Join-Path $temporary ($name + ' release')
+        & $installer { param($Source,$Output) New-JobsPackageRelease -PackagePath $Source -Destination $Output } $package $release | Out-Null
+        foreach ($relative in @('Run.cmd','Scripts/ChangeRunPermission.ps1')) {
+            $source = Join-Path (Join-Path $package $relative) ([IO.Path]::GetFileName($relative))
+            $published = Join-Path $release $relative
+            Assert ([IO.File]::Exists($source) -and [IO.File]::Exists($published)) ('wrapped source and flat release ' + $relative)
+            Assert ((Get-FileHash -LiteralPath $source).Hash -ceq (Get-FileHash -LiteralPath $published).Hash) ('release matches source ' + $relative)
+        }
+        $launcher = [IO.File]::ReadAllText((Join-Path $release 'Run.cmd'))
+        Assert ($launcher.Contains('Scripts\ChangeRunPermission.ps1') -and $launcher.Contains('%JOBS_LAYOUT_TARGET%\ChangeRunPermission.ps1') -and $launcher.Contains('-File "%JOBS_LAYOUT_TARGET%" %*')) 'CMD resolves both layouts and forwards arguments'
+        foreach ($layout in @('ChangeRunPermission.ps1/ChangeRunPermission.ps1','ChangeRunPermission.ps1')) {
+            $probeRoot = Join-Path $temporary ([guid]::NewGuid().ToString('N'))
+            $entry = Join-Path $probeRoot $layout
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($entry))
+            [IO.File]::Copy((Join-Path $release 'Scripts/ChangeRunPermission.ps1'), $entry)
+            [IO.File]::WriteAllText((Join-Path $probeRoot 'Action.psm1'), 'function Invoke-JobsFeature { param($Target) return $Target }')
+            $received = & $entry -Target $transportTarget
+            Assert ($received -ceq $transportTarget) ('worker resolves the adjacent action with literal target ' + $layout)
+        }
+    }
     # 只调用确认函数，避免触碰真实文件或 ACL。
     & $module {
         $script:answers = New-Object 'Collections.Generic.Queue[string]'
@@ -340,7 +364,7 @@ try {
             if ($script:answers.Count -eq 0) { return $null }
             return $script:answers.Dequeue()
         }
-        function script:Write-JobsActionLine { param($Text, $Color, [switch]$NoNewline) $script:colors.Add($Color) }
+        function script:Write-JobsActionLine { param($Text, $Color, [switch]$NoNewline) $script:colors.Add($Color); if ($script:colors.Count -eq 1) { $script:firstLine = $Text } }
     }
     foreach ($mode in @('Grant','Revoke')) {
         $confirmed = & $module {
@@ -350,7 +374,9 @@ try {
             Confirm-JobsRunPermission 'fixture.txt' $Mode
         } $mode
         Assert ($confirmed -and (& $module { $script:answers.Count -eq 0 })) '文字与空格重等，空回车后才接受 YES'
-        Assert ((& $module { ($script:colors -join ',') -ceq 'Green,Green,Green,Green,Green,Green,Red' })) '自述和继续提示使用绿色，权限授权单独提示'
+        Assert ((& $module { ($script:colors -join ',') -ceq 'Green,Green,Green,Red,Red,Red,Red' })) '自述使用绿色，继续与最终授权的每次询问都使用红色'
+        $expected = if ($mode -ceq 'Grant') { '➕ 添加执行权限' } else { '➖ 移除执行权限' }
+        Assert ((& $module { $script:firstLine }) -ceq ($expected + ' · fixture.txt')) '首行与实际右键菜单标题一致'
         Assert (-not (& $module { param($Mode) Confirm-JobsRunPermission 'fixture.txt' $Mode } $mode)) '首屏 EOF 不授权'
         foreach ($answer in @('', 'yes', ('Y' + [char]27 + 'ES'))) {
             Assert (-not (& $module {

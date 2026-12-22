@@ -9,6 +9,7 @@
 <details>
 <summary>📚 目录（点击展开 / 收起）</summary>
 
+- [🔥 前言](#jobs-toc-heading-1)
 - [一、安装和使用](#use)
 - [二、工程类型和动作](#project-types)
 
@@ -16,6 +17,10 @@
 <!-- jobs-toc:end -->
 
 ---
+
+## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 前言</span><!-- jobs-toc:heading-end -->
+
+> 当前总行数：45（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 ## 一、<span id="use">安装和使用</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -43,14 +48,18 @@
 
 - 一键配置复用「配置开发环境」的流程。请仅对可信工程操作，依赖安装可能执行工程脚本。此入口不构建或运行应用。原「配置开发环境」「拉取项目依赖」仍可分别启用，无需另装 Flutter 工具包。
 
+- 单选原生 Android 或鸿蒙项目根目录时，主菜单可同时显示对应平台的模拟器新建、检测与修复。请在[总面板](../README.md)安装或更新相应模拟器包。各项与桌面入口共用开关，独立于本工具的运行项目子菜单。
+
+- 命令执行前会再次检查工程类型。`package.json` 需为不超过 1 MiB 的普通文件，依赖版本需要是字符串。Android 识别会跳过注释、备份脚本和通过目录联接引入的清单。空的 `settings.gradle` 搭配本项目内的真实 Android 清单仍可识别。
+
 - 在鸿蒙分组启用「用 DevEco-Studio 打开」后，对原生鸿蒙工程根目录右键，入口与「鸿蒙开发相关辅助工具」并列。点击直接打开已安装的 [**DevEco Studio**](https://developer.huawei.com/consumer/cn/deveco-studio/)，缺失时显示安装提示。非标准安装可用 `DEVECO_STUDIO_HOME` 指定安装目录。
 
 - 终端自述首行使用所点击的资源管理器菜单名。运行操作紧接着突出显示「运行项目」与实际工程目录名，日志开头也记录工程名称和完整路径。RN Android、原生 Android 和鸿蒙运行时使用中文菜单选择「真机」或「模拟器」。两种详情都可在原页选择「刷新设备」。模拟器清单包含尚未启动的设备，最后提供「新建模拟器…」。启动使用选定设备的连接标识。
 
-- 从菜单选择动作，终端显示本次操作说明和确认步骤。退出终端可中止正在运行的开发任务。若仅需先核对识别结果、候选入口和确认信息，可以运行只读计划。
+- 从菜单选择动作，终端显示本次操作说明和确认步骤。退出终端可中止正在运行的开发任务。若仅需先核对识别结果、候选入口和确认信息，可以从源码包根目录运行[只读计划](./Support/JobsFrontendTools.ps1/README.md)。发布版沿用 `Support\JobsFrontendTools.ps1`。
 
 ```powershell
-powershell.exe -NoProfile -File .\Support\JobsFrontendTools.ps1 -Kind rn -Action run -Project 'D:\Projects\MyRNApp' -Plan
+powershell.exe -NoProfile -File .\Support\JobsFrontendTools.ps1\JobsFrontendTools.ps1 -Kind rn -Action run -Project 'D:\Projects\MyRNApp' -Plan
 ```
 
 安装需要 Windows PowerShell 5.1 Desktop、现有 Visual Studio Build Tools 的 MSVC 和 Windows SDK。默认沿用管理面板的构建位置，可选程序位置。安装事务仅登记当前用户的独立原生菜单。卸载所选动作后，右键菜单继续显示本工程类型其余已启用的动作。 旧版已安装且未保存动作清单时，管理面板按五组全部已启用读取。更新后保存具体动作。已生成的工程文件和工具链按各自生命周期管理。安装状态、历史版本和安装事务日志由管理面板管理。业务终端输出执行过程，单次日志路径在启动后打印。

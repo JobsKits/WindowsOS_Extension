@@ -180,7 +180,7 @@ public:
         if (!ReadMenuSelection(ReleaseFolder(), selected)) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         const auto& category = JobsFrontend::Categories[group];
         const auto& actions = JobsFrontend::MenuActions;
-        const auto visible = JobsFrontend::VisibleActions(selected, group);
+        const auto visible = JobsFrontend::VisibleActions(selected, group, JobsPanelOrder::Load());
         if (visible.count == 0 || visible.count - 1 > last - first) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         HMENU submenu = nullptr;
         for (size_t offset = 0; offset < visible.count; ++offset) {

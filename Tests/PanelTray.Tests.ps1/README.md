@@ -18,7 +18,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-[PanelTray.Tests.ps1](./PanelTray.Tests.ps1) 执行真实 [Installer.psm1](../../Scripts/Installer.psm1) 的任务保全、关闭选择、托盘恢复、事件桥接和释放控制流，只替换窗口、通知区域与消息循环的原生边界，不启动安装、卸载、清理或业务进程。
+> 当前总行数：19（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[PanelTray.Tests.ps1](./PanelTray.Tests.ps1) 执行真实 [Installer.psm1](../../管理面板/Scripts/Installer.psm1) 的任务保全、关闭选择、托盘恢复、事件桥接和释放控制流，只替换窗口、通知区域与消息循环的原生边界，不启动安装、卸载、清理或业务进程。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与覆盖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -36,7 +38,7 @@ pwsh -NoLogo -NoProfile -File ./PanelTray.Tests.ps1
 - 生产 Complete 执行后继续隐藏驻留；明确空闲退出后 Show 的 finally 才释放资源；旧选择模式仍返回同一明确确认结果，普通关闭返回 null，外层 CLI 退出合同保留。
 - 自有图标克隆与通知组件恰好释放一次，共享原图标保留；恢复复用原窗口与勾选；通知文字不超过旧 API 的 63 个 UTF16 字符且不切断代理对。
 - 实际选择框呈现函数逐白天／黑夜／跟随系统及十语言绑定标题、说明和动作；自有字体克隆随语言替换，不误释放父窗字体，原生绘色边界单独替换。
-- 新增九项文案十语言齐全、当前状态原文保留、38 份面板同字节。
+- 托盘文案十语言齐全、当前状态原文保留、各独立面板与对应模板同字节。
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、默认值、持久化与边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

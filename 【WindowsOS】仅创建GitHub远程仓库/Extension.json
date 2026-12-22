@@ -1,0 +1,12 @@
+{
+  "Id": "github-create",
+  "Name": "JobsGitHubCreator",
+  "Label": "🐙 仅创建GitHub远程仓库",
+  "Description": "在当前账号创建公开空仓，不改动所选目录。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "SelectionPanel.psm1"
+  ]
+}

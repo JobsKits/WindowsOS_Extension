@@ -320,7 +320,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $testRoot 'build.gradle'), 'plugins { id "com.android.application" }')
     $parsedCatalog = Get-Content -LiteralPath (Join-Path $sourceRoot 'Extensions.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $catalog = @($parsedCatalog)
-    Import-Module (Join-Path $sourceRoot 'Scripts/Catalog.psm1') -DisableNameChecking
+    Import-Module (Join-Path $sourceRoot '管理面板/Scripts/Catalog.psm1') -DisableNameChecking
     $packages = @(Get-JobsFeaturePackages -Root $sourceRoot)
     Assert-True ($packages.Count -eq $catalog.Count -and @($packages | Where-Object { $_.PSObject.Properties['CatalogError'] }).Count -eq 0) '清单登记功能包均有自己的源码'
     foreach ($package in $packages) {
@@ -375,7 +375,7 @@ try {
         $imports = @($ast.FindAll({ param($node)
             $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Import-Module'
         }, $false))
-        $standaloneAction = $manifest.Id -cin @('permanent-delete', 'frontend-tools', 'disk-space-info')
+        $standaloneAction = $manifest.Id -cin @('permanent-delete', 'frontend-tools', 'language-tools', 'disk-space-info')
         $expectedImports = @()
         if (-not $standaloneAction) {
             $expectedImports += "Import-Module (Join-Path `$PSScriptRoot 'Common.psm1') -DisableNameChecking"
@@ -419,6 +419,7 @@ try {
                 $expectedFailure = switch ($manifest.Id) {
                     'disk-space-info' { '在独立终端中选择并确认清理' }
                     'frontend-tools' { '缺少本包的前端工具脚本' }
+                    'language-tools' { '缺少本包的编程语言工具脚本' }
                     'permanent-delete' {
                         if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { '本包 DLL 缺失' }
                         else { '永久删除仅支持 Windows' }
@@ -426,7 +427,9 @@ try {
                 }
                 $failure = $null
                 try {
-                    if ($manifest.Id -eq 'frontend-tools') {
+                    if ($manifest.Id -eq 'language-tools') {
+                        & $module { param($Path) Invoke-JobsFeature -Target $Path -Action 'rust-doctor' } $testRoot
+                    } elseif ($manifest.Id -eq 'frontend-tools') {
                         & $module { param($Path) Invoke-JobsFeature -Target $Path -Kind 'web' -Action 'doctor' } $testRoot
                     } else {
                         & $module { param($Path) Invoke-JobsFeature -Target $Path } $testRoot

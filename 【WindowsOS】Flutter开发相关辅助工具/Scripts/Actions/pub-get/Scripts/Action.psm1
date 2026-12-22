@@ -209,14 +209,63 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
+# 只装饰 Pub 任务的终端副本。两路 SDK 原始输出继续交给原有解析器和日志。
+function Start-JobsPubOutput {
+    if (-not ('Jobs.PubOutput' -as [type])) {
+        try {
+            Add-Type -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+namespace Jobs {
+    public sealed class PubOutput : TextWriter {
+        readonly TextWriter sink;
+        public PubOutput(TextWriter sink) { this.sink = sink; }
+        public override Encoding Encoding { get { return sink.Encoding; } }
+        public override void Flush() { sink.Flush(); }
+        public override void Write(char value) { sink.Write(value); }
+        public override void Write(string value) { sink.Write(Render(value)); }
+        public override void WriteLine(string value) { sink.WriteLine(Render(value)); }
+        static string Render(string value) {
+            if (String.IsNullOrEmpty(value)) return value;
+            return Regex.Replace(value, @"[^\r\n]+", delegate(Match row) {
+                string line = row.Value;
+                if (Regex.IsMatch(line, @"^\s*(?:Dart SDK version:\s+\S+.*|Got dependencies!|Changed \d+ dependenc(?:y|ies)!)\s*$")) return "\x1b[92m" + line + "\x1b[0m";
+                if (Regex.IsMatch(line, @"^\s*(Resolving dependencies|Downloading packages)\.\.\.\s*$")) return "\x1b[93m" + line + "\x1b[0m";
+                if (Regex.IsMatch(line, @"^\s*Failed to (update|get|upgrade) packages\.\s*$")) return "\x1b[91m" + line + "\x1b[0m";
+                return line;
+            });
+        }
+    }
+}
+'@
+        } catch { Write-Verbose '当前终端无法启用 Pub 进度配色，继续使用原输出。'; return }
+    }
+    $previous = @{ Out = [Console]::Out; Error = [Console]::Error }
+    try {
+        [Console]::SetOut([Jobs.PubOutput]::new($previous.Out))
+        [Console]::SetError([Jobs.PubOutput]::new($previous.Error))
+        return $previous
+    } catch { Stop-JobsPubOutput $previous }
+}
+# 执行失败或取消也恢复原来的输出流。
+function Stop-JobsPubOutput($Previous) {
+    if ($null -eq $Previous) { return }
+    [Console]::SetOut($Previous.Out)
+    [Console]::SetError($Previous.Error)
+}
+# 纯文本日志与终端状态色分开处理。
 function Write-JobsWorkerMessage {
-    param([string]$Message, [switch]$AuditOnly, [switch]$Success, [switch]$Intro)
+    param([string]$Message, [switch]$AuditOnly, [switch]$Success, [switch]$Intro, [switch]$Running, [switch]$Failure)
     $safe = $Message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
     $safe = $safe -replace '(?im)(authorization\s*[:=]\s*)[^\r\n]+', '$1[已省略]'
     $safe = $safe -replace '(?im)((?:access[_-]?token|authorization|password|secret)\s*[:=]\s*)\S+', '$1[已省略]'
     if (-not $AuditOnly) {
-        if ($Success -or $Intro) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
+        if ($Failure) { Write-JobsEnterChoiceText $safe -ForegroundColor Red }
+        elseif ($Running) { Write-JobsEnterChoiceText $safe -ForegroundColor Yellow }
+        elseif ($Success -or $Intro) { Write-JobsEnterChoiceText $safe -ForegroundColor Green }
         else { Write-Host $safe }
     }
     Write-JobsLog $safe
@@ -247,10 +296,81 @@ function Assert-JobsOrdinaryFile {
     }
 }
 
+# 每次调用前复检目录和可写文件，避免跟随工程外的联接或锁文件链接。
+function Test-JobsPubWorkspaceMember {
+    param([string]$Directory)
+    [void](Assert-JobsOrdinaryDirectory $Directory)
+    $manifest = Join-Path $Directory 'pubspec.yaml'
+    Assert-JobsOrdinaryFile $manifest
+    $text = [IO.File]::ReadAllText($manifest)
+    foreach ($name in @('pubspec_overrides.yaml','pubspec.lock','.dart_tool')) {
+        $item = Get-Item -LiteralPath (Join-Path $Directory $name) -Force -ErrorAction SilentlyContinue
+        if ($null -eq $item) { continue }
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw ('依赖路径是链接，已停止：' + $item.FullName) }
+        if ($name -eq 'pubspec_overrides.yaml') { $text += [Environment]::NewLine + [IO.File]::ReadAllText($item.FullName) }
+    }
+    return ($text -match '(?m)^["'']?resolution["'']?[ \t]*:[ \t]*["'']?workspace["'']?[ \t]*(?:#.*)?\r?$')
+}
+# 限定所选工程，跳过外部仓、工具链、生成物和第三方目录。工作区成员由其根解析。
+function Get-JobsPubPlan {
+    param([string]$Root)
+    $rootPath = Assert-JobsOrdinaryDirectory $Root
+    $queue = New-Object 'Collections.Generic.Queue[string]'
+    $queue.Enqueue($rootPath)
+    $skip = @('build','DerivedData','dist','out','generated','Pods','PodsManual','node_modules','oh_modules',
+              'vendor','vendors','third_party','third-party','thirdparty','external','ephemeral','sdk','flutter_sdk',
+              'dart-sdk','dart_sdk','flutter-sdk','symlinks','plugin_symlinks','pub-cache')
+    while ($queue.Count) {
+        $path = $queue.Dequeue()
+        $isRoot = $path -ceq $rootPath
+        if (-not $isRoot -and ((Test-Path -LiteralPath (Join-Path $path '.git')) -or
+            (Test-Path -LiteralPath (Join-Path $path 'bin/flutter.bat')) -or
+            (Test-Path -LiteralPath (Join-Path $path 'bin/flutter')))) { continue }
+        $manifest = Join-Path $path 'pubspec.yaml'
+        if ($isRoot -or [IO.File]::Exists($manifest)) {
+            if (-not $isRoot -and ([IO.File]::GetAttributes($manifest) -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            if (Test-JobsPubWorkspaceMember $path) {
+                if ($isRoot) { throw '当前目录是 Pub workspace 成员，请从 workspace 根目录拉取，避免改动所选目录外的锁文件。' }
+            } else { $path }
+        }
+        foreach ($child in @(Get-ChildItem -LiteralPath $path -Directory -Force -ErrorAction Stop | Sort-Object Name)) {
+            if ($child.Name.StartsWith('.') -or $child.Name -in $skip -or $child.Name -like 'ManualBy*Pods*' -or
+                $child.FullName -match '[\\/]HarmonyHost[\\/]compat$' -or
+                ($child.Attributes -band ([IO.FileAttributes]::ReparsePoint -bor [IO.FileAttributes]::Hidden))) { continue }
+            $queue.Enqueue($child.FullName)
+        }
+    }
+}
+# 统一使用根工程 SDK。每个独立单元先升级再解析，单包报错不阻断其他单元，取消立即传播。
+function Invoke-JobsPubPlan {
+    param([string[]]$Units, [string]$Flutter, [scriptblock]$Run, [scriptblock]$Report)
+    $failed = 0
+    $firstError = $null
+    foreach ($unit in $Units) {
+        try {
+            foreach ($verb in @('upgrade','get')) {
+                if (Test-JobsPubWorkspaceMember $unit) { throw '清单已变为 workspace 成员，请重新选择。' }
+                & $Report ('flutter pub ' + $verb + ' --no-example  ' + $unit)
+                & $Run $Flutter @('pub',$verb,'--no-example') $unit
+            }
+        } catch [OperationCanceledException] { throw }
+        catch [Management.Automation.PipelineStoppedException] { throw }
+        catch {
+            if ($_.Exception.Message -match '退出码 (129|130|137|143|1223|-1073741510)$') { throw }
+            $failed++
+            if ($null -eq $firstError) { $firstError = $_ }
+            & $Report ('Pub 失败：' + $unit + ' — ' + $_.Exception.Message) $false $true
+        }
+    }
+    & $Report ('Pub 汇总：成功 {0}，失败 {1}，共 {2} 个独立单元。' -f ($Units.Count - $failed), $failed, $Units.Count) ($failed -eq 0) ($failed -gt 0)
+    if ($failed -gt 0) { throw $firstError }
+}
+
+# 仅接受版本检查和固定的 Pub 参数。
 function Invoke-JobsFlutterProcess {
     param([string]$Flutter, [string[]]$Arguments, [string]$Directory, [int]$TimeoutSeconds = 30)
     # cmd 只接收受控的工具路径和固定参数，项目路径始终通过 WorkingDirectory 传递。
-    if ($Flutter -match '["\r\n]' -or @($Arguments | Where-Object { $_ -notin @('--version', 'pub', 'get') }).Count -gt 0) {
+    if ($Flutter -match '["\r\n]' -or @($Arguments | Where-Object { $_ -notin @('--version', 'pub', 'get', 'upgrade', '--no-example') }).Count -gt 0) {
         throw 'Flutter 安装路径含非法控制字符或双引号，或请求了未允许的参数。'
     }
     $cmd = Join-Path ([Environment]::GetFolderPath('System')) 'cmd.exe'
@@ -262,12 +382,47 @@ function Invoke-JobsFlutterProcess {
     $start.UseShellExecute = $false
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
-    Write-JobsWorkerMessage ("执行：Flutter {0}；目录：{1}" -f ($Arguments -join ' '), $Directory)
+    Write-JobsWorkerMessage ("执行：Flutter {0}；目录：{1}" -f ($Arguments -join ' '), $Directory) -Running
     if ($Arguments -contains '--version') { $result = Invoke-JobsSdkAcquireProcess $start ([Math]::Max(120,$TimeoutSeconds)) -Sanitize -Label 'Flutter/Dart 首次初始化' }
     else { $result = Invoke-JobsSdkLiveProcess $start $TimeoutSeconds -Sanitize }
     if ($result.StdOut) { Write-JobsWorkerMessage $result.StdOut.TrimEnd() -AuditOnly }
     if ($result.StdErr) { Write-JobsWorkerMessage $result.StdErr.TrimEnd() -AuditOnly }
+    if ($result.ExitCode -in @(129,130,137,143,1223,-1073741510)) { throw [OperationCanceledException]::new('Flutter 已取消。') }
     if ($result.ExitCode -ne 0) { throw "Flutter 操作失败（退出码 $($result.ExitCode)）。" }
+}
+
+# 根目录和锁文件均在确认前后复检。保存的是本次看到的文件状态，不缓存用户的选择。
+function Get-JobsPubLockSnapshot {
+    param([string]$Directory)
+    $path = Join-Path (Assert-JobsOrdinaryDirectory $Directory) 'pubspec.lock'
+    try { $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop }
+    catch [Management.Automation.ItemNotFoundException] { return 'absent' }
+    if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        ($item.PSObject.Properties['LinkType'] -and $item.LinkType)) {
+        throw ('锁文件必须是普通文件且不能是链接：' + $path)
+    }
+    return ('{0}:{1}:{2}' -f $item.CreationTimeUtc.Ticks,$item.LastWriteTimeUtc.Ticks,$item.Length)
+}
+
+function Confirm-JobsPubLock {
+    param([string]$Directory, [scriptblock]$ReadAnswer)
+    if (Test-JobsPubWorkspaceMember $Directory) { throw '请从 workspace 根目录执行，未处理锁文件。' }
+    $path = Join-Path $Directory 'pubspec.lock'
+    $before = Get-JobsPubLockSnapshot $Directory
+    $display = $path
+    if (Test-JobsEnterChoiceColor) { $display = [string][char]27 + '[34;4m' + $path + [char]27 + '[0m' }
+    Write-Host ('工程锁文件：' + $display)
+    if ($before -ceq 'absent') { Write-Host '当前没有 pubspec.lock。' }
+    $answer = & $ReadAnswer '是否直接删除根目录 pubspec.lock？回车保留，输入任意字符（含空格）再回车删除，Ctrl+C 取消'
+    if ($null -eq $answer -or $answer -match '[\x03\x04\x1a\x1b]') { throw [OperationCanceledException]::new('已取消，未拉取依赖。') }
+    if ((Get-JobsPubLockSnapshot $Directory) -cne $before) { throw '锁文件在确认期间发生变化，未拉取依赖。' }
+    if ($before -ceq 'absent') { Write-Host '没有锁文件需要删除。' }
+    elseif ($answer.Length -eq 0) { Write-Host '保留根目录 pubspec.lock，后续 Pub 解析仍可能更新它。' }
+    else {
+        [IO.File]::Delete($path)
+        if ((Get-JobsPubLockSnapshot $Directory) -cne 'absent') { throw '删除 pubspec.lock 失败，未拉取依赖。' }
+        Write-JobsEnterChoiceText '已删除根目录 pubspec.lock。' -ForegroundColor Green
+    }
 }
 
 function Read-JobsPubGetConsent {
@@ -288,8 +443,16 @@ function Invoke-JobsFlutterAction {
         throw '当前同层 pubspec.yaml 未声明 sdk: flutter。'
     }
     Write-JobsWorkerMessage "Flutter 安装依赖 · $Directory" -Intro
-    Write-JobsWorkerMessage '仅使用项目 FVM。执行 flutter pub get，可能联网并更新 pubspec.lock 和 .dart_tool。' -Intro
+    Write-JobsWorkerMessage '仅使用项目 FVM。先询问是否直接删除根目录 pubspec.lock，再逐包执行 pub upgrade 和 pub get，按现有约束取最新兼容依赖。会联网并更新锁文件和 .dart_tool。' -Intro
+    if ([Console]::IsInputRedirected) { throw '需要真实交互终端。' }
     if (-not (Read-JobsPubGetConsent)) { throw '输入已结束，未执行 flutter pub get。' }
+    Confirm-JobsPubLock $Directory {
+        param($prompt)
+        Write-JobsEnterChoiceText ($prompt + '：') -NoNewline -Question
+        [Console]::ReadLine()
+    }
+    $units = @(Get-JobsPubPlan $Directory)
+    foreach ($unit in $units) { Write-JobsWorkerMessage ('  ' + $unit) -Intro }
     [void](Assert-JobsOrdinaryDirectory $Directory)
     $fvm = Join-Path $Directory '.fvm\flutter_sdk\bin\flutter.bat'
     if (Test-Path -LiteralPath $fvm -PathType Leaf) { $flutter = $fvm }
@@ -300,9 +463,18 @@ function Invoke-JobsFlutterAction {
         throw 'Flutter SDK 未就绪。'
     }
     Write-JobsWorkerMessage "Flutter SDK：$flutter"
-    Invoke-JobsFlutterProcess $flutter @('--version') $Directory
-    [void](Assert-JobsOrdinaryDirectory $Directory)
-    Invoke-JobsFlutterProcess $flutter @('pub', 'get') $Directory 900
+    $previous = if (Test-JobsEnterChoiceColor) { Start-JobsPubOutput }
+    try {
+        Invoke-JobsFlutterProcess $flutter @('--version') $Directory
+        [void](Assert-JobsOrdinaryDirectory $Directory)
+        Invoke-JobsPubPlan $units $flutter {
+            param($sdk,$arguments,$path)
+            Invoke-JobsFlutterProcess $sdk $arguments $path 900
+        } {
+            param($message, [bool]$completed, [bool]$failed)
+            Write-JobsWorkerMessage $message -Success:$completed -Failure:$failed -Running:(-not ($completed -or $failed))
+        }
+    } finally { Stop-JobsPubOutput $previous }
     Write-JobsWorkerMessage 'Flutter 依赖处理完成。' -Success
 }
 

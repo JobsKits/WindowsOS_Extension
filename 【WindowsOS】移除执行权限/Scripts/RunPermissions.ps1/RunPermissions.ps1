@@ -12,7 +12,7 @@ function New-JobsTerminalStyleState {
     if ($PSVersionTable.PSVersion.Major -lt 5) { return @{ JobsTerminalPlainFallback = $true; Before = @{} } }
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or $Host.Name -ne 'ConsoleHost') { return $null }
     if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) { return $null }
-    if ((Test-Path Env:NO_COLOR) -or $env:TERM -ieq 'dumb' -or $env:PLAIN_OUTPUT -eq '1') { return $null }
+    if ((Test-Path Env:NO_COLOR) -or [string]::IsNullOrEmpty($env:TERM) -or $env:TERM -ieq 'dumb' -or $env:PLAIN_OUTPUT -eq '1') { return $null }
     foreach ($key in [Environment]::GetEnvironmentVariables().Keys) {
         if ([string]$key -match '^(?i:SOURCE_?TREE)') { return $null }
     }
@@ -373,12 +373,12 @@ function Read-JobsActionLine {
 # 首屏只确认继续阅读，实际修改仍要求精确输入 YES。
 function Confirm-JobsRunPermission {
     param([string]$Target, [ValidateSet('Grant', 'Revoke')][string]$Mode)
-    $title = if ($Mode -ceq 'Grant') { '授予执行权限' } else { '移除执行权限' }
+    $title = if ($Mode -ceq 'Grant') { '➕ 添加执行权限' } else { '➖ 移除执行权限' }
     Write-JobsActionLine ($title + ' · ' + $Target) Green
     Write-JobsActionLine '只改当前用户对该文件的 ExecuteFile 权限，不运行文件。解释器仍可读取脚本。' Green
     Write-JobsActionLine '权限快照保存在 %LOCALAPPDATA%/Jobs/WindowsExtension/run-permissions。' Green
     do {
-        Write-JobsActionLine '按回车继续，Ctrl+C 取消：' Green -NoNewline
+        Write-JobsActionLine '按回车继续，Ctrl+C 取消：' Red -NoNewline
         $answer = Read-JobsActionLine
         if ($null -eq $answer) { return $false }
     } while ($answer.Length -gt 0)

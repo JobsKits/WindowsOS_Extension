@@ -1,7 +1,7 @@
 ﻿# Invoke.ps1 | WindowsOS@Extension 单功能运行入口
 # Created by Jobs on 2026年10月18日，星期日.
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$Target, [Parameter(Mandatory = $true)][ValidateSet('run','pub-get','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor','maintenance','repair-android','repair-imports','repair-namespace','upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native')][string]$Action, [switch]$Check)
+param([Parameter(Mandatory = $true)][string]$Target, [Parameter(Mandatory = $true)][ValidateSet('run','pub-get','extract','export-private-dependencies','import-private-dependencies','export-all-dependencies','import-all-dependencies','import-dependencies','sdk-version','sdk-manage','ohos-sdk-manage','java-manage','android-dependencies','ohos-dependencies','native-dependencies','flutter-precache','web-dependencies','export-gradle-dependencies','import-gradle-dependencies','export-ohos-dependencies','import-ohos-dependencies','export-native-dependencies','import-native-dependencies','export-precache-dependencies','import-precache-dependencies','export-web-dependencies','import-web-dependencies','gradle-download','project-setup','package','build-harmony','codegen','native-doctor','harmony-doctor','android-doctor','ios-doctor','web-doctor','macos-doctor','windows-doctor','linux-doctor','maintenance','maint-global','maint-clean','maint-ios','maint-android','maint-ohos','maint-web','maint-macos','maint-windows','maint-linux','maint-clean-get','maint-get','maint-upgrade','maint-repair','maint-pub','maint-gradle','maint-sdk','repair-android','repair-imports','repair-namespace','upgrade-dependencies','upgrade-pub','upgrade-android','upgrade-harmony','upgrade-web','upgrade-windows','upgrade-native','repair-package-imports','upgrade-linux','package-android')][string]$Action, [switch]$Check)
 # JOBS_SOURCE_LAYOUT_ROOT_V1：只解析本文件逻辑目录，发布 flat 副本保持原资源基准。
 $script:JobsLayoutInvokeRoot = $(if ([IO.Path]::GetFileName($PSScriptRoot) -ceq 'Invoke.ps1') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot })
 
@@ -264,9 +264,8 @@ $__jobsTerminalStyleState = $null
 try {
     if ($MyInvocation.InvocationName -ne '.') {
         $__jobsTerminalStyleState = New-JobsTerminalStyleState
-        # 依赖升级仅需文字样式，传统 CMD 也可使用已验证的 VT 模式。
-        $upgradeTextStyle = $Action.StartsWith('upgrade-', [StringComparison]::Ordinal)
-        Start-JobsTerminalStyle $__jobsTerminalStyleState -TextOnly:$upgradeTextStyle
+        # 运行、体检和升级共用真实 CMD 的文字样式，保留窗口原色表。
+        Start-JobsTerminalStyle $__jobsTerminalStyleState -TextOnly
     }
 # BEGIN JOBS_TERMINAL_STYLE_ORIGINAL_BODY
 function Test-JobsEnterChoiceColor {
@@ -453,7 +452,7 @@ try {
         throw '此功能尚未安装或已经卸载，请重新打开右键菜单。'
     }
     Import-Module (Join-Path ${script:JobsLayoutInvokeRoot} 'FeatureActions.psm1') -DisableNameChecking
-    if ($Action -cnotin @(Get-JobsFlutterStateActionIds -Settings $settings)) { throw '此 Flutter 子功能未安装，请先在安装面板中勾选。' }
+    if (-not (Test-JobsFlutterCommandEnabled -Action $Action -Settings $settings)) { throw '此 Flutter 子功能未安装，请先在安装面板中勾选。' }
     if (-not [string]::Equals([IO.Path]::GetFullPath([string]$settings.ReleasePath).TrimEnd('\', '/'),
         [IO.Path]::GetFullPath((Split-Path -Parent ${script:JobsLayoutInvokeRoot})).TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase)) {
         throw '此菜单来自旧版本。请结束正在使用的资源管理器窗口后重启 Explorer，或注销再登录后重试。'
@@ -475,6 +474,7 @@ try {
     $message = $_.Exception.Message
     $safe = $message -replace '(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+@', '$1***@'
     $safe = $safe -replace '(?i)(https?://[^\s?#]+)[?#][^\s]*', '$1?[已省略]'
+    if ($Check) { Write-Error $safe -ErrorAction Continue; exit 1 }
     try { Write-JobsLog '本功能操作失败。' } catch { }
     if ($console) { Write-Host $safe -ForegroundColor Red }
     elseif ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {

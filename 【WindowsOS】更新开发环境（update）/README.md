@@ -21,6 +21,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：17（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 在 [**Windows**](https://www.microsoft.com/windows) 桌面空白处右键，选择「🔄 更新开发环境（update）」即可更新指定的已安装开发工具。点击后会立即检查并执行符合条件的升级，可能联网、下载、写入软件目录或触发安装器授权。
 
 ## 一、<span id="install">添加或移除菜单</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

@@ -327,6 +327,33 @@ try {
     $rejected = $false
     try { & $installer { Invoke-JobsPackageChange -PackagePath 'unused' -Mode Install } } catch { $rejected = $_.Exception.Message.Contains('已移除') }
     Assert-Sourcetree $rejected '旧独立包不能重新安装已移除的入口'
+    # 仅调用入口中的面板配置函数，以测试替身截取参数，不创建 WinForms。
+    $package = Join-Path (Split-Path -Parent ${script:JobsLayoutSourcetreeOpenerTestsRoot}) '【WindowsOS】用 Sourcetree 打开'
+    $manifest = & $installer { param($Path) Get-JobsPackageManifest -PackagePath $Path } $package
+    $entry = Join-Path $package 'Scripts/Manage.ps1/Manage.ps1'
+    $ast = [Management.Automation.Language.Parser]::ParseFile($entry, [ref]$null, [ref]$null)
+    $open = $ast.Find({ param($item)
+        $item -is [Management.Automation.Language.FunctionDefinitionAst] -and $item.Name -ceq 'Open-ManagementSelection'
+    }, $true)
+    . ([scriptblock]::Create($open.Extent.Text))
+    function Resolve-JobsScriptLayoutPath($Path) { $Path }
+    function Show-JobsFeatureSelection {
+        param($Packages,$Selected,$Installed,$Mode,[switch]$Preview,$BuildPlan,$PanelId,$WorkerPath)
+        $script:captured = [pscustomobject]@{ Mode=$Mode; Id=$PanelId; Plan=$BuildPlan }
+    }
+    $script:JobsLayoutManageRoot = Join-Path $package 'Scripts'
+    $features = @($manifest)
+    $installed = @($manifest.Id)
+    $Preview = $true
+    foreach ($Mode in @('Manage','Uninstall')) {
+        Open-ManagementSelection
+        Assert-Sourcetree ($script:captured.Mode -ceq 'Uninstall' -and $script:captured.Id -ceq 'open-sourcetree') '旧独立入口只能显示卸载'
+    }
+    $Mode = 'Install'
+    $script:captured = $null
+    $rejected = $false
+    try { Open-ManagementSelection } catch { $rejected = $_.Exception.Message.Contains('已移除') }
+    Assert-Sourcetree ($rejected -and $null -eq $script:captured) '明确要求安装必须报错，不改为卸载'
     Remove-Module $installer
 
     Write-Host ('PASS: SourcetreeOpener.Tests.ps1 (' + $script:assertions + ' assertions)')

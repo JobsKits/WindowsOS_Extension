@@ -3,11 +3,12 @@
 Clean.ps1 | JobsDiskSpaceInfo 独立 Windows 清理
 Created by Jobs on 2026年11月15日，星期日.
 用途：终端内选择当前用户缓存、历史、失效开发登记、明确工程的构建 App 输出，或 Android 模拟器缓存与鸿蒙模拟器日志；用户缓存默认聚焦首行全选，次行可跳过。
-交互：先显示自述，回车后选择扫描范围。多个兼容 DevEco Emulator 支持全选、跳过或逐项勾选。全选行按回车或空格直接提交全部。单项按回车仅勾选或取消，空格提交已勾选项。未勾选时空格取当前行，无匹配且未勾选时等待。←回到上一页，最终范围仍需确认，常规清理默认取消。
-影响：点击菜单仅打开本脚本；预览、取消不清理，执行前列范围并默认取消。
+交互：先显示自述，回车后选择扫描范围。多个兼容 DevEco Emulator 支持全选、跳过或逐项勾选。全选行按回车或空格直接提交全部。单项按回车仅勾选或取消，空格提交已勾选项。未勾选时空格取当前行，无匹配且未勾选时等待。←回到上一页，最终范围仍需确认，常规清理仅按空格执行。
+影响：点击菜单仅打开本脚本；预览、取消不清理，执行前列范围并等待确认。
 恢复：历史、开发快捷方式、AVD 登记和构建 App 先保存可核对备份；缓存直接删除。
 失败：开发阶段失败仍进入常规清理；用户缓存确认后已变化或无法复核的项目计入未完成，常规回车只重试仍可处理的失败项，非空或输入结束停止。
 保护：按通用工程／依赖／SDK标记、只读内容和扫描预算保留候选，不依赖用户名或环境目录名称。
+依赖：保留 .dart_tool、Pub 包与哈希，保护配置在缓存或构建目录内的本机 PUB_CACHE。
 暂存：开发 Caches 组可重新选择 npm 下载缓存中符合索引或内容哈希布局的 .JobsClean- 残留。权限不足时保留并报告，不更改访问控制。
 范围：无提权、无全盘扫描、无安装软件或 SDK、无外部仓库/原 clean 运行依赖。
 #>
@@ -25,7 +26,7 @@ function New-JobsTerminalStyleState {
     foreach ($key in [Environment]::GetEnvironmentVariables().Keys) {
         if ([string]$key -match '^(?i:SOURCE_?TREE)') { return $null }
     }
-    if (-not ('Jobs.TerminalStyleV1.Native' -as [type])) {
+    if (-not ('Jobs.ContextMenu.TerminalStyleV1.Native' -as [type])) {
         try {
         Add-Type -ErrorAction Stop -TypeDefinition @'
 using System;
@@ -35,7 +36,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
-namespace Jobs.TerminalStyleV1 {
+namespace Jobs.ContextMenu.TerminalStyleV1 {
     public static class Native {
         [StructLayout(LayoutKind.Explicit, Size=20, CharSet=CharSet.Unicode)]
         public struct InputRecord {
@@ -58,7 +59,7 @@ namespace Jobs.TerminalStyleV1 {
         const string OwnerName = "JOBS_TERMINAL_STYLE_WINDOWS_OWNER";
         static readonly string[] Keys = { "10", "11", "4;0", "4;1", "4;2", "4;3", "4;4", "4;5", "4;6", "4;7", "4;8", "4;9", "4;10", "4;11", "4;12", "4;13", "4;14", "4;15" };
         static readonly string[] Hex = { "000000", "ff5f56", "5fd787", "ffd75f", "5fafff", "d787ff", "5fd7ff", "eeeeee", "9e9e9e", "ff8787", "87ffaf", "ffff87", "87bfff", "ffafff", "afffff", "ffffff" };
-        static readonly Regex Reply = new Regex("\x1b\](?<key>10|11|4;[0-9]{1,2});(?<rgb>rgb:[0-9a-f]{1,4}/[0-9a-f]{1,4}/[0-9a-f]{1,4})(?:\x07|\x1b\\)", RegexOptions.IgnoreCase);
+        static readonly Regex Reply = new Regex("\\x1b\\](?<key>10|11|4;[0-9]{1,2});(?<rgb>rgb:[0-9a-f]{1,4}/[0-9a-f]{1,4}/[0-9a-f]{1,4})(?:\\x07|\\x1b\\\\)", RegexOptions.IgnoreCase);
         public sealed class State {
             public IntPtr Input, Output;
             public uint OutputMode;
@@ -98,7 +99,7 @@ namespace Jobs.TerminalStyleV1 {
                     InputRecord[] item = new InputRecord[1]; uint read;
                     if (!ReadConsoleInputW(state.Input,item,1,out read) || read != 1) { break; }
                     int index = -1;
-                    if (item[0].Kind == 1 && item[0].Character != '$script:CleanLog = $null') {
+                    if (item[0].Kind == 1 && item[0].Character != '\0') {
                         if (item[0].Down != 0) { index = text.Length; text.Append(item[0].Character); }
                         else if (text.Length != 0 && text[text.Length-1] == item[0].Character) { index = text.Length-1; }
                     }
@@ -135,7 +136,7 @@ namespace Jobs.TerminalStyleV1 {
             }
             state.Fallback = true;
         }
-        public static void Enter(State state) {
+        public static void Enter(State state, bool textOnly) {
             try {
                 state.Input = GetStdHandle(-10); state.Output = GetStdHandle(-11);
                 uint inputMode;
@@ -151,11 +152,12 @@ namespace Jobs.TerminalStyleV1 {
                         try { if (Process.GetProcessById(pid).StartTime.ToUniversalTime().Ticks == started) { return; } } catch {}
                     }
                 }
-                state.Foreground = Console.ForegroundColor; state.Background = Console.BackgroundColor;
                 if ((state.OutputMode & 4) == 0) {
                     if (!SetConsoleMode(state.Output,state.OutputMode | 4)) { Plain(state); return; }
                     state.ModeChanged = true;
                 }
+                if (textOnly) { return; }
+                state.Foreground = Console.ForegroundColor; state.Background = Console.BackgroundColor;
                 state.Original = Query(state);
                 if (state.Original == null) { Restore(state); Plain(state); return; }
                 state.Applied = new Dictionary<string,string>();
@@ -241,11 +243,11 @@ namespace Jobs.TerminalStyleV1 {
             return @{ JobsTerminalPlainFallback = $true; Before = @{} }
         }
     }
-    return New-Object Jobs.TerminalStyleV1.Native+State
+    return New-Object Jobs.ContextMenu.TerminalStyleV1.Native+State
 }
 # Guard setup is optional; failure keeps business behavior and the user's original terminal settings.
 function Start-JobsTerminalStyle {
-    param($State)
+    param($State, [switch]$TextOnly)
     if ($State -is [Collections.IDictionary] -and $State.Contains('JobsTerminalPlainFallback')) {
         foreach ($key in @('NO_COLOR', 'PLAIN_OUTPUT', 'FORCE_COLOR', 'CLICOLOR', 'ANSI_COLORS_DISABLED')) {
             $State.Before[$key] = [Environment]::GetEnvironmentVariable($key)
@@ -253,7 +255,7 @@ function Start-JobsTerminalStyle {
         }
         return
     }
-    if ($null -ne $State) { [Jobs.TerminalStyleV1.Native]::Enter($State) }
+    if ($null -ne $State) { [Jobs.ContextMenu.TerminalStyleV1.Native]::Enter($State, [bool]$TextOnly) }
 }
 # A finally block also runs for script exit and Ctrl+C; direct .NET calls avoid stopped pipelines.
 function Stop-JobsTerminalStyle {
@@ -265,7 +267,7 @@ function Stop-JobsTerminalStyle {
         }
         return
     }
-    if ($null -ne $State) { [Jobs.TerminalStyleV1.Native]::Restore($State) }
+    if ($null -ne $State) { [Jobs.ContextMenu.TerminalStyleV1.Native]::Restore($State) }
 }
 # END JOBS_TERMINAL_STYLE_V1
 $script:CleanLog = $null
@@ -284,7 +286,7 @@ function Test-CleanPromptAnsi {
             $environment = [Environment]::GetEnvironmentVariables('Process')
             $Capabilities = @{ HostName = $Host.Name; InputRedirected = [Console]::IsInputRedirected; OutputRedirected = [Console]::IsOutputRedirected;
                                ErrorRedirected = [Console]::IsErrorRedirected; NoColorPresent = $environment.Contains('NO_COLOR');
-                               PlainOutput = $env:PLAIN_OUTPUT; Term = $env:TERM; VirtualTerminal = $false; SourceTree = $false }
+                               PlainOutput = $env:PLAIN_OUTPUT; Term = $env:TERM; VirtualTerminal = $false; SourceTree = ($env:IS_SOURCETREE_RUNTIME -eq '1') }
             if ($null -ne $Host.UI.PSObject.Properties['SupportsVirtualTerminal']) { $Capabilities.VirtualTerminal = $Host.UI.SupportsVirtualTerminal }
             foreach ($key in $environment.Keys) { if ([string]$key -match '^(?i:SOURCE_?TREE)') { $Capabilities.SourceTree = $true; break } }
         } catch { return $false }
@@ -355,8 +357,10 @@ function New-CleanScanBudget {
 # 只按标准工程、依赖和SDK标记识别，不依赖用户或环境目录的名称。
 function Test-CleanDevelopmentMarker {
     param([IO.FileSystemInfo]$Item)
+    # 既检查整棵候选内的目录，也保护直接选到依赖树内部的构建输出。
+    if ($Item.FullName -match '[\\/](?:\.dart_tool|\.pub-cache|Pub[\\/]Cache|hosted-hashes|hosted[\\/](?:pub\.dev|pub\.dartlang\.org))(?:[\\/]|$)') { return $true }
     if ($Item.PSIsContainer) {
-        return ($Item.Name -in @('.git', '.hg', '.svn', 'node_modules', 'Pods', 'PodsManual', '.dart_tool', '.gradle', 'build', 'DerivedData', '.venv', 'venv', 'site-packages', 'conda-meta') -or
+        return ($Item.Name -in @('.git', '.hg', '.svn', 'node_modules', 'Pods', 'PodsManual', '.gradle', 'build', 'DerivedData', '.venv', 'venv', 'site-packages', 'conda-meta') -or
                 $Item.Extension -in @('.xcodeproj', '.xcworkspace', '.avd'))
     }
     if ($Item.Name -in @('hardware-qemu.ini', 'userdata-qemu.img', 'userdata-qemu.img.qcow2')) { return $true }
@@ -424,6 +428,15 @@ function Test-CleanNpmStage {
 # 用相对内容与元数据快照复检候选，根目录更名不会使内容比较失效。
 function Get-CleanStamp {
     param([string]$Path, [switch]$Content, [switch]$NpmStage)
+    # 自定义缓存名可能没有任何开发标记，候选与缓存同名、互为父子时均保留。
+    if ($env:PUB_CACHE -and (Test-CleanSimulatorAbsolutePath $env:PUB_CACHE)) {
+        $cache = (Get-CleanLocalPath $env:PUB_CACHE) + [IO.Path]::DirectorySeparatorChar
+        $candidate = (Get-CleanLocalPath $Path) + [IO.Path]::DirectorySeparatorChar
+        if ($candidate.StartsWith($cache, [StringComparison]::OrdinalIgnoreCase) -or
+            $cache.StartsWith($candidate, [StringComparison]::OrdinalIgnoreCase)) {
+            throw ('候选与 PUB_CACHE 重叠，整体保留：' + $Path)
+        }
+    }
     $rows = @(Get-CleanTreeRows $Path -Content:$Content | Sort-Object Path)
     if ($NpmStage -and -not (Test-CleanNpmStage $rows)) { throw ('无法确认 npm 缓存暂存目录，保留：' + $Path) }
     if ($Content) { return (ConvertTo-Json -InputObject @($rows | Select-Object Path, Directory, Length, Hash) -Depth 4 -Compress) }
@@ -1311,16 +1324,17 @@ function Invoke-CleanDevelopmentStage {
         }
     }
 }
-# 不依赖额外 fzf 的原生键盘菜单；默认取消、↑↓/Tab 导航、Enter 选择，危险项需空格确认。
+# 不依赖额外 fzf 的原生键盘菜单；↑↓/Tab 导航、Enter 选择，危险项需空格确认。
 function Read-CleanChoice {
     param([string]$Title, [string[]]$Choices, [switch]$Dangerous, [switch]$AllowBack,
           [scriptblock]$ReadKey = { [Console]::ReadKey($true).Key })
+    if (-not $Choices.Count) { return 0 }
     $selected = 0
     Write-CleanPrompt $Title
     if ($AllowBack -and -not $Dangerous) {
         Write-CleanPrompt '↑/↓ 或 Tab 选择；回车确认，← 返回上一页，Esc 取消。'
     } elseif ($AllowBack) {
-        Write-CleanPrompt '↑/↓ 或 Tab 选择；← 返回重新选择，Esc 取消。清理项必须按空格确认。'
+        Write-CleanPrompt '← 返回重新选择，Esc 取消。按空格确认清理，回车不执行。'
     } else {
         Write-CleanPrompt '↑/↓ 或 Tab 选择；Esc / ← 取消。普通项回车确认；清理项必须按空格确认。'
     }
@@ -1339,8 +1353,9 @@ function Read-CleanChoice {
                 if ($AllowBack) { return -1 }
                 return 0
             }
-            'Enter' { if (-not $Dangerous -or $selected -eq 0) { return $selected } }
-            'Spacebar' { if ($Dangerous) { return $selected } }
+            'Enter' { if (-not $Dangerous) { return $selected } }
+            # 危险确认使用独立结果码，单行操作的索引 0 不能与 Esc 混淆。
+            'Spacebar' { if ($Dangerous -and $selected -eq ($Choices.Count - 1)) { return 1 } }
         }
     }
 }
@@ -1362,6 +1377,7 @@ function Show-CleanIntro {
     Write-CleanMessage $title Green
     Write-CleanMessage '开发清理  构建 App、APK/AAB、开发缓存及 npm 残留、失效 AVD 登记、停机的 Android 模拟器缓存和鸿蒙模拟器日志。' Green
     Write-CleanMessage '常规清理  用户 Temp 中至少 7 天未改动的项目、PowerShell 历史和失效开发快捷方式。' Green
+    Write-CleanMessage '依赖保护  保留 .dart_tool、Pub 包和哈希。全选也会跳过这些内容。' Green
     Write-CleanMessage '选定范围后另行确认。缓存直接删除，历史、快捷方式、AVD 登记及构建 App 先备份。' Green
     Write-CleanMessage '日志  %LOCALAPPDATA%\Jobs\WindowsExtension\extensions\disk-space-info\logs' Green
 }
@@ -1401,7 +1417,7 @@ function Invoke-CleanInteractiveStages {
                 }
                 Write-CleanMessage ('准确范围：' + $plan.Entries.Count + ' 项；缓存直接删除，其它项先备份。') Yellow
                 foreach ($entry in $plan.Entries) { Write-CleanMessage ('  ' + $entry.Path) }
-                $confirmation = Read-CleanChoice '此操作会移除上述项目；默认取消。选择清理后按空格复核。' @('取消本轮', '确认清理上述项目') -Dangerous -AllowBack
+                $confirmation = Read-CleanChoice '此操作会移除上述项目，请核对清单。' @('确认清理上述项目') -Dangerous -AllowBack
                 if ($confirmation -eq 0) { Write-CleanMessage '已取消，未执行本轮清理。' }
             } while ($confirmation -eq -1 -and $isCache)
             if ($confirmation -ne 1) { continue }
@@ -1443,6 +1459,6 @@ function Main {
 }
 if ($MyInvocation.InvocationName -ne '.') {
     $cleanTerminalState = New-JobsTerminalStyleState
-    try { Start-JobsTerminalStyle $cleanTerminalState; Main }
+    try { Start-JobsTerminalStyle $cleanTerminalState -TextOnly; Main }
     finally { Stop-JobsTerminalStyle $cleanTerminalState }
 }

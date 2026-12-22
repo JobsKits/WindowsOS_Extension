@@ -19,11 +19,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-隐藏控制台启动本功能原生管理面板；安装、更新与卸载仍由面板按钮确认，启动器本身不执行部署。
+> 当前总行数：16（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本包保存真正脚本 [【Windows】🧩管理资源管理器扩展.vbs](./%E3%80%90Windows%E3%80%91%F0%9F%A7%A9%E7%AE%A1%E7%90%86%E8%B5%84%E6%BA%90%E7%AE%A1%E7%90%86%E5%99%A8%E6%89%A9%E5%B1%95.vbs)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
 ## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+隐藏控制台启动本功能原生管理面板；安装、更新与卸载仍由面板按钮确认，启动器本身不执行部署。
+
+默认和仅传 `-Preview` 时，优先打开 [JobsExplorerManager.exe](../管理面板/JobsExplorerManager.exe)。缺少 EXE 或传入 `-Mode` 时继续通过 Windows PowerShell 启动[兼容入口](../Scripts/Manage.ps1/Manage.ps1)。
 
 - 文件夹与真正脚本完整同名，整体复制时保留上级功能目录的资源与模块；本内部脚本包不等于脱离功能目录后的独立软件。
 - 当前项目最低系统目标为 Windows 10 64 位（x64）；解释器、宿主与 SDK 依赖继续服从脚本原有要求，跨端运行结果另行验证。VBS 使用系统 WScript，CMD 使用系统命令解释器，PowerShell 入口延续原宿主和版本约束。

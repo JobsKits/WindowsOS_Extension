@@ -19,13 +19,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-ProjectSetupRun.ps1 | 随 ProjectSetup 模块加载的平台工具准备与配置检查。保留当前进程的原始输出。Android 仍检查 SDK 模拟器组件，不创建或启动 AVD。Web 仅准备 SDK 缓存并核对工程依赖，不检测浏览器。配置流程没有设备、入口或启动参数选择，也不编译、安装或启动应用。
-
-勾选 [**WindowsOS**](https://docs.flutter.dev/platform-integration/windows/setup) 后，应用缺少 `windows/` 时先在项目临时目录生成[**Flutter 桌面工程**](https://docs.flutter.dev/platform-integration/desktop)模板，校验后只移入 `windows/`。已有目录缺少 `CMakeLists.txt` 或出现并发创建时保留原目录并停止。工具链就绪后执行 `flutter precache --windows`。
+> 当前总行数：16（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本包保存真正脚本 [ProjectSetupRun.ps1](./ProjectSetupRun.ps1)。完整功能、依赖及操作入口见[所属目录说明](../README.md)；本说明补充该脚本的实际参数、路径和运行边界。
 
 ## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+ProjectSetupRun.ps1 | 随 ProjectSetup 模块加载的平台工具准备与配置检查。保留当前进程的原始输出。Android 仍检查 SDK 模拟器组件，不创建或启动 AVD。Web 仅准备 SDK 缓存并核对工程依赖，不检测浏览器。配置流程没有设备、入口或启动参数选择，也不编译、安装或启动应用。
+
+勾选 [**WindowsOS**](https://docs.flutter.dev/platform-integration/windows/setup) 后，应用缺少 `windows/` 时先在项目临时目录生成[**Flutter 桌面工程**](https://docs.flutter.dev/platform-integration/desktop)模板，校验后只移入 `windows/`。已有目录缺少 `CMakeLists.txt` 或出现并发创建时保留原目录并停止。工具链就绪后执行 `flutter precache --windows`。
 
 - 文件夹与真正脚本完整同名，整体复制时保留上级功能目录的资源与模块；本内部脚本包不等于脱离功能目录后的独立软件。
 - 当前项目最低系统目标为 Windows 10 64 位（x64）；解释器、宿主与 SDK 依赖继续服从脚本原有要求，跨端运行结果另行验证。VBS 使用系统 WScript，CMD 使用系统命令解释器，PowerShell 入口延续原宿主和版本约束。

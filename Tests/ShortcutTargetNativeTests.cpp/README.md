@@ -17,6 +17,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [ShortcutTargetNativeTests.cpp](./ShortcutTargetNativeTests.cpp)直接调用[生产解析器](../../Infrastructure/ShortcutTarget.h)。可移植夹具覆盖普通文件和目录、大小写、多跳、自指、循环、失效以及跳数上限。原生夹具使用 [**Windows Shell Link**](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-ishelllinkw) 在系统临时目录创建文件、文件夹及 `.lnk`，验证中文和特殊字符路径、文件夹名以 `.lnk` 结尾、两跳链、循环、损坏、目标缺失及虚拟 Shell 目标。测试会核对解析前后的文件和快捷方式内容。
 
 ## 一、<span id="shortcut-tests">运行回归</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
