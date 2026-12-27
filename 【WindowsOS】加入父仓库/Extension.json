@@ -1,0 +1,13 @@
+{
+  "Id": "git-add-to-parent",
+  "Name": "JobsGitParent",
+  "Label": "🪆 加入父仓库",
+  "Description": "将当前仓库登记为最近父仓库的子模块。没有父仓库时默认不创建。",
+  "DirectoryOnly": true,
+  "Console": true,
+  "InfrastructureOverrides": [
+    "PackageInstaller.psm1",
+    "Invoke.ps1",
+    "SelectionPanel.psm1"
+  ]
+}

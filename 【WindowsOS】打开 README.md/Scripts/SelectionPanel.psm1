@@ -224,6 +224,8 @@ $panelTextData = @'
   "创建公开仓库和本地首次提交，确认后推送。": ["建立公開儲存庫並在本機首次提交，確認後推送。", "Create a public repository and the first local commit. Confirm to push."],
   "🧰 配置 Git 过滤器": ["🧰 設定 Git 篩選器", "🧰 Configure Git filters"],
   "预置或启用 Markdown 目录与有效行数过滤器，不自动提交。": ["預先設定或啟用 Markdown 目錄與有效行數篩選器，不自動提交。", "Prepare or enable Markdown table of contents and line count filters without committing."],
+  "🪆 加入父仓库": ["🪆 加入父儲存庫", "🪆 Add to parent repository"],
+  "将当前仓库登记为最近父仓库的子模块。没有父仓库时默认不创建。": ["將目前儲存庫登記為最近父儲存庫的子模組。沒有父儲存庫時預設不建立。", "Register this repository as a submodule of the nearest parent. Creating a missing parent defaults to No."],
   "⏫ 仅push": ["⏫ 僅push", "⏫ Push only"],
   "选择 origin 的分支，推送同名本地分支并设置上游。": ["選擇 origin 的分支，推送同名本機分支並設定上游。", "Choose a branch on origin, push the local branch of the same name and set its upstream."],
   "📖 打开 README.md": ["📖 開啟 README.md", "📖 Open README.md"],
@@ -1271,6 +1273,8 @@ $panelExtendedJson = @'
     "Create a public repository and the first local commit. Confirm to push.": "སྤྱི་པའི་མཛོད་དང་རང་སའི་འབུལ་བ་དང་པོ་བཟོ། གཏན་འཁེལ་བྱས་རྗེས་གཏོང་།",
     "🧰 Configure Git filters": "🧰 Git འཚག་ཆས་སྒྲིག་པ།",
     "Prepare or enable Markdown table of contents and line count filters without committing.": "Markdown དཀར་ཆག་དང་ཕྲེང་གྲངས་འཚག་ཆས་སྒྲིག་པ། རང་འགུལ་གྱིས་འབུལ་མི་བྱེད།",
+    "🪆 Add to parent repository": "🪆 མཛོད་ཆེ་བར་སྣོན།",
+    "Register this repository as a submodule of the nearest parent. Creating a missing parent defaults to No.": "མཛོད་འདི་ཉེ་ཤོས་ཀྱི་མཛོད་ཆེ་བའི་ནང་དུ་ཡན་ལག་ཏུ་ཐོ་འགོད། སྔོན་སྒྲིག་གིས་མཛོད་ཆེ་བ་གསར་མི་བཟོ།",
     "⏫ Push only": "⏫ ཡར་གཏོང་ཁོ་ན།",
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "origin གྱི་ཡན་ལག་འདེམས། མིང་གཅིག་པའི་རང་སའི་ཡན་ལག་གཏོང་ཞིང་ཡར་རྒྱུན་སྒྲིག",
     "📖 Open README.md": "📖 README.md ཁ་ཕྱེ།",
@@ -1746,6 +1750,8 @@ $panelExtendedJson = @'
     "Create a public repository and the first local commit. Confirm to push.": "公開リポジトリを作成してローカルで初回コミットし、確認後にプッシュします。",
     "🧰 Configure Git filters": "🧰 Git フィルターを設定",
     "Prepare or enable Markdown table of contents and line count filters without committing.": "Markdown の目次と有効行数のフィルターを準備または有効化します。自動コミットはしません。",
+    "🪆 Add to parent repository": "🪆 親リポジトリに追加",
+    "Register this repository as a submodule of the nearest parent. Creating a missing parent defaults to No.": "このリポジトリを直近の親リポジトリにサブモジュールとして登録します。親がない場合、既定では作成しません。",
     "⏫ Push only": "⏫ プッシュのみ",
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "origin のブランチを選び、同名のローカルブランチをプッシュして上流を設定します。",
     "📖 Open README.md": "📖 README.md を開く",
@@ -2221,6 +2227,8 @@ $panelExtendedJson = @'
     "Create a public repository and the first local commit. Confirm to push.": "Créer un dépôt public et le premier commit local, puis pousser après confirmation.",
     "🧰 Configure Git filters": "🧰 Configurer les filtres Git",
     "Prepare or enable Markdown table of contents and line count filters without committing.": "Préparer ou activer les filtres de sommaire et de comptage des lignes Markdown sans créer de commit.",
+    "🪆 Add to parent repository": "🪆 Ajouter au dépôt parent",
+    "Register this repository as a submodule of the nearest parent. Creating a missing parent defaults to No.": "Enregistrer ce dépôt comme sous-module du dépôt parent le plus proche. Par défaut, aucun dépôt parent ne sera créé.",
     "⏫ Push only": "⏫ Pousser uniquement",
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Choisir une branche sur origin, pousser la branche locale du même nom et définir son suivi.",
     "📖 Open README.md": "📖 Ouvrir README.md",
@@ -2696,6 +2704,8 @@ $panelExtendedJson = @'
     "Create a public repository and the first local commit. Confirm to push.": "Crea un repositorio público y el primer commit local. Confirma para subirlo.",
     "🧰 Configure Git filters": "🧰 Configurar filtros de Git",
     "Prepare or enable Markdown table of contents and line count filters without committing.": "Preparar o activar filtros de índice y recuento de líneas de Markdown sin crear commits.",
+    "🪆 Add to parent repository": "🪆 Añadir al repositorio padre",
+    "Register this repository as a submodule of the nearest parent. Creating a missing parent defaults to No.": "Registrar este repositorio como submódulo del repositorio padre más cercano. Por defecto no se crea un repositorio padre.",
     "⏫ Push only": "⏫ Solo enviar",
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Elige una rama de origin, sube la rama local del mismo nombre y establece el seguimiento.",
     "📖 Open README.md": "📖 Abrir README.md",
@@ -3171,6 +3181,8 @@ $panelExtendedJson = @'
     "Create a public repository and the first local commit. Confirm to push.": "Öffentliches Repository und ersten lokalen Commit erstellen und nach Bestätigung pushen.",
     "🧰 Configure Git filters": "🧰 Git-Filter konfigurieren",
     "Prepare or enable Markdown table of contents and line count filters without committing.": "Filter für Markdown-Inhaltsverzeichnisse und Zeilenzahlen vorbereiten oder aktivieren, ohne einen Commit zu erstellen.",
+    "🪆 Add to parent repository": "🪆 Zum übergeordneten Repository hinzufügen",
+    "Register this repository as a submodule of the nearest parent. Creating a missing parent defaults to No.": "Dieses Repository als Submodul im nächsthöheren Repository registrieren. Standardmäßig wird kein neues Repository erstellt.",
     "⏫ Push only": "⏫ Nur pushen",
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Branch auf origin auswählen, den gleichnamigen lokalen Branch pushen und den Upstream festlegen.",
     "📖 Open README.md": "📖 README.md öffnen",
@@ -3646,6 +3658,8 @@ $panelExtendedJson = @'
     "Create a public repository and the first local commit. Confirm to push.": "Создать публичный репозиторий и первый локальный коммит, затем отправить после подтверждения.",
     "🧰 Configure Git filters": "🧰 Настроить фильтры Git",
     "Prepare or enable Markdown table of contents and line count filters without committing.": "Подготовить или включить фильтры оглавления и подсчёта строк Markdown без создания коммита.",
+    "🪆 Add to parent repository": "🪆 Добавить в родительский репозиторий",
+    "Register this repository as a submodule of the nearest parent. Creating a missing parent defaults to No.": "Зарегистрировать этот репозиторий как подмодуль ближайшего родительского репозитория. По умолчанию родительский репозиторий не создаётся.",
     "⏫ Push only": "⏫ Только отправить",
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Выберите ветку на origin, отправьте одноимённую локальную ветку и настройте отслеживание.",
     "📖 Open README.md": "📖 Открыть README.md",
@@ -4121,6 +4135,8 @@ $panelExtendedJson = @'
     "Create a public repository and the first local commit. Confirm to push.": "공개 저장소와 첫 로컬 커밋을 만들고 확인 후 푸시합니다.",
     "🧰 Configure Git filters": "🧰 Git 필터 설정",
     "Prepare or enable Markdown table of contents and line count filters without committing.": "커밋하지 않고 Markdown 목차 및 유효 줄 수 필터를 준비하거나 활성화합니다.",
+    "🪆 Add to parent repository": "🪆 상위 저장소에 추가",
+    "Register this repository as a submodule of the nearest parent. Creating a missing parent defaults to No.": "이 저장소를 가장 가까운 상위 저장소의 하위 모듈로 등록합니다. 기본적으로 상위 저장소를 새로 만들지 않습니다.",
     "⏫ Push only": "⏫ 푸시만",
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "origin에서 브랜치를 선택하고 같은 이름의 로컬 브랜치를 푸시한 다음 업스트림을 설정합니다.",
     "📖 Open README.md": "📖 README.md 열기",
@@ -6670,7 +6686,7 @@ $script:FeatureIconKinds = @{
     'command-shortcut-create'='Shortcut'; 'git-init'='Branch'; 'github-create'='Repository'
     'github-init-push'='Publish'; 'git-empty-commit-push'='Publish'; 'git-filter'='Filter'
     'git-add'='Add'; 'git-add-commit'='Edit'; 'git-add-commit-push'='Publish'
-    'git-proxy-configure'='Network'; 'git-rollback'='Undo'; 'git-push'='Up'; 'git-pull-latest'='Down'
+    'git-proxy-configure'='Network'; 'git-rollback'='Undo'; 'git-push'='Up'; 'git-add-to-parent'='Layers'; 'git-pull-latest'='Down'
     'open-git-remote'='Globe'; 'copy-git-remote'='Link'; 'copy-path'='Copy'; 'open-terminal'='Console'
     'open-visual-studio'='Code'; 'open-deveco'='Code'; 'open-vscode'='Edit'; 'open-android-studio'='Compass'
     'open-readme'='Book'; 'file-content-viewer'='File'; 'file-visibility'='Hide'; 'hidden-files-toggle'='Eye'
@@ -7027,7 +7043,7 @@ function Get-JobsOrderedPanelChecks {
     $defaults = @(
         'command-shortcut-create','git-init','github-create','github-init-push','git-filter','android-simulator-create','harmony-simulator-create'
         'open-readme','open-visual-studio','open-android-studio','open-vscode','open-terminal','file-content-viewer','open-git-remote'
-        'copy-path','copy-git-remote','git-pull-latest','git-add','git-add-commit','git-add-commit-push','git-empty-commit-push','git-push','git-rollback','git-proxy-configure'
+        'copy-path','copy-git-remote','git-pull-latest','git-add','git-add-commit','git-add-commit-push','git-empty-commit-push','git-push','git-add-to-parent','git-rollback','git-proxy-configure'
         'file-visibility','hidden-files-toggle','file-hash','mermaid-export','run-authorize','run-authorization-revoke','file-volumes'
         'environment-update','codegraph-bootstrap','android-simulator-repair','harmony-simulator-repair','disk-space-info','clean-build-artifacts','permanent-delete'
         'flutter-run','flutter-project-setup','flutter-package','flutter-package-android','flutter-build-harmony','flutter-codegen','flutter-clean-build-artifacts','flutter-maintenance'

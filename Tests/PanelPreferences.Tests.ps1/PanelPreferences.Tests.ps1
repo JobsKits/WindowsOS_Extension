@@ -354,7 +354,12 @@ try {
     $packages = @(Get-JobsFeaturePackages -Root $root)
     $features = @(Get-JobsSelectableFeatures -Packages $packages)
     # 以可勾选的叶子项为准。新增项自动纳入，漏载整包不能缩减检查范围。
-    Assert-Panel ($features.Count -ge 197) ("安装项不应少于 197，实际 " + $features.Count)
+    Assert-Panel ($features.Count -ge 198) ("安装项不应少于 198，实际 " + $features.Count)
+    $gitOrder = & $module {
+        $checks = 'git-rollback','git-push','git-add-to-parent' | ForEach-Object { [pscustomobject]@{ Tag = $_ } }
+        @(Get-JobsOrderedPanelChecks -Checks $checks -Prefix '' -Saved @()).Tag -join ','
+    }
+    Assert-Panel ($gitOrder -ceq 'git-push,git-add-to-parent,git-rollback') '加入父仓库默认位于仅push和提交回退之间'
     $iconKinds = @{}
     foreach ($feature in $features) {
         $id = [string]$feature.Id
@@ -567,6 +572,9 @@ try {
     $ghCreate = Join-Path $root '【WindowsOS】仅创建GitHub远程仓库/Scripts/SelectionPanel.psm1'
     $ghSync = Join-Path $root '【WindowsOS】创建GitHub仓库并同步/Scripts/SelectionPanel.psm1'
     $gitFilter = Join-Path $root '【WindowsOS】配置 Git 过滤器/Scripts/SelectionPanel.psm1'
+    $gitOperations = @('加入父仓库','仅add','add+commit','add+commit+push','commit+push') | ForEach-Object {
+        Join-Path $root ('【WindowsOS】' + $_ + '/Scripts/SelectionPanel.psm1')
+    }
     $gitPush = Join-Path $root '【WindowsOS】仅push/Scripts/SelectionPanel.psm1'
     $readme = Join-Path $root '【WindowsOS】打开 README.md/Scripts/SelectionPanel.psm1'
     $mermaid = Join-Path $root '【WindowsOS】导出 Mermaid 图/Scripts/SelectionPanel.psm1'
@@ -574,7 +582,7 @@ try {
     # 同字节的面板只解析一次，避免小内存虚拟机在创建 WinForms 控件时耗尽内存。
     $syntax = @{}
     foreach ($copy in $copies) {
-        $source = if ($copy -in @($languageTools, $frontend, $mermaid, $readme, $gitInit, $ghCreate, $ghSync, $gitFilter, $gitPush)) { $main } else { $common }
+        $source = if ($copy -in $gitOperations -or $copy -in @($languageTools, $frontend, $mermaid, $readme, $gitInit, $ghCreate, $ghSync, $gitFilter, $gitPush)) { $main } else { $common }
         $hash = (Get-FileHash -LiteralPath $copy).Hash
         Assert-Panel ($hash -ceq (Get-FileHash -LiteralPath $source).Hash) '面板副本与对应的面板源码同字节'
         $bytes = [IO.File]::ReadAllBytes($copy)

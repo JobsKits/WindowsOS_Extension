@@ -422,6 +422,14 @@
 "/\343\200\220WindowsOS\343\200\221\345\210\233\345\273\272GitHub\344\273\223\345\272\223\345\271\266\345\220\214\346\255\245/Scripts/Manage.ps1/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\345\210\233\345\273\272GitHub\344\273\223\345\272\223\345\271\266\345\220\214\346\255\245/Scripts/ManagementWorker.ps1/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\345\210\233\345\273\272GitHub\344\273\223\345\272\223\345\271\266\345\220\214\346\255\245/Scripts/README.md" filter=jobs-markdown-toc
+"/Tests/GitParent.Tests.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Manage.vbs/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/Build.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/Invoke.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/Manage.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/ManagementWorker.ps1/README.md" filter=jobs-markdown-toc
+"/\343\200\220WindowsOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/README.md" filter=jobs-markdown-toc
 "/Tests/GitPusher.Tests.ps1/README.md" filter=jobs-markdown-toc
 "/Tests/GitPusherMenuTests.cpp/README.md" filter=jobs-markdown-toc
 "/\343\200\220WindowsOS\343\200\221\344\273\205push/Manage.vbs/README.md" filter=jobs-markdown-toc

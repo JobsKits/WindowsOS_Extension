@@ -346,6 +346,7 @@ foreach ($package in $packages) {
                   ($package.Id -ceq 'git-add-commit' -and $package.Name -ceq 'JobsGitAddCommitter') -or
                   ($package.Id -ceq 'git-add-commit-push' -and $package.Name -ceq 'JobsGitAddCommitPusher') -or
                   ($package.Id -ceq 'git-empty-commit-push' -and $package.Name -ceq 'JobsGitEmptyCommitPusher') -or
+                  ($package.Id -ceq 'git-add-to-parent' -and $package.Name -ceq 'JobsGitParent') -or
                   ($package.Id -ceq 'git-push' -and $package.Name -ceq 'JobsGitPusher')) {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1') { throw '这些 Git 操作包只覆盖原生安装器、终端确认入口和面板词库。' }
         } elseif ($package.Id -ceq 'git-filter' -and $package.Name -ceq 'JobsGitFilter') {

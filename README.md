@@ -41,7 +41,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：582（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：586（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 **项目定位：** 面向 Windows 开发人员的独立右键功能包集合。
 
@@ -49,7 +49,7 @@
 
 ## 一、<span id="features">功能对照</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-为 [**Windows**](https://www.microsoft.com/windows) 开发人员提供资源管理器右键菜单，与同级 [`MacOS@Extension`](../MacOS@Extension/README.md) 对齐日常开发操作。一级目录使用 `【WindowsOS】` 加安装面板中文名，省略装饰图标，斜线写作 `／`。清单的 `Folder` 用于查找源码，`Name` 和 `Id` 保持安装身份。当前保留 **50 个功能源码目录**，含八个旧 Flutter 包及已退役的 Sourcetree 源码。根清单登记 **41 个现行安装包**，总面板提供 **197 个可选项**，其中 Flutter 55 项、大前端 52 项、编程语言 52 项（2026-12-22 按源码目录、[`Extensions.json`](./Extensions.json) 和 [Get-JobsSelectableFeatures](./管理面板/Scripts/Catalog.psm1) 实测）。现行包各自包含源码、安装、卸载和运行模块，可以只复制其中一个包使用。使用系统自带的 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) `5.1`，不需要管理员权限；Flutter 运行、打包、环境诊断、代码生成、Android / Harmony 模拟器、单文件运行权限 / 内容查看、新建Git本地仓并同步、仅创建GitHub远程仓库、创建GitHub仓库并同步、配置 Git 过滤器、仅add、add+commit、add+commit+push、commit+push、仅push、打开 README.md、文件分卷、脚本快捷入口、编程语言开发辅助工具、磁盘空间描述、隐藏文件及 Android Studio / VSCode 菜单安装时需要现有 MSVC / Windows SDK 编译原生桥接，其它包直接部署脚本。
+为 [**Windows**](https://www.microsoft.com/windows) 开发人员提供资源管理器右键菜单，与同级 [`MacOS@Extension`](../MacOS@Extension/README.md) 对齐日常开发操作。一级目录使用 `【WindowsOS】` 加安装面板中文名，省略装饰图标，斜线写作 `／`。清单的 `Folder` 用于查找源码，`Name` 和 `Id` 保持安装身份。当前保留 **51 个功能源码目录**，含八个旧 Flutter 包及已退役的 Sourcetree 源码。根清单登记 **42 个现行安装包**，总面板提供 **198 个可选项**，其中 Flutter 55 项、大前端 52 项、编程语言 52 项（2026-12-24 按源码目录、[`Extensions.json`](./Extensions.json) 和 [Get-JobsSelectableFeatures](./管理面板/Scripts/Catalog.psm1) 实测）。现行包各自包含源码、安装、卸载和运行模块，可以只复制其中一个包使用。使用系统自带的 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) `5.1`，不需要管理员权限；Flutter 运行、打包、环境诊断、代码生成、Android / Harmony 模拟器、单文件运行权限 / 内容查看、新建Git本地仓并同步、仅创建GitHub远程仓库、创建GitHub仓库并同步、配置 Git 过滤器、仅add、add+commit、add+commit+push、commit+push、仅push、打开 README.md、文件分卷、脚本快捷入口、编程语言开发辅助工具、磁盘空间描述、隐藏文件及 Android Studio / VSCode 菜单安装时需要现有 MSVC / Windows SDK 编译原生桥接，其它包直接部署脚本。
 
 
 
@@ -97,6 +97,7 @@
 | [【WindowsOS】创建GitHub仓库并同步](./【WindowsOS】创建GitHub仓库并同步/README.md) | 🚀 创建GitHub仓库并同步。使用新仓库返回的克隆地址，无需手填远端。可跳过推送，保留仓库、提交和 `origin`。 |
 | [【WindowsOS】配置 Git 过滤器](<./【WindowsOS】配置 Git 过滤器/README.md>) | 🧰 配置 Git 过滤器。[独立包](./Dist/JobsGitFilter-Windows.zip)解压后双击 `Manage.cmd`，安装菜单不会改动仓库。 |
 | [【WindowsOS】仅push](<./【WindowsOS】仅push/README.md>) | 🌿 Git操作 → ⏫ 仅push。只接受有有效本层 `.git` 的工作树根，目标分支无对应本地分支时停止。 |
+| [【WindowsOS】加入父仓库](./【WindowsOS】加入父仓库/README.md) | 🌿 Git操作 → 🪆 加入父仓库。仅工作树根可用。将当前仓库登记为最近父仓库的子模块，找不到父仓时询问是否初始化直属上级，默认否。 |
 | [【WindowsOS】仅add](./【WindowsOS】仅add/README.md) | 🌿 Git操作 → ➕ 仅add。只暂存新增、修改和删除，不提交、不推送。 |
 | [【WindowsOS】add+commit](./【WindowsOS】add+commit/README.md) | 🌿 Git操作 → 📝 add+commit。暂存后询问提交说明，完成本地提交后停止。 |
 | [【WindowsOS】add+commit+push](./【WindowsOS】add+commit+push/README.md) | 🌿 Git操作 → 🚀 add+commit+push。暂存整个工作树，询问说明并提交，确认后推送当前分支。 |
@@ -107,11 +108,11 @@
 | [【WindowsOS】更新开发环境（update）](./【WindowsOS】更新开发环境（update）/README.md) | 仅桌面背景。安装菜单不触发工具更新，点击后在可见终端运行。 |
 | [【WindowsOS】配置 Git 动态代理](<./【WindowsOS】配置 Git 动态代理/README.md>) | 配置 Git 动态代理；仅系统桌面空白显示，终端进入安装 / C 检查 / R 恢复；系统静态代理可达优先、不可用再直连，原生 Git 业务最多一次。 |
 
-macOS 原版的 [**Xcode**](https://developer.apple.com/xcode/) 项目入口由 Visual Studio 项目入口承接；[**CocoaPods**](https://cocoapods.org/) 的安装 / 升级入口属于 macOS 工具链，Windows 版不提供。Windows 当前提供 41 个现行安装单元，macOS 侧的当前功能见同级说明。
+macOS 原版的 [**Xcode**](https://developer.apple.com/xcode/) 项目入口由 Visual Studio 项目入口承接；[**CocoaPods**](https://cocoapods.org/) 的安装 / 升级入口属于 macOS 工具链，Windows 版不提供。Windows 当前提供 42 个现行安装单元，macOS 侧的当前功能见同级说明。
 
 IDE 打开规则以各包 README 和源码为准：Android Studio 仅原生 Android / 有效 Flutter（官方 / OpenHarmony）根目录；VSCode 对非空且非 iOS 工程的普通目录可见，Flutter 根中含 `ios/` 仍允许，纯 macOS Xcode / Swift Package 不据此排除。两项均排除文件、多选、包及链接，忽略仅含 `.DS_Store` / `Thumbs.db` / `desktop.ini` 的空壳目录，其余隐藏项算内容；只查当前层及 workspace 明确引用（含正规化的 `..`），不递归猜父子工程。iOS 元数据不可读、超过读取边界或引用无法解析时，VSCode 按未知状态隐藏。Windows 不提供 Xcode 菜单，Visual Studio 保持原有工程选择范围。
 
-每项功能拥有独立源码包、运行目录、菜单注册、配置、日志及卸载入口；包内运行代码不引用总目录或其他包。通用基础代码在维护时同步到各包，安装后不需要共享运行模块。三项建仓入口只在本层缺少 `.git` 的文件夹主菜单显示，已有仓库的「仅add、add+commit、add+commit+push、commit+push」与「仅push」「Git 提交回退」共用「🌿 Git操作」分组，安装和卸载不会提交代码。[推送进度](<./【WindowsOS】仅push/README.md#push-progress>)区分已检查文件、对象写入和远端确认，显示 Git 报告的累计量和速率。Git 提交回退包使用共享父菜单的原生动态 Git 子菜单。其中普通非 Git 目录、链接、裸仓、元数据内部和畸形内层 .git 隐藏，执行时再次用 Git 校验。Flutter 运行、打包、体检和代码生成包使用原生 `IContextMenu`，在菜单构建时精确识别项目，无效目录不插入菜单。四个独立模拟器包各自控制桌面和项目两处入口。安装或更新所需的模拟器包后，单选本机项目根目录，在与开发辅助工具同级的主菜单操作。菜单与点击时都按原生工程和 Flutter 的标记检查，普通目录、目录背景、文件、多选、链接和网络路径不显示。点击沿用桌面流程，不在所选工程中执行命令。鸿蒙新建入口保留原生 x64 限制。单文件内容查看包仅对一个普通文件显示，后台复核并在可见终端按大小 / 编码确认后固定块只读输出；目录、多选和链接隐藏。两个独立的单文件权限 handler 在每次打开菜单时检查当前用户 ExecuteFile。有权限时显示“➖ 移除执行权限”，无权限时显示“➕ 添加执行权限”。无法可靠读取权限时隐藏对应动作，点击时再次检查。隐藏文件包仅在系统桌面空白显示动态下一动作，查询不写设置、点击后只按该标题固定的目标设置当前用户 `Advanced\Hidden` 并通知刷新；Android Studio / VSCode 两包使用原生动态非空 / 工程门禁，点击及后台再校验，旧静态入口精确清退；其余包沿用静态菜单，点击后再校验并给出具体错误，非法目标不会运行依赖或提交命令。除所选项目隐藏／显示与永久删除明确支持多选外，其它普通菜单按单选设计，多选批量操作不在支持范围内。
+每项功能拥有独立源码包、运行目录、菜单注册、配置、日志及卸载入口；包内运行代码不引用总目录或其他包。通用基础代码在维护时同步到各包，安装后不需要共享运行模块。三项建仓入口只在本层缺少 `.git` 的文件夹主菜单显示，已有仓库的「仅add、add+commit、add+commit+push、commit+push」与「仅push」「加入父仓库」「Git 提交回退」共用「🌿 Git操作」分组，安装和卸载不会提交代码。[推送进度](<./【WindowsOS】仅push/README.md#push-progress>)区分已检查文件、对象写入和远端确认，显示 Git 报告的累计量和速率。Git 提交回退包使用共享父菜单的原生动态 Git 子菜单。其中普通非 Git 目录、链接、裸仓、元数据内部和畸形内层 .git 隐藏，执行时再次用 Git 校验。Flutter 运行、打包、体检和代码生成包使用原生 `IContextMenu`，在菜单构建时精确识别项目，无效目录不插入菜单。四个独立模拟器包各自控制桌面和项目两处入口。安装或更新所需的模拟器包后，单选本机项目根目录，在与开发辅助工具同级的主菜单操作。菜单与点击时都按原生工程和 Flutter 的标记检查，普通目录、目录背景、文件、多选、链接和网络路径不显示。点击沿用桌面流程，不在所选工程中执行命令。鸿蒙新建入口保留原生 x64 限制。单文件内容查看包仅对一个普通文件显示，后台复核并在可见终端按大小 / 编码确认后固定块只读输出；目录、多选和链接隐藏。两个独立的单文件权限 handler 在每次打开菜单时检查当前用户 ExecuteFile。有权限时显示“➖ 移除执行权限”，无权限时显示“➕ 添加执行权限”。无法可靠读取权限时隐藏对应动作，点击时再次检查。隐藏文件包仅在系统桌面空白显示动态下一动作，查询不写设置、点击后只按该标题固定的目标设置当前用户 `Advanced\Hidden` 并通知刷新；Android Studio / VSCode 两包使用原生动态非空 / 工程门禁，点击及后台再校验，旧静态入口精确清退；其余包沿用静态菜单，点击后再校验并给出具体错误，非法目标不会运行依赖或提交命令。除所选项目隐藏／显示与永久删除明确支持多选外，其它普通菜单按单选设计，多选批量操作不在支持范围内。
 
 ### 1.1、<span id="开发与文件工具">开发与文件工具</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -151,7 +152,7 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 旧系统运行时依据：[微软 WMF 适用系统表](https://learn.microsoft.com/powershell/scripting/windows-powershell/wmf/setup/install-configure?view=powershell-5.1)及 [WMF 5.1 下载与 .NET 前提](https://www.microsoft.com/en-us/download/details.aspx?id=54616)。能安装该运行时只说明具备部分入口前提，不证明本仓应用兼容。
 
 - **基础静态菜单：** 路径 / Git / Visual Studio / 终端等普通包直接部署脚本，无须 MSVC；菜单动作仍要求各自可用的 Git、IDE、浏览器或剪贴板。
-- **原生菜单：** 现行 JobsFlutterTools、新建Git本地仓并同步、仅创建GitHub远程仓库、创建GitHub仓库并同步、配置 Git 过滤器、仅add、add+commit、add+commit+push、commit+push、仅push、Git 提交回退、Android / Harmony 模拟器、单文件权限、隐藏文件、Android Studio / VSCode 包安装需要已有 Visual Studio / Build Tools 的“使用 C++ 的桌面开发”、MSVC、Windows SDK 和与 Explorer 一致的架构工具；Flutter 后台运行另需系统 .NET Framework 的 `csc.exe`。缺少时在注册前停止，不会自动安装编译器。
+- **原生菜单：** 现行 JobsFlutterTools、新建Git本地仓并同步、仅创建GitHub远程仓库、创建GitHub仓库并同步、配置 Git 过滤器、仅add、add+commit、add+commit+push、commit+push、仅push、加入父仓库、Git 提交回退、Android / Harmony 模拟器、单文件权限、隐藏文件、Android Studio / VSCode 包安装需要已有 Visual Studio / Build Tools 的“使用 C++ 的桌面开发”、MSVC、Windows SDK 和与 Explorer 一致的架构工具；Flutter 后台运行另需系统 .NET Framework 的 `csc.exe`。缺少时在注册前停止，不会自动安装编译器。
 - **CPU 架构：** 原生构建有 x64 / ARM64 / x86 分支，但尚无完整实机兼容保证；纯 32 位 Windows 的 `ProgramFiles(x86)` 工具定位存在风险。部分业务（如 CodeGraph）仅提供 x64 / ARM64，Android / Harmony 本地模拟器仅面向 AMD64（x64），不得用 x86 分支或 ARM64 虚拟机菜单通过推定全功能可用。
 - **虚拟机与物理机：** 虚拟机适合验证菜单安装 / 卸载、显示条件、参数传递及实际 EXE / 工具启动；Android Emulator 的加速、AVD 启动与扩容需在符合官方要求的 AMD64 物理机单独验收，虚拟机 / 嵌套虚拟化不作为支持结论。Harmony 本地模拟器官方不支持虚拟机、Windows ARM 或 32 位宿主，须使用符合要求的 AMD64 Windows 10 / 11 物理机。见 [Android 环境要求](https://developer.android.com/studio/install#windows)、[Android 加速要求](https://developer.android.com/studio/run/emulator-acceleration)与 [Harmony 环境要求](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-emulator-requirements)。
 - **外部工具与最低 build：** Flutter / Dart / FVM、Node / WinGet、Java、Android Studio、DevEco 等各版本可能提高系统、build 或 CPU 下限。本仓尚未锁定全套依赖和原生编译工具版本，也未统一强制最低 Windows build；应记录目标系统 build、CPU、工具版本及测试结果，按更高要求判断具体功能。
@@ -173,6 +174,7 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 | 单选文件夹 → [🚀 创建GitHub仓库并同步](./【WindowsOS】创建GitHub仓库并同步/README.md) | 仅本层没有 `.git` 时显示。仓库名直接回车采用所选文件夹名，也可手填。创建 GitHub 公开空仓（public），再初始化本地仓库并配置 `origin`。首次提交与分支默认 `first commit` 和 `main`，确认后推送。 |
 | 单选文件夹 → [🧰 配置 Git 过滤器](<./【WindowsOS】配置 Git 过滤器/README.md>) | 需要 Git 和 Node.js。在普通文件夹预置文件，在工作树根启用本仓过滤器。已有配置时输入大写 `YES` 可升级已识别的旧版工具，回车取消。遇到未知工具时保留原件并停止。整文件暂存生成折叠目录，检出还原 `[toc]`，同步前言有效行数。菜单本身不建仓、不暂存。两个本地建仓入口会在首次暂存前按需配置，并在提交前校验索引。 |
 | 单选工作树根目录 → 🌿 Git操作 → [⏫ 仅push](<./【WindowsOS】仅push/README.md>) | 实时查询 `origin`。有分支时用 fzf 单选，成功查到零条时输入分支名，回车默认 `main`。只推送同名本地分支并设上游。 |
+| 单选工作树根目录 → 🌿 Git操作 → [🪆 加入父仓库](./【WindowsOS】加入父仓库/README.md#use) | 已有父仓时空回车确认。无父仓时仅输入 `y`、`yes` 或「是」才初始化直属上级并加入。只暂存 `.gitmodules` 和子仓当前提交指针，不联网、提交或推送。 |
 | 首次提交范围（两项本地建仓入口） | 暂存普通文件、`.gitignore` 和 `.github/`，另按需加入四份过滤器文件。排除其他顶层隐藏项与 Git 忽略项，工作区和首次提交使用同一份过滤器清单。 |
 | 失败后重试 | 推送失败后直接回车重试推送，可多次重试。每次核对原仓库、地址、分支与提交，不重复建仓或提交。「仅push」查不到远端时也可直接回车重试查询。输入任意字符再回车、输入结束或 `Ctrl+C` 都会停止。 |
 | <span id="git-open-after-push">推送后打开远端</span> | 推送成功且能确定唯一仓库网页时，终端询问是否打开远端。空回车用默认浏览器打开，回答后无需再按回车关闭窗口。输入任意字符（含空格）再回车、取消或输入结束均不打开。推送失败或跳过推送时不询问。本地路径、`file://` 或多个推送目标等无法安全确定网页的情况会提示并跳过。 |
@@ -213,6 +215,8 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 
 **日常 Git 操作**　[下载 Windows 六项安装包](./Dist/JobsGitOperations-Windows.zip)，解压后双击所需目录中的 `Manage.cmd`。可分别安装或更新「仅add」「add+commit」「add+commit+push」「commit+push」「打开 Git 远程地址」「复制 Git 远程地址」。
 
+**加入父仓库**　[下载 Windows 单项安装包](./Dist/JobsGitParent-Windows.zip)，解压后运行 [Manage.cmd](./【WindowsOS】加入父仓库/Manage.cmd)。安装时编译本项原生菜单，使用时按[子模块登记步骤](./【WindowsOS】加入父仓库/README.md#use)确认父子仓路径。
+
 **双端管理面板**　点击截图查看原图。Git 操作可在各自面板逐项勾选，安装与更新不会替你提交或推送。
 
 | 操作 | **macOS · Finder** | **Windows · 资源管理器** |
@@ -222,7 +226,7 @@ Flutter 新增“🔐 提取Flutter项目工程私库依赖”和“📥 导入F
 
 [原生窗口截图测试](./Tests/PanelPreferences.Tests.ps1/README.md)可在临时预览里记录勾选、编辑和窄窗三种状态。默认启动不截图。
 
-系统前提：以 Windows 10 / 11 图形桌面为目标，要求 Windows PowerShell `5.1` Desktop 与系统 .NET；具体系统、架构和 build 的支持边界见 [Windows 版本矩阵](#windows-compatibility)，未完成完整实机兼容验收。各功能只在执行时检查自己的 Git、IDE 或 SDK 依赖；安装菜单本身不下载软件。Flutter 运行 / 打包 / 环境诊断 / 代码生成、新建Git本地仓并同步、仅创建GitHub远程仓库、创建GitHub仓库并同步、配置 Git 过滤器、仅add、add+commit、add+commit+push、commit+push、仅push、Git 提交回退包及 Android / Harmony 模拟器、单文件权限和隐藏文件包额外要求现有 Visual Studio / Build Tools 的 C++ 桌面工作负载、MSVC 与 Windows SDK；缺失时在注册前停止，详见[独立说明](<./【WindowsOS】从终端运行 Flutter 项目/README.md#installation>)。企业执行策略、应用控制或杀毒策略可能阻止未签名脚本，须遵循设备管理策略处理。
+系统前提：以 Windows 10 / 11 图形桌面为目标，要求 Windows PowerShell `5.1` Desktop 与系统 .NET；具体系统、架构和 build 的支持边界见 [Windows 版本矩阵](#windows-compatibility)，未完成完整实机兼容验收。各功能只在执行时检查自己的 Git、IDE 或 SDK 依赖；安装菜单本身不下载软件。Flutter 运行 / 打包 / 环境诊断 / 代码生成、新建Git本地仓并同步、仅创建GitHub远程仓库、创建GitHub仓库并同步、配置 Git 过滤器、仅add、add+commit、add+commit+push、commit+push、仅push、加入父仓库、Git 提交回退包及 Android / Harmony 模拟器、单文件权限和隐藏文件包额外要求现有 Visual Studio / Build Tools 的 C++ 桌面工作负载、MSVC 与 Windows SDK；缺失时在注册前停止，详见[独立说明](<./【WindowsOS】从终端运行 Flutter 项目/README.md#installation>)。企业执行策略、应用控制或杀毒策略可能阻止未签名脚本，须遵循设备管理策略处理。
 
 ### <span id="install">[【Windows】🧩管理资源管理器扩展.cmd](./【Windows】🧩管理资源管理器扩展.cmd)</span>
 
@@ -358,6 +362,7 @@ WindowsOS@Extension/
 ├── 【WindowsOS】创建GitHub仓库并同步/   创建公开仓库并可选推送
 ├── 【WindowsOS】配置 Git 过滤器/       预置工具或启用本仓 Markdown 过滤器
 ├── 【WindowsOS】仅push/                查询 origin 分支并推送同名本地分支
+├── 【WindowsOS】加入父仓库/             注册子模块，缺少父仓库时默认不创建
 ├── 【WindowsOS】仅add/    只暂存新增、修改和删除，不提交、不推送
 ├── 【WindowsOS】add+commit/    暂存后询问提交说明，完成本地提交后停止
 ├── 【WindowsOS】add+commit+push/    暂存整个工作树，询问说明并提交，确认后推送当前分支
@@ -396,7 +401,7 @@ WindowsOS@Extension/
 
 安装状态按功能独立管理：优先读取对应包状态；缺少时才读取兼容总 `settings.json` 的 `Features`。重装或卸载只更新所选项，保留其它功能状态、运行目录和备份；`Enabled=false` 优先于兼容总配置。
 
-注册范围仅当前用户 `HKCU\Software\Classes`：普通包在 `*`、`Directory`、`Directory\Background`、`Drive` 的 `shell\Jobs.WindowsExtension.<功能ID>`；Git 提交回退、Android Studio / VSCode 及 Flutter 运行、打包、体检和代码生成包分别独立登记三个 `shellex\ContextMenuHandlers` 与本包 CLSID / 原生 `InprocServer32`；Android / Harmony 模拟器包各自在 `DesktopBackground` 和 `Directory` 注册同一原生 handler 和独立 CLSID。三项建仓入口、「仅push」和四项暂存及提交操作各自只登记 `Directory`、`lnkfile` 与本包 CLSID。隐藏文件包仅登记 `DesktopBackground` 和自己的 CLSID。不修改文件默认关联、不占用其他软件的菜单键、不写 `HKLM`。
+注册范围仅当前用户 `HKCU\Software\Classes`：普通包在 `*`、`Directory`、`Directory\Background`、`Drive` 的 `shell\Jobs.WindowsExtension.<功能ID>`；Git 提交回退、Android Studio / VSCode 及 Flutter 运行、打包、体检和代码生成包分别独立登记三个 `shellex\ContextMenuHandlers` 与本包 CLSID / 原生 `InprocServer32`；Android / Harmony 模拟器包各自在 `DesktopBackground` 和 `Directory` 注册同一原生 handler 和独立 CLSID。三项建仓入口、「仅push」「加入父仓库」和四项暂存及提交操作各自只登记 `Directory`、`lnkfile` 与本包 CLSID。隐藏文件包仅登记 `DesktopBackground` 和自己的 CLSID。不修改文件默认关联、不占用其他软件的菜单键、不写 `HKLM`。
 
 本目录与 `MacOS@Extension` 平行，作为独立 Git 子仓由 `JobsGenesis` 管理；登记功能包仍是本仓源码目录，未分别登记子模块。父仓登记、两平台地址和分支关系见[仓库关联](#repository-link)；子仓根部 `.git` 指向 `../../.git/modules/WindowsOS@Extension`，元数据继续由父仓实际 Git 目录下的 `modules/WindowsOS@Extension` 管理。
 
@@ -406,7 +411,7 @@ WindowsOS@Extension/
 
 - 默认只检查 `Infrastructure/` 中的 `Common.psm1`、`Invoke.ps1`、`Manage.ps1`、`PackageInstaller.psm1` 与登记包的副本是否一致，有差异时报告并失败，不写文件。
 - 原生 Flutter 运行 / 打包 / 体检 / 代码生成、Android / Harmony 模拟器、单文件权限 / 内容查看和 Android Studio / VSCode 包只覆盖 `PackageInstaller.psm1`；隐藏文件包另外覆盖 `Invoke.ps1` 以传递明确 Show / Hide，文件分卷包另外覆盖 `Invoke.ps1` 以接收精确多选清单；统一 Flutter 多叶包固定覆盖 `PackageInstaller.psm1,Invoke.ps1,Manage.ps1`。专用构建与 COM 事务按白名单独立维护，未覆盖模板按字节保持一致。
-- 五个 Git 新菜单各自保留原生安装器和面板。带推送的 `git-init`、`github-init-push` 和 `git-push` 另保留 [推送后只确认一次](#git-open-after-push)的 `Invoke.ps1`。
+- Git 分组的独立菜单各自保留原生安装器和面板。`git-add-to-parent` 另保留取消后直接关闭的终端入口。带推送的 `git-init`、`github-init-push` 和 `git-push` 另保留 [推送后只确认一次](#git-open-after-push)的 `Invoke.ps1`。
 - 显式传入 `-Write` 才同步未声明覆盖的模板到各包；不修改 `Action.psm1`、`Extension.json` 或包的业务配置。
 - 修改模板后先同步，再执行回归；CI 使用默认只检查模式，防止维护副本漂移。
 
@@ -560,7 +565,7 @@ powershell.exe `
 
 该回归用临时项目和假工具检查严格项目识别、同源 SDK / FVM、七类配置计划、取消、默认 / 显式冲突标志、子进程失败传播及只读 Check 入口。两个包还各自提供 `Scripts/Check.ps1 -Target`，只打印计划，不调用 SDK、获取依赖或写生成文件。
 
-`Tests/SelectionPanel.Tests.ps1/SelectionPanel.Tests.ps1` 另核对面板选择规则、普通屏 / 矮屏布局计算、空选门禁和安装 / 配置 / 卸载操作计划。面板按实际条目与工作区分组排布，当前 197 项可选功能对应 41 个安装包（2026-12-22 按清单与动作表核对）；选项超过可见区域时滚动内容，操作按钮始终固定，只有连固定操作区都无法容纳的工作区才停止。`Tests/FlutterFeatureSelection.Tests.ps1/FlutterFeatureSelection.Tests.ps1` 核对 36 个 Flutter 叶动作、旧状态兼容、精确替换、部分卸载及组内选择，`Tests/FlutterSelectionProbe.cpp` 检查原生白名单、指针版本、中文路径及空动作墓碑。回归通过不代替真实 WinForms 窗口、MSVC 构建与 Explorer 的验收。
+`Tests/SelectionPanel.Tests.ps1/SelectionPanel.Tests.ps1` 另核对面板选择规则、普通屏 / 矮屏布局计算、空选门禁和安装 / 配置 / 卸载操作计划。面板按实际条目与工作区分组排布，当前 198 项可选功能对应 42 个安装包（2026-12-24 按清单与动作表核对）；选项超过可见区域时滚动内容，操作按钮始终固定，只有连固定操作区都无法容纳的工作区才停止。`Tests/FlutterFeatureSelection.Tests.ps1/FlutterFeatureSelection.Tests.ps1` 核对 36 个 Flutter 叶动作、旧状态兼容、精确替换、部分卸载及组内选择，`Tests/FlutterSelectionProbe.cpp` 检查原生白名单、指针版本、中文路径及空动作墓碑。回归通过不代替真实 WinForms 窗口、MSVC 构建与 Explorer 的验收。
 
 交付已完成 macOS 逻辑检查及上述 Windows 原生隔离回归；**Explorer 中的菜单显示、真实功能包安装 / 卸载、剪贴板、IDE 与终端交互仍须在目标桌面验收**。管理 GUI 的隐藏后台、字符流日志和逐叶事务使用假安装模块隔离验证，见 `Tests/ManagementExecution.Tests.ps1/ManagementExecution.Tests.ps1`；完整日志终端的特殊字符路径、正文不求值、超长文件与不可读分支由 `Tests/ManagementLogTerminal.Tests.ps1/ManagementLogTerminal.Tests.ps1` 隔离检查；真实 WinForms 链接点击、新终端窗口、Windows PowerShell 5.1 与 WScript 无闪启动仍须 Windows 桌面验收。先用 `-Preview` 验证一至三列选项与底栏完整可见、悬停说明、全选 / 全不选、空选安装 / 卸载置灰且回车无效、配置全不选可保存，以及取消 / 关闭窗口。再依次验证首次组合安装、安装部分选择且保留其他已安装包、配置关闭功能、单独复制一包安装、卸载一包而保留其他包、目录空白处、磁盘根目录、中文特殊路径、依赖缺失提示及旧版逐项迁移。
 
@@ -651,12 +656,12 @@ node .jobs-markdown-toc/MarkdownToc.mjs uninstall
 | Windows / 页面组件（WinForms Form） | `3` | `0` | `0` | 2026-10-28：总面板 / 独立 Flutter 共用同款功能选择组件；其它独立包使用 `Show-PackageOperation` 操作组件，分卷包增加 `Show-JobsVolumeLimit` 上限组件，按源码组件去重；不同操作模式和随包副本不重复计数。 |
 | iOS / Android / Web | 不适用 | 不适用 | 不适用 | 本仓未交付这些平台应用；无 H5 / 跨端容器。消息框、文件选择、fzf、交互终端与外部 IDE 不计页面。 |
 
-`Extensions.json` 于 **2026-12-22** 复核的功能 `Id` 去重数为 `41`，对应 41 个现行安装包。磁盘另保留八个旧 Flutter 兼容源码目录及一个已退役的 Sourcetree 源码目录，共 50 个源码目录。这些包当前没有各自独立 Git 元数据或 `.gitmodules`，按本仓普通目录聚合。注册表 `shell` 菜单与 PowerShell 方法是本地入口，不作为 Web 路由或后端 RPC。
+`Extensions.json` 于 **2026-12-24** 复核的功能 `Id` 去重数为 `42`，对应 42 个现行安装包。磁盘另保留八个旧 Flutter 兼容源码目录及一个已退役的 Sourcetree 源码目录，共 51 个源码目录。这些包当前没有各自独立 Git 元数据或 `.gitmodules`，按本仓普通目录聚合。注册表 `shell` 菜单与 PowerShell 方法是本地入口，不作为 Web 路由或后端 RPC。
 
 | 后端统计项 | 结果与依据（2026-10-19） |
 | --- | --- |
 | 对外接口 HTTP / RPC / MQ | 均为 `0`；`Action.psm1` 为本地命令，没有对外服务监听；下载、Git 和包源请求仅为出站调用。 |
-| 服务模块 / 部署单元 | 后端服务 `0`；客户端部署单元 `41` 个（2026-12-22），按 `Extensions.json` 对应包独立 release / 安装器计数。 |
+| 服务模块 / 部署单元 | 后端服务 `0`；客户端部署单元 `42` 个（2026-12-24），按 `Extensions.json` 对应包独立 release / 安装器计数。 |
 | 核心业务表 | `0`；状态用 `settings.json`，备份用 CLIXML；目标代码地图数据库不归本仓所有。 |
 | 业务状态机 | 后端业务状态机 `0`；本地安装 / 启用 / 停用、Git 冲突恢复属于操作流程，不算服务业务对象。 |
 | 外部系统集成 | 未集成支付、短信、实名、ERP 等业务服务；条件工具集成列于依赖表，Git 目标服务随用户仓库变化，不固定远端数量。 |

@@ -1,7 +1,10 @@
 // GitPusherMenuTests.cpp | portable metadata gate tests
 // Created by Jobs on 2026年12月21日，星期一.
 #include "../../【WindowsOS】仅push/Scripts/GitPushTarget.h"
-// 两份独立包都携带元数据解析器，隔开测试命名空间以便同进程对比。
+// 各独立包都携带元数据解析器，隔开测试命名空间以便同进程对比。
+#define JobsGit JobsGitParentMetadata
+#include "../../【WindowsOS】加入父仓库/Scripts/GitParentTarget.h"
+#undef JobsGit
 #define JobsGit JobsGitOperationMetadata
 #include "../../【WindowsOS】仅add/Scripts/GitPushTarget.h"
 #undef JobsGit
@@ -37,7 +40,12 @@ static bool InsertMenuW(HMENU menu, UINT index, UINT flags, UINT_PTR value, cons
 }
 }
 
+#include "../../【WindowsOS】仅add/Scripts/GitPushMenu.h"
+#include "../../【WindowsOS】add+commit/Scripts/GitPushMenu.h"
+#include "../../【WindowsOS】add+commit+push/Scripts/GitPushMenu.h"
+#include "../../【WindowsOS】commit+push/Scripts/GitPushMenu.h"
 #include "../../【WindowsOS】仅push/Scripts/GitPushMenu.h"
+#include "../../【WindowsOS】加入父仓库/Scripts/GitParentMenu.h"
 
 static int CheckGitGroup() {
     using JobsGitPusher::InsertPush;
@@ -57,15 +65,30 @@ static int CheckGitGroup() {
     if (!InsertPush(&root, 0, 74, title) || root.rows.size() != 1 || group->rows.at(1).text != title ||
         group->rows.at(0).command != 80 || group->rows.at(2).command != 81)
         throw std::runtime_error("push directly follows pull");
-    const std::wstring entries[] = {L"➕ 仅add", L"📝 add+commit", L"🚀 add+commit+push", L"📤 commit+push", title};
-    std::vector<unsigned> order = {0,1,2,3,4};
-    int cases = 5;
+    using JobsGitParent::InsertParent;
+    const std::wstring parent = L"🪆 加入父仓库";
+    FakeMenu standalone;
+    if (!InsertParent(&standalone, 0, 10, parent) || standalone.rows.size() != 1 ||
+        standalone.rows[0].text != L"🌿 Git操作" || standalone.rows[0].group->rows[0].text != parent)
+        throw std::runtime_error("standalone parent command");
+    if (InsertParent(&standalone, 0, 11, L"🪆 Add to parent repository"))
+        throw std::runtime_error("duplicate localized parent command");
+    DestroyMenu(standalone.rows[0].group);
+    const std::wstring entries[] = {L"➕ 仅add", L"📝 add+commit", L"🚀 add+commit+push", L"📤 commit+push", title, parent};
+    const decltype(&InsertPush) handlers[] = {
+        JobsGitAdder::InsertPush, JobsGitAddCommitter::InsertPush, JobsGitAddCommitPusher::InsertPush,
+        JobsGitEmptyCommitPusher::InsertPush, InsertPush, InsertParent
+    };
+    std::vector<unsigned> order = {0,1,2,3,4,5};
+    int cases = 7;
     do {
         group->rows = {{L"⏪ Git 提交回退", nullptr, 81}};
         for (const auto i : order) {
-            if (!InsertPush(&root, 0, 100 + i, entries[i])) throw std::runtime_error("append Git operation");
+            if (!handlers[i](&root, 0, 100 + i, entries[i])) throw std::runtime_error("append Git operation");
         }
-        for (unsigned i = 0; i < 5; ++i) {
+        if (group->rows.size() != 7 || group->rows.back().command != 81)
+            throw std::runtime_error("rollback must remain last");
+        for (unsigned i = 0; i < order.size(); ++i) {
             if (group->rows.at(i).command != 100 + i) throw std::runtime_error("unexpected Git order");
         }
         ++cases;
@@ -113,6 +136,12 @@ struct Fixture {
     void Check(const std::wstring& path,bool expected,const char* label) {
         ++assertions;
         if (JobsGit::WorkingTreeRoot(Files(),path) != expected) throw std::runtime_error(label);
+        const auto files = Files();
+        const auto child = JobsGitParent::Candidate(path, [](const std::wstring& root) {
+            return JobsGitParent::Target{root,1,42};
+        }, {files.kind, files.read, files.absolute});
+        ++assertions;
+        if (child.path != (expected ? path : L"")) throw std::runtime_error(label);
     }
 };
 int main() {
@@ -128,6 +157,9 @@ int main() {
         if (target.path != expected) throw std::runtime_error("nearest repository");
         ++f.assertions;
     };
+    f.Directory(L"C:\\bare");
+    f.Metadata(L"C:\\bare");
+    f.Check(L"C:\\bare",false,"bare repository hidden");
     f.Repository(L"C:\\repo");
     f.Check(L"C:\\repo",true,"root shown");
     f.Directory(L"C:\\repo\\src");
@@ -161,6 +193,11 @@ int main() {
     f.Directory(L"C:\\fake"); f.Directory(L"C:\\fake\\.git");
     f.Check(L"C:\\fake",false,"empty marker hidden");
     auto probe = [](const std::wstring& path) { return JobsGitPusher::Target{path, 1, 42}; };
+    const JobsGitParent::Target parentShown{L"C:\\repo", 1, 42};
+    if (!parentShown.Matches(parentShown) || parentShown.Matches({L"C:\\repo", 1, 43}) ||
+        parentShown.Matches({L"C:\\repo", 2, 42}) || parentShown.Matches({L"C:\\renamed", 1, 42}))
+        throw std::runtime_error("parent command changed target identity");
+    ++f.assertions;
     const auto shown = JobsGitPusher::Candidate(L"C:\\repo", probe, f.Files());
     if (!shown.Matches(JobsGitPusher::Candidate(L"C:\\repo", probe, f.Files()))) throw std::runtime_error("unchanged root");
     f.types.erase(L"C:\\repo\\.git");

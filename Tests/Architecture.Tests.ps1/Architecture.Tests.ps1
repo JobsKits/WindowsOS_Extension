@@ -315,6 +315,7 @@ $gitMenuClasses = @{
     'git-add-commit-push' = '{908B2EF2-19D6-4358-850D-AB59DDB9A849}'
     'git-empty-commit-push' = '{B0CC5CD8-9F3D-4FB8-A3F0-CC70F15703EE}'
     'git-push' = '{F47ACC41-A0E6-4719-9888-AE53295815E2}'
+    'git-add-to-parent' = '{844BCCAA-DF9E-49A2-90DA-E16D91B49C15}'
     'github-create' = '{D9F76485-F5AB-49A2-8965-0608B32CE5D9}'
     'github-init-push' = '{488D2312-788E-4521-8A19-9E45933249C7}'
     'git-filter' = '{98304B0B-3E8D-4386-B3CB-389163BB8ACB}'
@@ -550,6 +551,9 @@ try {
             if ($writeActions.ContainsKey($package.Id)) {
                 Assert-Architecture (($package.Name + '|' + $package.Label) -ceq $writeActions[$package.Id]) ($package.Id + ' 独立标识与标题')
                 $headers = @('GitPushTarget.h','GitPushRuntime.h','GitRepository.h','GitPushMenu.h')
+            } elseif ($package.Id -ceq 'git-add-to-parent') {
+                Assert-Architecture ($package.Name -ceq 'JobsGitParent' -and $package.Label -ceq '🪆 加入父仓库') '加入父仓库独立标识与标题'
+                $headers = @('GitParentTarget.h','GitParentRuntime.h','GitRepository.h','GitParentMenu.h')
             } elseif ($package.Id -ceq 'git-push') {
                 Assert-Architecture ($package.Name -ceq 'JobsGitPusher' -and $package.Label -ceq '⏫ 仅push') '推送独立标识与标题'
                 $headers = @('GitPushTarget.h','GitPushRuntime.h','GitRepository.h','GitPushMenu.h')
@@ -573,7 +577,7 @@ try {
                 Assert-Architecture ([IO.File]::Exists((Join-Path $release ('Scripts/' + $name)))) ($package.Id + ' 发行包保留原生和运行资源 ' + $name)
             }
             $gitOverrides = if ($package.Id -in @('github-create','git-filter')) { 'PackageInstaller.psm1,SelectionPanel.psm1' } else { 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1' }
-            Assert-Architecture (($package.InfrastructureOverrides -join ',') -ceq $gitOverrides) ($package.Id + ' 只有带推送的菜单保留专用终端确认入口')
+            Assert-Architecture (($package.InfrastructureOverrides -join ',') -ceq $gitOverrides) ($package.Id + ' 逐包核对专用终端确认与取消入口')
             $invokeSource = Resolve-JobsScriptLayoutPath (Join-Path $standalone 'Scripts/Invoke.ps1')
             $invokeRelease = Join-Path $release 'Scripts/Invoke.ps1'
             Assert-Architecture ((Get-FileHash -LiteralPath $invokeRelease).Hash -ceq (Get-FileHash -LiteralPath $invokeSource).Hash) ($package.Id + ' 发布版完整保留终端确认和退出行为')
@@ -764,9 +768,22 @@ try {
         [IO.File]::WriteAllText((Join-Path $syncRoot 'Extensions.json'), (ConvertTo-Json -InputObject @($entry)))
         $blocked = $false
         try { & (Resolve-JobsScriptLayoutPath (Join-Path $syncScripts 'Sync-PackageInfrastructure.ps1')) 6>$null }
-        catch { $blocked = $_.Exception.Message -match '基础设施覆盖白名单|只允许本包多远端选择' }
+        catch { $blocked = $_.Exception.Message -match '基础设施覆盖白名单|^Git 远程地址包只允许本包交互式 Invoke\.ps1 入口。$' }
         Assert-Architecture $blocked '同步白名单拒绝重复、额外、错名、大小写及不匹配的目录/包身份'
         Assert-Architecture ((Get-FileHash -LiteralPath $syncInvoke).Hash -ceq $invokeHash) '拒绝非法覆盖清单后保留远端专用入口'
+    }
+    # 新功能的专用终端取消入口与面板不得因同步而被通用脚本覆盖。
+    $parentPackage = Join-Path $syncRoot '【WindowsOS】加入父仓库'
+    Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】加入父仓库') -Destination $parentPackage -Recurse
+    $entry = @($parsedCatalog | Where-Object { $_.Id -ceq 'git-add-to-parent' })
+    Assert-Architecture ($entry.Count -eq 1) '父仓库包只登记一次'
+    [IO.File]::WriteAllText((Join-Path $syncRoot 'Extensions.json'), (ConvertTo-Json -InputObject $entry))
+    $sync = Resolve-JobsScriptLayoutPath (Join-Path $syncScripts 'Sync-PackageInfrastructure.ps1')
+    & $sync -Write 6>$null
+    foreach ($name in @('PackageInstaller.psm1', 'Invoke.ps1/Invoke.ps1', 'SelectionPanel.psm1', 'Action.psm1')) {
+        $copy = Join-Path $parentPackage ('Scripts/' + $name)
+        $source = Join-Path $root ('【WindowsOS】加入父仓库/Scripts/' + $name)
+        Assert-Architecture ((Get-FileHash -LiteralPath $copy).Hash -ceq (Get-FileHash -LiteralPath $source).Hash) ('同步保留加入父仓库的专用资源 ' + $name)
     }
     Write-Host ('PASS: Architecture.Tests.ps1 (' + $script:assertions + ' assertions)')
 } finally {

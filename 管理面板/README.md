@@ -19,7 +19,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：35（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：36（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本次「🌿 Git操作」支持分别管理[➕ 仅add](../【WindowsOS】仅add/README.md)（`git-add`）、[📝 add+commit](../【WindowsOS】add+commit/README.md)（`git-add-commit`）、[🚀 add+commit+push](../【WindowsOS】add+commit+push/README.md)（`git-add-commit-push`）、[📤 commit+push](../【WindowsOS】commit+push/README.md)（`git-empty-commit-push`）。其中 `commit+push` 沿用旧标识。打开和复制 Git 远程地址支持在终端补齐 `origin` 或确认新建公开仓库。安装或卸载本身不执行 Git 操作。
 
@@ -33,7 +33,9 @@
 
 默认空选，确认后才执行勾选项。只预览请在本目录的 PowerShell 运行 `.\JobsExplorerManager.exe -Preview`。原有根目录 [.cmd](../【Windows】🧩管理资源管理器扩展.cmd) 和 [.vbs](../【Windows】🧩管理资源管理器扩展.vbs/【Windows】🧩管理资源管理器扩展.vbs) 在默认或仅预览时优先使用 EXE，缺少 EXE 或传入 `-Mode` 时保留原脚本入口。
 
-**双端管理面板**　点击截图查看原图。Windows 图为新版面板实拍，197 个安装项均已显示图标。
+**双端管理面板**　点击截图查看原图。下表的 Windows 截图来自 2026-12-22 的 197 项版本，尚未包含「加入父仓库」。
+
+当前清单有 198 个安装项。新增的[🪆 加入父仓库](../【WindowsOS】加入父仓库/README.md)默认排在「仅push」与「Git 提交回退」之间。
 
 | 操作 | **macOS · Finder** | **Windows · 资源管理器** |
 | --- | --- | --- |

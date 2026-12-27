@@ -19,7 +19,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：22（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：23（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 [仅add](../../【WindowsOS】仅add/README.md)、[add+commit](../../【WindowsOS】add+commit/README.md)、[add+commit+push](../../【WindowsOS】add+commit+push/README.md) 和 [commit+push](../../【WindowsOS】commit+push/README.md) 各自保留原生安装器、终端入口和面板词库。打开与复制 Git 远程地址均保留本包终端入口，用于补齐缺少的远端。
 
@@ -30,6 +30,8 @@
 [编程语言包](../../【WindowsOS】编程语言开发辅助工具/README.md) 在覆盖白名单保留专用安装器、运行入口、管理面板、管理入口与后台事务。其余模板和快捷方式解析器继续校验字节一致性。
 
 [新建Git本地仓并同步](../../【WindowsOS】新建Git本地仓并同步/README.md)、[🐙 仅创建GitHub远程仓库](../../【WindowsOS】仅创建GitHub远程仓库/README.md)、[🚀 创建GitHub仓库并同步](../../【WindowsOS】创建GitHub仓库并同步/README.md)、[配置 Git 过滤器](<../../【WindowsOS】配置 Git 过滤器/README.md>)、[仅push](../../【WindowsOS】仅push/README.md)与[打开 README.md](<../../【WindowsOS】打开 README.md/README.md>) 单独维护原生安装器 `PackageInstaller.psm1` 和十语面板 `SelectionPanel.psm1`。其中 `git-init`、`github-init-push` 和 `git-push` 还覆盖 `Invoke.ps1`，确保回答是否打开远端后无需再次按回车关闭窗口。
+
+[加入父仓库](../../【WindowsOS】加入父仓库/README.md) 保留 `PackageInstaller.psm1`、`Invoke.ps1` 和 `SelectionPanel.psm1`，独立注册本项，取消创建父仓库后无需再按回车。
 
 [Mermaid 导出](<../../【WindowsOS】导出 Mermaid 图/README.md>)在清单中明确覆盖 `PackageInstaller.psm1`、`Invoke.ps1` 和 `SelectionPanel.psm1`。同步保留其两处菜单、文档可选参数以及本包的十语言词库。
 

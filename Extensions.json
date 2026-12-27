@@ -160,6 +160,11 @@
     "Folder": "【WindowsOS】仅push"
   },
   {
+    "Id": "git-add-to-parent",
+    "Name": "JobsGitParent",
+    "Folder": "【WindowsOS】加入父仓库"
+  },
+  {
     "Id": "git-rollback",
     "Name": "JobsGitRollback",
     "Folder": "【WindowsOS】Git 提交回退"

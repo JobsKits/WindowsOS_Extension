@@ -40,7 +40,7 @@
 
 ## 三、<span id="verification">验证范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-[Git 建仓](../../【WindowsOS】新建Git本地仓并同步/README.md)、[🐙 仅创建GitHub远程仓库](../../【WindowsOS】仅创建GitHub远程仓库/README.md)、[🚀 创建GitHub仓库并同步](../../【WindowsOS】创建GitHub仓库并同步/README.md)、[配置 Git 过滤器](<../../【WindowsOS】配置 Git 过滤器/README.md>)与[仅push](<../../【WindowsOS】仅push/README.md>)检查 `Directory`、`lnkfile` 和独立 DLL 的注册计划，排除目录背景与驱动器。
+[Git 建仓](../../【WindowsOS】新建Git本地仓并同步/README.md)、[🐙 仅创建GitHub远程仓库](../../【WindowsOS】仅创建GitHub远程仓库/README.md)、[🚀 创建GitHub仓库并同步](../../【WindowsOS】创建GitHub仓库并同步/README.md)、[配置 Git 过滤器](<../../【WindowsOS】配置 Git 过滤器/README.md>)、[仅push](<../../【WindowsOS】仅push/README.md>)与[加入父仓库](../../【WindowsOS】加入父仓库/README.md)检查 `Directory`、`lnkfile` 和独立 DLL 的注册计划，排除目录背景与驱动器。
 
 Installer.Tests.ps1 | WindowsOS@Extension Windows 注册测试只写入本次 GUID 隔离目录，绝不使用真实菜单键。
 

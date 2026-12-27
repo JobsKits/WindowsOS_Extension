@@ -342,6 +342,7 @@ $gitMenuClasses = @{
     'git-add-commit-push' = '{908B2EF2-19D6-4358-850D-AB59DDB9A849}'
     'git-empty-commit-push' = '{B0CC5CD8-9F3D-4FB8-A3F0-CC70F15703EE}'
     'git-push' = '{F47ACC41-A0E6-4719-9888-AE53295815E2}'
+    'git-add-to-parent' = '{844BCCAA-DF9E-49A2-90DA-E16D91B49C15}'
     'github-create' = '{D9F76485-F5AB-49A2-8965-0608B32CE5D9}'
     'github-init-push' = '{488D2312-788E-4521-8A19-9E45933249C7}'
     'git-filter' = '{98304B0B-3E8D-4386-B3CB-389163BB8ACB}'

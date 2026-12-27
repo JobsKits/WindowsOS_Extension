@@ -21,6 +21,7 @@ MAINTENANCE_INDEX（菜单与安装的唯一维护入口）
 - 🌿 Git操作 → 📤 commit+push：git-empty-commit-push -> JobsGitEmptyCommitPusher。只提交暂存区并推送，说明留空可创建空提交。
 - 打开与复制 Git 远程地址：未配置时转入终端，粘贴地址或确认创建 GitHub 公开空仓后写入 origin。
 - 🌿 Git操作 → ⏫ 仅push：git-push -> JobsGitPusher。仅工作树根目录，读取 origin 的分支后推送同名本地分支。
+- 🌿 Git操作 → 🪆 加入父仓库：git-add-to-parent -> JobsGitParent。仅工作树根目录，加入最近父仓库，创建直属父仓库默认否。
 - 打开 README.md：open-readme -> JobsReadmeOpener。原生菜单核对单个文件夹或目录背景的直属 README.md，直接交给系统默认应用。
 - 查看文件：file-content-viewer -> JobsFileContentViewer；ContextMenu.cpp + FileViewerTarget.h 仅单个普通文件，Invoke.ps1 的可见控制台 -> Action.psm1 -> FileViewer.ps1 的阈值/编码确认与固定块只读输出。
 - 脚本快捷入口：command-shortcut-create -> JobsCommandShortcutCreator；目录 handler 复核同名 .cmd/.bat/.ps1 包，原生窗口确认名称后同级排他创建相对入口。

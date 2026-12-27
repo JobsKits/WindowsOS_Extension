@@ -42,7 +42,7 @@
 
 用 `-PackageId github-create` 和 `-PackageId github-init-push` 分别验证[🐙 仅创建GitHub远程仓库](../../【WindowsOS】仅创建GitHub远程仓库/README.md)、[🚀 创建GitHub仓库并同步](../../【WindowsOS】创建GitHub仓库并同步/README.md)的独立注册和分发，比较发布包的 `GitInitTarget.h` 与 `git-init` 的源文件是否完全相同。`-PackageId git-filter` 检查[配置 Git 过滤器](<../../【WindowsOS】配置 Git 过滤器/README.md>)的独立安装与十种语言。两种本地建仓入口和过滤器菜单还会核对随包发布的三份目录资源。
 
-用 `-PackageId git-push` 核对[仅push](<../../【WindowsOS】仅push/README.md>)的独立部署、原生菜单和安装／卸载计划。四项均核对专用入口覆盖清单，检查发布版 `Invoke.ps1`、`Action.psm1` 与源码逐字节一致，并按十种语言对照原生菜单与面板标题。
+用 `-PackageId git-push` 核对[仅push](<../../【WindowsOS】仅push/README.md>)的独立部署、原生菜单和安装／卸载计划。用 `-PackageId git-add-to-parent` 核对[加入父仓库](../../【WindowsOS】加入父仓库/README.md)的目录门禁、独立注册与卸载计划。各项均核对专用入口覆盖清单，检查发布版 `Invoke.ps1`、`Action.psm1` 与源码逐字节一致，并按十种语言对照原生菜单与面板标题。
 
 用 `-PackageId git-init` 验证[新建Git本地仓并同步](../../【WindowsOS】新建Git本地仓并同步/README.md)的独立发布、终端入口、文件夹与快捷方式注册、安装和卸载计划。
 
@@ -52,6 +52,6 @@
 
 Architecture.Tests.ps1 | WindowsOS@Extension 独立包架构回归
 
-源路径包装、原参数声明、双布局寻址与语法在本机隔离目录核对；34 个功能包的只读发布构造前后文件清单一致。该结果不代表 Windows 原生 CMD／VBS、GUI、注册表、UAC、真实 SDK 下载、构建、安装或卸载已验收。修改后的脚本尚未替换用户已安装资源。
+源路径包装、原参数声明、双布局寻址与语法在本机隔离目录核对；42 个功能包的发布构造、独立安装计划与覆盖白名单已通过隔离检查。该结果不代表 Windows 原生 CMD／VBS、GUI、注册表、UAC、真实 SDK 下载、构建、安装或卸载已验收。修改后的脚本尚未替换用户已安装资源。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>
