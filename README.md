@@ -41,7 +41,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：586（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：587（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[**WindowsOS_Extension 官网**](https://jobskits.github.io/WindowsOS_Extension/) · [本地打开官网](./.官网/index.html)
 
 **项目定位：** 面向 Windows 开发人员的独立右键功能包集合。
 
