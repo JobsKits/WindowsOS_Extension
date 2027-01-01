@@ -28,7 +28,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：82（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：83（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+仅安装动态入口前（检查、恢复和已安装的转发程序除外），运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败则停止本项。
 
 **系统桌面空白处右键 → 配置 Git 动态代理 → 空回车进入菜单 → 回车安装、C 检查、R 恢复。**
 
@@ -109,7 +111,7 @@
 | R 恢复 | 再次确认后精确恢复最新安装前的用户 PATH 与运行文件。 |
 | 卸载菜单 | 仅移除本包菜单，保留另行安装的动态 Git、日志和恢复快照。 |
 
-运行环境是 [**Windows**](https://www.microsoft.com/windows) 10 / 11、系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 5.1 Desktop 与系统 .NET；配置时还需要已经安装且健康的 [**Git for Windows**](https://gitforwindows.org/)。不提权、不下载工具、不修改系统代理、VPN、`.gitconfig` 或项目远端。Windows 11 入口位于经典菜单的“显示更多选项”。
+运行环境是 [**Windows**](https://www.microsoft.com/windows) 10 / 11、系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 5.1 Desktop 与系统 .NET；安装动态入口前先体检 [**Git for Windows**](https://gitforwindows.org/)。安装器可能请求授权。动态入口不修改系统代理、VPN、`.gitconfig` 或项目远端。Windows 11 入口位于经典菜单的“显示更多选项”。
 
 原生 `git.exe` 保留调用参数，普通本地命令直接转交原始 Git。HTTP(S) `clone`、`fetch`、`pull`、`ls-remote`、`push` 在已知单目标场景先选择路由，原始 Git 业务最多执行一次；失败后不会盲目重复推送、拉取或克隆。
 

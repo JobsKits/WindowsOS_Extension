@@ -130,21 +130,21 @@ try {
         $script:Calls.Add($action)
         if ($action -eq 'list --upgrade-available --source winget --disable-interactivity') {
             return New-FixtureResult @(
-                'Git Git.Git 2.50 2.51 winget', 'Editor Microsoft.VisualStudioCode 1.99 1.100',
-                'Other Other.Program 1.0 2.0', 'Wrong Git.GitHidden 1 2', 'NoVersion GitHub.cli Unknown 2.1'
+                'CMake Kitware.CMake 2.50 2.51 winget', 'Git Git.Git 2.50 2.51 winget', 'Editor Microsoft.VisualStudioCode 1.99 1.100',
+                'Other Other.Program 1.0 2.0', 'Wrong Kitware.CMakeHidden 1 2', 'NoVersion GitHub.cli Unknown 2.1'
             )
         }
         if ($action -eq 'pin list --source winget --disable-interactivity') {
             if ($script:Mode -eq 'bad-pin') { return New-FixtureResult @('Unable to read pins') 42 }
             return New-FixtureResult @('Editor Microsoft.VisualStudioCode winget Blocking')
         }
-        if ($action -eq 'upgrade --id Git.Git --exact --source winget --disable-interactivity --version 2.51 --silent') {
+        if ($action -eq 'upgrade --id Kitware.CMake --exact --source winget --disable-interactivity --version 2.51 --silent') {
             if ($script:Mode -eq 'cancel') { throw [OperationCanceledException]::new() }
             return New-FixtureResult
         }
-        if ($action -eq 'list --id Git.Git --exact --source winget --disable-interactivity') {
-            if ($script:Mode -eq 'stale') { return New-FixtureResult @('Git Git.Git 2.50 winget') }
-            return New-FixtureResult @('Git Git.Git 2.51 winget')
+        if ($action -eq 'list --id Kitware.CMake --exact --source winget --disable-interactivity') {
+            if ($script:Mode -eq 'stale') { return New-FixtureResult @('CMake Kitware.CMake 2.50 winget') }
+            return New-FixtureResult @('CMake Kitware.CMake 2.51 winget')
         }
         if ($action -eq 'cli list --global --depth=0 --json --offline') {
             $version = if ($script:Calls -match '^cli update ') { '2.1.0' } else { '2.0.0' }
@@ -160,8 +160,8 @@ try {
 
     Invoke-WingetUpdates 'winget-fixture'
     Assert-UpdateTest ($script:Updated -eq 1 -and $script:Calls.Count -eq 4) '精确 ID、锁定、未知版本和非白名单'
-    $noPins = @(Get-WingetUpdates @('Git Git.Git 2.50 2.51') @('No pins exist.'))
-    Assert-UpdateTest ($noPins.Count -eq 1 -and $noPins[0].Id -eq 'Git.Git') '没有锁定记录时不阻断更新'
+    $noPins = @(Get-WingetUpdates @('CMake Kitware.CMake 2.50 2.51') @('No pins exist.'))
+    Assert-UpdateTest ($noPins.Count -eq 1 -and $noPins[0].Id -eq 'Kitware.CMake') '没有锁定记录时不阻断更新'
     $script:Mode = 'bad-pin'
     $blocked = $false
     try { Invoke-WingetUpdates 'winget-fixture' } catch { $blocked = $_.Exception.Message -match '42' }
@@ -204,7 +204,10 @@ try {
     $blocked = Invoke-UpdateNpmTool node-fixture cli quicktype '2.1.0' $routes
     Assert-UpdateTest ($blocked.Code -eq 1 -and $script:Calls.Count -eq 1) '包本身失败不重放更新'
     $script:Failed = 0
+    $script:GitChecks = 0
+    function Invoke-JobsWindowsGitHealth { $script:GitChecks++ }
     $code = Invoke-EnvironmentUpdate
+    Assert-UpdateTest ($script:GitChecks -eq 1) '无 WinGet 也独立体检 Git，WinGet 不再重复升级 Git'
     Assert-UpdateTest ($code -eq 1 -and $script:Failed -eq 1) '无可用入口时明确返回失败'
     Write-Host "$script:Checks 项 Windows 更新隔离检查通过。"
 } finally {

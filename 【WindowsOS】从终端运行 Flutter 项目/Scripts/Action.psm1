@@ -522,6 +522,7 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'AndroidRuntime.ps1'))
 . (Join-Path $PSScriptRoot 'RunPreflight.ps1/RunPreflight.ps1')
@@ -1723,6 +1724,7 @@ function Confirm-JobsRunnerStart {
 function Invoke-JobsFeature {
     param([string]$Target)
     if (-not (Confirm-JobsRunnerStart)) { return }
+    Invoke-JobsWindowsGitHealth
     $display = Start-JobsRunnerConsoleDisplay
     try { Invoke-JobsFlutterRunAction -Target (Resolve-JobsTarget $Target) }
     finally { Restore-JobsRunnerConsoleDisplay $display }

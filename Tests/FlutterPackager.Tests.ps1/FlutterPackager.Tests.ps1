@@ -302,6 +302,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent ${script:JobsLayoutFlutterPackagerTestsRoot}
 $package = Join-Path $root '【WindowsOS】Flutter打包'
 $action = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking
+& $action { function script:Invoke-JobsWindowsGitHealth { } }
 $installer = Import-Module (Join-Path $package 'Scripts/PackageInstaller.psm1') -PassThru -DisableNameChecking
 $script:assertions = 0
 function Assert-Packager { param([bool]$Condition, [string]$Message); if (-not $Condition) { throw ('FAIL: ' + $Message) }; $script:assertions++ }
@@ -513,6 +514,7 @@ class FzfFixture {
 
     # OpenHarmony 使用真实假工具进程，保留 SDK 选择、环境配置、能力检查及产物验证。
     $harmony = Import-Module (Join-Path $package 'Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
+    & $harmony { function script:Invoke-JobsWindowsGitHealth { } }
     $toolHome = Join-Path $temporary 'DevEco Studio 中文'
     $harmonySdk = Join-Path $temporary 'Harmony SDK 中文 & 100%'
     $trace = Join-Path $temporary 'harmony-tools.log'

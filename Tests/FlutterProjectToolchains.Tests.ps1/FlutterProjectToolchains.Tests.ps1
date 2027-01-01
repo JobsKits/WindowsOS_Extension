@@ -275,6 +275,7 @@ function Assert-Throws([scriptblock]$Body,[string]$Message) { $threw=$false;try{
 function Fixture-File([string]$Path) { [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path));[IO.File]::WriteAllText($Path,'fixture') }
 [void][IO.Directory]::CreateDirectory($temp)
 $module = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+& $module { function script:Invoke-JobsWindowsGitHealth { } }
 $saved = & $module { Get-JobsSetupEnvironmentSnapshot @('PATH','JAVA_HOME','GRADLE_OPTS','DEVECO_STUDIO_HOME','TOOL_HOME','DEVECO_SDK_HOME','LOCALAPPDATA','ProgramFiles(x86)') }
 try {
     $project = Join-Path $temp '项目 空格'

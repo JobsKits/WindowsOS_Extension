@@ -335,7 +335,8 @@ Assert-JobsTest ($features.Count -eq $expectedCount) '提供登记的独立功�
 Assert-JobsTest (@($features.Id | Select-Object -Unique).Count -eq $expectedCount) '功能标识唯一'
 $release = Join-Path ([IO.Path]::GetTempPath()) 'Jobs 中文 & 100% release'
 $powerShell = Join-Path $PSHOME 'powershell.exe'
-$gitMenuClasses = @{
+$directoryMenuClasses = @{
+    'project-website' = '{48F0B1A1-D5D6-4200-8A8B-84B4C4948C64}'
     'git-init' = '{9CCA7BD0-BC53-4706-BD4F-FB759E7B3931}'
     'git-add' = '{1A5AE438-B3DC-4705-85BA-FB84F36592F3}'
     'git-add-commit' = '{B8E5E669-C36A-46D5-9C81-34211DBD667C}'
@@ -404,8 +405,8 @@ foreach ($feature in $features) {
         Assert-JobsTest ($server.Count -eq 1 -and $server[0].InProcServer -ceq (Join-Path $release 'bin/JobsSourcetreeOpenerContextMenu.dll')) 'Sourcetree CLSID 精确归属于本包 DLL'
         continue
     }
-    if ($gitMenuClasses.ContainsKey($feature.Id)) {
-        $clsid = $gitMenuClasses[$feature.Id]
+    if ($directoryMenuClasses.ContainsKey($feature.Id)) {
+        $clsid = $directoryMenuClasses[$feature.Id]
         $native = @($all | Where-Object { $_.Key.EndsWith('Jobs.WindowsExtension.' + $feature.Id) -or $_.Key.EndsWith('CLSID\' + $clsid) })
         Assert-JobsTest ($native.Count -eq 3) ($feature.Id + ' 只注册两个所选项处理器与独立 CLSID')
         foreach ($class in @('Directory','lnkfile')) {

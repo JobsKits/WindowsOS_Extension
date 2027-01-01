@@ -501,6 +501,8 @@ try {
     & $configuration {
         param($Original)
         $script:OriginalGit=$Original
+        $script:GitChecks=0
+        function script:Invoke-JobsWindowsGitHealth { $script:GitChecks++ }
         $script:FixturePath=@{Exists=$true;Kind='ExpandString';Value='C:\before;;%CUSTOM%\bin;'}
         $script:FixtureVersion='A';$script:Writes=0;$script:FailOnce=$false;$script:FailStateOnce=$false
         $script:ActualWriteState=(Get-Item Function:Write-JobsProxyActive).ScriptBlock
@@ -522,6 +524,7 @@ try {
     } $real
     $missing=Test-JobsGitProxyInstallation
     Assert-Proxy (-not $missing -and -not (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'JobsGitNetworkStrategy'))) 'uninstalled check is read-only'
+    Assert-Proxy ((& $configuration {$script:GitChecks}) -eq 0) 'check never installs Git'
     $first=Install-JobsGitProxy
     Assert-Proxy ($first.AfterPath.Value.EndsWith('C:\before;;%CUSTOM%\bin;',[StringComparison]::Ordinal)) 'PATH original empty segments and suffix preserved'
     $paths=& $configuration {Get-JobsProxyPaths}
@@ -531,7 +534,16 @@ try {
     Assert-Proxy ($beforeCheck -ceq $afterCheck) 'installed check changes no files'
     $repeat=Install-JobsGitProxy
     Assert-Proxy ($repeat.Snapshot -ceq $first.Snapshot) 'repeat install creates no snapshot'
-    & $configuration {$script:FixtureVersion='B'}
+    Assert-Proxy ((& $configuration {$script:GitChecks}) -eq 2) 'each explicit install checks Git before idempotent return'
+    $nextGit=Join-Path $temporary 'new-git.exe'
+    [IO.File]::WriteAllText($nextGit,'fixture upgraded')
+    & $configuration {param($Next) $script:OriginalGit=$Next} $nextGit
+    $relocated=Install-JobsGitProxy
+    Assert-Proxy ($relocated.AfterPath.Value -ceq $first.AfterPath.Value) 'relocating Git does not duplicate the proxy in PATH'
+    Assert-Proxy ([IO.File]::ReadAllText((Join-Path $paths.Bin 'real-git.path')) -ceq $nextGit) 'upgrade rebinds real Git after installation path changed'
+    Restore-JobsGitProxy
+    Assert-Proxy ((& $configuration {$script:GitChecks}) -eq 3) 'restore never installs Git'
+    & $configuration {param($Original) $script:OriginalGit=$Original;$script:FixtureVersion='B'} $real
     $second=Install-JobsGitProxy
     Assert-Proxy ($second.Snapshot -cne $first.Snapshot) 'upgrade has own exact snapshot'
     Restore-JobsGitProxy

@@ -37,6 +37,7 @@ function Convert-JobsReleaseLayoutRelativePath {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
 function Write-JobsSdkMessage {
@@ -470,6 +471,7 @@ function Invoke-JobsFeature {
     param([Parameter(Mandatory = $true)][string]$Target)
     if (-not (Confirm-JobsScriptStart @('查询 Flutter SDK 版本', '读取项目实际使用的 Flutter 与 FVM 版本。首次调用可能联网补齐 SDK 缓存。'))) { return }
     $directory = Assert-JobsSdkDirectory (Resolve-JobsTarget $Target)
+    Invoke-JobsWindowsGitHealth
     Invoke-JobsSdkInspect -Directory $directory
 }
 

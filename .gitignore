@@ -13,3 +13,7 @@ Desktop.ini
 
 # 其他扩展也会创建临时工作目录，按各级目录名 work 统一排除。
 **/work/
+
+# Graphify 生成的图谱、报告和缓存只保留在本机。
+.graphify-out/
+graphify-out/

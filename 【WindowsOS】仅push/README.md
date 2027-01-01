@@ -21,7 +21,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：36（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：37（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+业务首次调用 Git 前，运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败则停止本项。
 
 单选本机 [**Git**](https://git-scm.com/) 工作树根文件夹，选择 **🌿 Git操作 → ⏫ 仅push**。
 
@@ -37,7 +39,7 @@ Windows 11 可先选「显示更多选项」。程序只查询 `origin` 的实�
 | 仅上级目录有仓库、标记或指针无效、元数据内部、裸仓、文件、多选、目录背景和桌面空白处 | 隐藏，不向上寻找父仓 |
 | 目标被替换、不能核实身份，或点击前仓库标记已失效 | 停止启动，保留当前工作区 |
 
-- Windows 10 或 11 需要系统 Windows PowerShell 5.1，以及 [**Visual Studio Build Tools**](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 的 C++ 桌面开发组件、Windows SDK 和与资源管理器架构相符的 MSVC。推送前安装 [**Git for Windows**](https://gitforwindows.org/)，配置好 `origin` 和访问凭据。
+- Windows 10 或 11 需要系统 Windows PowerShell 5.1，以及 [**Visual Studio Build Tools**](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 的 C++ 桌面开发组件、Windows SDK 和与资源管理器架构相符的 MSVC。请提前配置好 `origin` 和访问凭据。
 - 双击 [Manage.cmd](./Manage.cmd) 打开本项管理面板，或在总面板勾选「⏫ 仅push」。初始空选，按下安装／更新或卸载按钮才会操作。确认前可关闭窗口。面板只管理菜单，安装时不会在任何目录执行 Git 命令。
 - 默认安装到当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\extensions\git-push`，也可选择包内 `work\WindowsExtension` 路线。管理日志在面板查看。生成的是本包的 `JobsGitPusherContextMenu.dll`，缺编译工具时在注册前停止。
 - 卸载只撤销本包菜单和 COM 注册，保留日志、备份、用户的本地仓库和远程内容。迁移源码时复制[整个功能目录](./Scripts/README.md)，不要只复制启动器。

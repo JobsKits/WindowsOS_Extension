@@ -21,7 +21,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：40（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：41（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 独立功能包的公共安装、调用与运行时基础模块。各包携带所需副本，用户运行所选包自身入口；此目录不提供总安装面板。
 
@@ -37,6 +37,7 @@
 | [SelectionPanel.psm1](./SelectionPanel.psm1) | 逐项选择和等待 / 执行中 / 成功 / 失败状态，底部双流实时日志、上下拖动调高、右键全选 / 复制及自动滚动；按字体与 DPI 为计数、长标题、状态及工具栏分配空间，必要时换行；与总面板同字节。 |
 | [ManagementWorker.ps1](./ManagementWorker.ps1/ManagementWorker.ps1) | 隐藏执行逐包事务并输出逐叶状态事件；单包失败后继续其它所选包，实际操作仍由对应安装器负责。 |
 | [PackageInstaller.psm1](./PackageInstaller.psm1) | 校验包声明、复制版本文件、保存注册表与状态快照、更新本包启用状态和菜单。 |
+| [GitHealth.psm1](./GitHealth.psm1) | 依赖 Git 的业务显式调用，检查官方稳定版，按需安装或升级并复检。导入模块不发起检查。 |
 | [Common.psm1](./Common.psm1) | 解析静态菜单收到的文件系统路径及 `.lnk` 目标，并提供配置、进程调用和日志等公共能力。 |
 | [ShortcutTarget.h](./ShortcutTarget.h) | 原生菜单处理器共用的只读 `.lnk` 解析。每个使用该头文件的包携带自己的副本。 |
 | [Invoke.ps1](./Invoke.ps1/Invoke.ps1) | 根据所属包 Action 模块调度菜单动作，保存失败信息与退出码。 |

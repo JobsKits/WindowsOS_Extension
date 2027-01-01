@@ -17,7 +17,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：24（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：25（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 [Dart 导入回归](./RepairPackageImports.Tests.dart/README.md) 用临时工程检查预览、备份、并发修改和再次执行。
 
@@ -38,6 +38,7 @@
 - Git 推送的[工作树根判断](./GitPusherMenuTests.cpp/README.md)和[推送业务测试](./GitPusher.Tests.ps1/README.md)使用隔离目标。
 - [加入父仓库](./GitParent.Tests.ps1/README.md)用临时仓库验证父仓识别、默认拒绝创建和子模块登记。与「仅push」共用[菜单和目标回归](./GitPusherMenuTests.cpp/README.md)。
 - [Dart 文件菜单包边界 C++ 夹具](./FlutterDartTargetTests.cpp/README.md)：9 项内存目录断言，不注册菜单。
+- [项目官网 C++ 显示条件测试](./WebsiteTargetTests.cpp/README.md)用 12 项内存断言检查直属目录与点击复核。
 - [桌面和项目模拟器菜单 C++ 回归](./DesktopMenuOrderTests.cpp/README.md)：编译六份生产 handler，覆盖功能子集、回调排列、项目识别、点击复核、命令归属和菜单失败，不注册菜单。
 
 

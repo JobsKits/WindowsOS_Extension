@@ -511,6 +511,7 @@ function Convert-JobsReleaseLayoutRelativePath {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 
 # 解析工作树；单远端直接使用，多远端只接受用户明确选择。
 function Write-JobsActionLine {
@@ -699,9 +700,10 @@ function Get-JobsGitRemote {
     param([Parameter(Mandatory = $true)][string]$Directory, [switch]$Interactive)
 
     $targetDirectory = Get-JobsDirectory -Target $Directory
-    $git = Find-JobsExecutable -Name 'git'
+    Invoke-JobsWindowsGitHealth
+    $git = Find-JobsExecutable -Name 'git.exe' -Candidates @('git')
     if (-not $git) {
-        throw '未找到 Git，请先安装 Git for Windows。'
+        throw 'Git 体检后无法定位 git.exe，已停止。'
     }
     $inside = Invoke-JobsProcess -FilePath $git -Arguments @('-C', $targetDirectory, 'rev-parse', '--is-inside-work-tree')
     if ($inside.ExitCode -ne 0 -or $inside.StdOut.Trim() -ne 'true') {

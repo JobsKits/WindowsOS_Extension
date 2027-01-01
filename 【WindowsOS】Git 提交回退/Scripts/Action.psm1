@@ -1,6 +1,6 @@
 ﻿# Action.psm1 | JobsGitRollback
 # Created by Jobs on 2026年10月26日，星期一.
-# 仅回退所选目录的最近 Git 工作树；不递归重置子仓，不联网、不推送。
+# 仅回退所选目录的最近 Git 工作树；先联网体检 Git，不递归重置子仓，不访问远端、不推送。
 
 # Jobs enter-choice emphasis is display-only; input and business decisions stay with callers.
 # JOBS_FZF_SELECTION_CORE_V1_BEGIN
@@ -486,6 +486,7 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 
 # 展示与日志使用脱敏副本，不改写业务参数。
 function Write-JobsRollbackMessage {
@@ -798,8 +799,9 @@ function Invoke-JobsFeature {
         if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
     } until ($introAnswer.Length -eq 0)
     $boundary = Get-JobsRollbackBoundary $Target
+    Invoke-JobsWindowsGitHealth
     $git = Find-JobsExecutable 'git.exe' @('git')
-    if (-not $git) { throw 'Git 不可用；请先安装或修复 Git 后重试。' }
+    if (-not $git) { throw 'Git 体检后无法定位 git.exe，已停止。' }
     $context = @{ Git=$git; Root=$boundary.Root; Metadata=$boundary.Metadata; Selected=[IO.Path]::GetFullPath($Target) }
     $inside = Get-JobsRollbackValue $context @('rev-parse','--is-inside-work-tree')
     if ($inside -cne 'true') { throw '目标不在 Git 工作树中。' }

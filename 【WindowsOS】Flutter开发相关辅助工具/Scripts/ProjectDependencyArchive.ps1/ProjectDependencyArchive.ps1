@@ -455,6 +455,7 @@ function Get-JobsArchiveFlutter {
         else { $root = Read-JobsArchiveDirectory '输入已有 Flutter SDK 根目录（空输入取消；本动作不安装 SDK）' }
     }
     Assert-JobsSetupDirectory $root
+    Invoke-JobsWindowsGitHealth
     $flutter = Get-JobsSetupFlutter (Join-Path $root 'bin/flutter.bat') $Project 'system'
     if ($flutter.Architecture -ceq 'unknown') { throw 'SDK 未返回可确认的本机 Dart 架构，不能生成跨架构误用的缓存快照。' }
     return $flutter

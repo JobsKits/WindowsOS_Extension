@@ -37,6 +37,7 @@ try {
   Assert ((Get-FileHash -LiteralPath $sourcePath).Hash -eq (Get-FileHash -LiteralPath (Join-Path $release $path)).Hash) ('copy integrity: '+$path)
  }
  $action = Import-Module (Join-Path $release 'Scripts/Action.psm1') -PassThru -DisableNameChecking
+ & $action { function script:Invoke-JobsWindowsGitHealth { } }
  $project = Join-Path $temp 'fixture project'
  [void][IO.Directory]::CreateDirectory((Join-Path $project 'lib'))
  [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'), "name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n")

@@ -23,7 +23,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：42（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：43（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+业务首次调用 Git 前，运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败则停止本项。
 
 仅普通本地 [**Git**](https://git-scm.com/) 工作树文件夹及其内部文件夹显示；支持子模块、嵌套 Git 和 worktree。
 
@@ -37,7 +39,7 @@
 
 - 单独复制本目录，双击 [`Manage.cmd`](./Manage.cmd)；或在[总安装面板](../README.md#installation)勾选“Git 提交回退”。只注册当前用户的本包 COM handler 和 CLSID，不提权、不改系统菜单样式。32 位宿主通过 `Sysnative` 选择系统原生 PowerShell；直接从 32 位 PowerShell 调用安装器时，在写入前拒绝，避免 COM 注册视图与 Explorer 架构不符。
 - 菜单使用原生 C++ handler。安装需要已有 [**Visual Studio Build Tools**](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 的 C++ 桌面工作负载、MSVC、Windows SDK 及与 Explorer 对应的 x64 / ARM64 / x86 工具；缺少时在注册前停止，不自动下载编译器。
-- 执行回退需要可用 Git 和 fzf。Git 缺失或损坏时停止；fzf 必需时在当前流程安装／修复，不退回手输编号。普通确认和精确 `YES` 保留文本输入。
+- 执行回退需要可用 Git 和 fzf。Git 缺失、损坏或过旧时按需安装或升级；fzf 必需时在当前流程安装／修复，不退回手输编号。普通确认和精确 `YES` 保留文本输入。
 - 双击 [`Manage.cmd`](./Manage.cmd) 只移除本包菜单并禁用状态，保留运行版本、日志和安装快照。安装 / 卸载不会运行 Git 回退。
 
 ### 1.1、<span id="管理面板与选择操作">管理面板与选择操作</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

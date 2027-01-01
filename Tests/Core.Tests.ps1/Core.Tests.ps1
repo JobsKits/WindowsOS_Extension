@@ -309,6 +309,8 @@ $tokens = $null
 $errors = $null
 $gitAction = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project '【WindowsOS】打开 Git 远程地址/Scripts/Action.psm1'), [ref]$tokens, [ref]$errors)
 if ($errors) { throw ($errors | Out-String) }
+# 远端解析只使用本地临时仓库，禁止安装或升级宿主工具。
+function Invoke-JobsWindowsGitHealth { }
 # 复制沿用分支/origin 优先级；打开多远端的选择由专项夹具验证。
 $copyGitAction = [Management.Automation.Language.Parser]::ParseFile((Join-Path $project '【WindowsOS】复制 Git 远程地址/Scripts/Action.psm1'), [ref]$tokens, [ref]$errors)
 if ($errors) { throw ($errors | Out-String) }
@@ -534,6 +536,7 @@ Start-Sleep -Seconds 30
 
     # 打开功能单独验证；浏览器和控制台调度均被拦截，不触碰桌面。
     $openerModule = Import-Module (Join-Path $project '【WindowsOS】打开 Git 远程地址/Scripts/Action.psm1') -PassThru -DisableNameChecking
+    & $openerModule { function script:Invoke-JobsWindowsGitHealth { } }
     try {
         & $openerModule {
             $script:OpenedUrl = $null

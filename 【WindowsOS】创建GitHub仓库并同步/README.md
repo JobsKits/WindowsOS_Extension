@@ -21,7 +21,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：41（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：42（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+业务首次调用 Git 前，运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败则停止本项。
 
 右键选中一个文件夹，点击 **🚀 创建GitHub仓库并同步**。Windows 11 可先点「显示更多选项」。先在当前账号创建 GitHub 公开空仓。终端显示网址后，再初始化所选目录、生成首次提交，并询问是否推送。
 
@@ -33,7 +35,7 @@
 | 本层有 `.git` 文件、目录或链接，或者不能确认它不存在 | 隐藏。点击时还会复核文件夹身份及 `.git`，防止使用过期菜单 |
 | 多选、普通文件、`.git` 本身及其内部目录（忽略大小写）、驱动器根目录、文件夹或桌面空白处、失效快捷方式、目录重解析点 | 隐藏 |
 
-- Windows 10 或 11 需要系统 Windows PowerShell 5.1，以及 [**Visual Studio Build Tools**](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 的 C++ 桌面开发组件、Windows SDK 和与资源管理器架构相符的 MSVC。运行前请安装 [**GitHub CLI**](https://cli.github.com/)，通过 `gh auth login --hostname github.com` 登录具备建仓权限的账号。同时安装 [**Git for Windows**](https://gitforwindows.org/)，准备好提交身份与推送凭据。
+- Windows 10 或 11 需要系统 Windows PowerShell 5.1，以及 [**Visual Studio Build Tools**](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 的 C++ 桌面开发组件、Windows SDK 和与资源管理器架构相符的 MSVC。运行前请安装 [**GitHub CLI**](https://cli.github.com/)，通过 `gh auth login --hostname github.com` 登录具备建仓权限的账号。请提前准备好提交身份与推送凭据。
 - 双击 [Manage.cmd](./Manage.cmd) 打开本项管理面板，或在总面板勾选「🚀 创建GitHub仓库并同步」。初始空选，按下安装／更新或卸载按钮才会操作。确认前可关闭窗口。面板只管理菜单，安装菜单不会创建仓库或调用 GitHub。
 - 默认安装到当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\extensions\github-init-push`，也可选择包内 `work\WindowsExtension` 路线。管理日志在面板查看。生成的是本包的 `JobsGitHubInitializerContextMenu.dll`，缺编译工具时在注册前停止。
 - 卸载只撤销本包菜单和 COM 注册，保留日志、备份、用户的本地仓库和远程内容。迁移源码时复制[整个功能目录](./Scripts/README.md)，不要只复制启动器。

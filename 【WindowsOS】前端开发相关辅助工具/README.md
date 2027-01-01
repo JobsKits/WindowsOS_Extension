@@ -20,7 +20,9 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 前言</span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：45（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：46（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+实际清理有候选文件、需要检查 Git 跟踪状态时，运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败则停止本项。
 
 ## 一、<span id="use">安装和使用</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

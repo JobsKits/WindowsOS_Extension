@@ -28,7 +28,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：87（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：88（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+执行依赖 Git 的 Flutter 或 SDK 操作前，运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败则停止本项。
 
 **右键功能：Flutter SDK 安装/切换（FVM）。**
 
@@ -40,15 +42,15 @@
 
 | 层级 | 健康检查 | 缺失或损坏时 |
 | --- | --- | --- |
-| [**Git**](https://git-scm.com/) | 查找 PATH 和常见用户 / 系统目录，执行 `--version`。 | 回车确认后才准备必需 WinGet，以原生交互安装／修复 `Git.Git`，限定当前用户，刷新本进程 PATH 并二次复检。 |
+| [**Git**](https://git-scm.com/) | 查找 PATH 和常见用户 / 系统目录，执行 `--version`。 | 按官方最新稳定版安装或升级后，刷新当前进程 PATH 并复检。 |
 | fzf | 路径、版本及实际选择选项探针。 | 仅必需时经当前用户 WinGet 安装／修复，当前流程持续复检并续行；健康工具直接复用。 |
 | FVM | 复用健康的 `fvm.exe` / Dart 安装的 `fvm.bat` / `fvm.cmd`，执行 `--version` 与 JSON API 体检。 | 查询官方 GitHub 最新 release，按 x64 / ARM64 选 ZIP，显示完整来源与 SHA-256；回车确认后下载、校验并安装到本包 `tools/`。 |
-| [**WinGet / App Installer**](https://learn.microsoft.com/windows/package-manager/winget/) | 只在需要安装 Git / fzf 时执行 `winget --version`。 | Git／fzf 必需分支只打开一次官方页面并等待当前流程复检；各分支保留原有单独确认及权限边界。 |
+| [**WinGet / App Installer**](https://learn.microsoft.com/windows/package-manager/winget/) | 只在需要安装 fzf 时执行 `winget --version`。 | fzf 必需分支只打开一次官方页面并等待当前流程复检；各分支保留原有单独确认及权限边界。 |
 | 符号链接能力 | 最终确认后，在临时目录检验 SDK 链接所需权限并精确清理。 | 给出 Windows“开发者模式”指导后停止；不自动修改设置或要求整套菜单以管理员运行。 |
 
-每一层只修复缺失或损坏分支，健康组件直接复用；安装失败或二次体检失败就停止。已有 FVM 不支持所需 JSON API 时提示先修复或升级，不静默覆盖已有安装。Windows 使用原生工具链；不安装 macOS 的 Homebrew。
+除 Git 外，各层只修复缺失或损坏分支，健康组件直接复用；安装失败或二次体检失败就停止。已有 FVM 不支持所需 JSON API 时提示先修复或升级，不静默覆盖已有安装。Windows 使用原生工具链；不安装 macOS 的 Homebrew。
 
-工具安装是单独确认步骤：**必需工具缺失时回车安装，任意字符取消整个流程。** WinGet 来源与软件包协议均交给原生交互确认；各工具保留原有安装确认；受企业软件策略或用户权限限制时保持失败，不切换到系统安装范围。已有健康 Git / fzf 时不要求 WinGet 存在。
+除 Git 外，工具安装是单独确认步骤：**必需工具缺失时回车安装，任意字符取消整个流程。** WinGet 来源与软件包协议均交给原生交互确认；各工具保留原有安装确认；受企业软件策略或用户权限限制时保持失败，不切换到系统安装范围。已有健康 fzf 时不要求 WinGet 存在。
 
 FVM 独立包来自官方 [`btwld/fvm` release](https://github.com/btwld/fvm/releases)，同时兼容官方旧仓 `leoafarias/fvm` 的发布地址。缺少可验证的 GitHub asset SHA-256 digest、ZIP 路径越界或执行复检失败时停止。本包自己安装的 FVM 路径记录在 `tools/fvm-path.txt`，不写全局 PATH；后续终端命令使用脚本输出的 FVM 完整路径，或自行将该工具目录加入用户 PATH。
 

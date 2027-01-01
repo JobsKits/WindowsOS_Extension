@@ -206,6 +206,7 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
 function Assert-JobsRunnerDirectory {
@@ -771,7 +772,6 @@ function Get-JobsCodegenRequiredSdk {
     }
     if ($null -eq $sdk) {
         if ($binding.Version -cnotmatch '^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$') { throw '缺失的项目 SDK 没有精确可验证的数字版本；保留未知fork/channel绑定，未猜测或替换SDK。' }
-        [void](Get-JobsCodegenNativeTool 'Git.Git' 'git.exe')
         $candidates = @('fvm.bat','fvm.cmd')
         $pointer = Join-Path (Get-JobsInstallRoot) 'tools/fvm-path.txt'
         if (Test-Path -LiteralPath $pointer -PathType Leaf) { $candidates += (Get-Content -LiteralPath $pointer -Raw -Encoding UTF8).Trim() }
@@ -1091,6 +1091,7 @@ function Invoke-JobsFlutterCodegenAction {
     if (@($plan | Where-Object Name -eq 'build_runner').Count -gt 0) { $delete = Read-JobsCodegenDeleteConsent }
     # 确认后再次校验项目，避免预览期间目录或配置文件被替换成链接。
     Assert-JobsFlutterProject $project
+    Invoke-JobsWindowsGitHealth
     $sdk = Get-JobsCodegenRequiredSdk $project
     $protobuf = $null
     if (@($plan | Where-Object Tool -eq 'Protoc').Count -gt 0) { $protobuf = Get-JobsCodegenProtobufTools $sdk $project }

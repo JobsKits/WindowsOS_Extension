@@ -430,7 +430,7 @@ $ErrorActionPreference='Stop'
 $interactiveMenu=($Mode -eq 'Menu')
 try {
     Write-JobsEnterChoiceText 'Git 动态代理配置' -ForegroundColor Green
-    Write-JobsEnterChoiceText '安装会备份并修改用户 PATH 和专用运行文件。Git 优先尝试系统代理，代理不可用时直连。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '先检查 Git，按需安装或升级，再备份并修改用户 PATH 和专用运行文件。Git 优先尝试系统代理，代理不可用时直连。' -ForegroundColor Green
     Write-JobsEnterChoiceText '代理仅用于本次 Git 进程及子进程，可从菜单恢复。日志在 LocalAppData 下的 JobsGitNetworkStrategy。' -ForegroundColor Green
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or $PSVersionTable.PSEdition -ne 'Desktop') { throw '请在 Windows PowerShell 5.1 通过本包 CMD 入口运行。' }
     if ($Mode -in @('Menu','Restore') -and [Console]::IsInputRedirected) { throw '当前没有交互终端；未修改配置。' }

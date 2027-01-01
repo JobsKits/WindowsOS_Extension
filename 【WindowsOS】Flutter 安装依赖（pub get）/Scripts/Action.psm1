@@ -207,6 +207,7 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
 # 只装饰 Pub 任务的终端副本。两路 SDK 原始输出继续交给原有解析器和日志。
@@ -446,6 +447,7 @@ function Invoke-JobsFlutterAction {
     Write-JobsWorkerMessage '优先使用项目 FVM，否则查找 PATH 下的 Flutter。先询问是否直接删除根目录 pubspec.lock，再逐包执行 pub upgrade 和 pub get，按现有约束取最新兼容依赖。会联网并更新锁文件和 .dart_tool。' -Intro
     if ([Console]::IsInputRedirected) { throw '需要真实交互终端。' }
     if (-not (Read-JobsPubGetConsent)) { throw '输入已结束，未执行 flutter pub get。' }
+    Invoke-JobsWindowsGitHealth
     Confirm-JobsPubLock $Directory {
         param($prompt)
         Write-JobsEnterChoiceText ($prompt + '：') -NoNewline -Question

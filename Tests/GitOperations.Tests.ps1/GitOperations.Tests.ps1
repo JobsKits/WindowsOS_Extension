@@ -27,6 +27,7 @@ function Invoke-Fixture {
 function Start-Operation {
     param([string]$Id,[string]$Message,[switch]$Retry,[switch]$SkipPush)
     $module = Import-Module (Join-Path $packages[$Id].PackagePath 'Scripts/Action.psm1') -DisableNameChecking -Force -PassThru
+    & $module { function script:Invoke-JobsWindowsGitHealth { } }
     try {
         & $module {
             param($Target,$Answer,$Fail,$Skip)
@@ -58,6 +59,7 @@ function Start-Operation {
 function Test-Remote {
     param([string]$Id,[string[]]$Lines,[string]$Expected,[switch]$InvalidReceipt)
     $module = Import-Module (Join-Path $packages[$Id].PackagePath 'Scripts/Action.psm1') -DisableNameChecking -Force -PassThru
+    & $module { function script:Invoke-JobsWindowsGitHealth { } }
     try {
         $result = & $module {
             param($Target,$Queue,$Bad)
@@ -143,6 +145,20 @@ try {
     [IO.File]::WriteAllText((Join-Path $repo '.gitignore'),'ignored')
     [IO.File]::WriteAllText((Join-Path $repo 'ignored'),'secret')
     [IO.File]::WriteAllText((Join-Path $repo 'alpha'),'one')
+    # 用失败替身确保体检在业务探针、读取索引和 git add 之前。
+    $guard = Import-Module (Join-Path $packages['git-add'].PackagePath 'Scripts/Action.psm1') -PassThru -DisableNameChecking -Force
+    try {
+        $stopped = $false
+        try {
+            & $guard {
+                param($Path)
+                function Invoke-JobsWindowsGitHealth { throw 'Git health fixture' }
+                function Find-JobsExecutable { throw '早于体检调用了 Git' }
+                Invoke-JobsFeature $Path
+            } $sub
+        } catch { $stopped = $_.Exception.Message -ceq 'Git health fixture' }
+        Assert-Operation ($stopped -and -not (Invoke-Fixture @('diff','--cached','--name-only'))) 'Git 体检失败时停止，暂存区保持不变'
+    } finally { Remove-Module $guard }
     Start-Operation 'git-add'
     $names = @(Invoke-Fixture @('diff','--cached','--name-only'))
     Assert-Operation ($names.Count -eq 2 -and $names -contains 'alpha' -and $names -contains '.gitignore') '仅 add 从根暂存，遵守忽略'

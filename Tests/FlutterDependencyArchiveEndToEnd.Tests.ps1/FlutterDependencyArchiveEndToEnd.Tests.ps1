@@ -311,6 +311,7 @@ $installer=Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅
 $package=Join-Path $temp '发布包 中文 & spaces'
 &$installer {param($p,$d)New-JobsPackageRelease -PackagePath $p -Destination $d} (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具') $package|Out-Null
 $module=Import-Module (Join-Path $package 'Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+& $module { function script:Invoke-JobsWindowsGitHealth { } }
 $project=Join-Path $temp '项目 with spaces'
 $target=Join-Path $project 'build/windows'
 $output=Join-Path $temp 'exported'
@@ -328,7 +329,7 @@ try{
   $script:RealArchiveProcess=${function:Invoke-JobsSetupProcess}
   function script:Get-JobsInstallRoot{$script:fixtureRoot}
   function script:Test-JobsSetupInteractive{$true}
-  function script:Read-Host{param($Prompt)if($Prompt -like '*完整提取本层*'){return 'all'};if($Prompt.StartsWith('输入精确')){return $script:fixtureAnswer};return ''}
+  function script:Read-Host{param($Prompt)if($Prompt -like '*完整提取本层*'){return 'all'};if($Prompt.StartsWith('输入全大写 YES（区分大小写） 导入')){return $script:fixtureAnswer};return ''}
   function script:Get-JobsSetupFzf{param($p)'fixture-fzf'}
   function script:Get-JobsArchiveDart{param($p)$script:fixtureDart}
   function script:Read-JobsArchiveDirectory{param($Prompt,$Default,$MayBeMissing)if($script:fixtureOperation-ceq'import'){return $script:fixtureSnapshot};return $script:fixtureOutput}

@@ -723,6 +723,7 @@ function Invoke-JobsProjectDependencyAction {
         $introAnswer = Read-JobsEnterChoiceHost '按回车继续，Ctrl+C 取消'
         if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
     } until ($introAnswer.Length -eq 0)
+    Invoke-JobsWindowsGitHealth
     if ($Action -eq 'pub-get') {
         & $pub { param($p,$read) Confirm-JobsPubLock $p $read } $project {
             param($prompt)

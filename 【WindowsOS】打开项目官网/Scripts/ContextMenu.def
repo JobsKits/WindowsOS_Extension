@@ -1,0 +1,4 @@
+LIBRARY JobsProjectWebsiteContextMenu
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

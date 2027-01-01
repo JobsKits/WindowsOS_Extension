@@ -182,6 +182,7 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 
 function Write-JobsPullMessage {
     param([string]$Message, [switch]$Success)
@@ -471,8 +472,9 @@ function Invoke-JobsGitAction {
         $env:LC_ALL = 'C'
         $env:GIT_TERMINAL_PROMPT = '0'
         $env:GIT_MERGE_AUTOEDIT = 'no'
+        Invoke-JobsWindowsGitHealth
         $git = Find-JobsExecutable -Name 'git.exe' -Candidates @('git')
-        if (-not $git) { throw '需要 Git for Windows；请先安装 Git，再运行本功能。' }
+        if (-not $git) { throw 'Git 体检后无法定位 git.exe，已停止。' }
         $probe = Invoke-JobsPullGit $git $Directory @('rev-parse', '--is-inside-work-tree') -AllowFailure
         if ($probe.ExitCode -ne 0 -or $probe.StdOut.Trim() -ne 'true') { return }
         if (-not (Confirm-JobsScriptStart @('拉取当前分支的上游更新', '执行 fetch 和 merge。未提交改动需另行确认保护，冲突时可选择恢复。'))) { return }

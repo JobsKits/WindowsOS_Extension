@@ -20,7 +20,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：34（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：35（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[GitHealth.psm1](./GitHealth.psm1) 随本包部署。依赖 Git 的执行分支调用 `Invoke-JobsWindowsGitHealth` 检查官方版本，按需安装或升级，复检通过后继续。
 
 本目录随独立包完整部署，不依赖总仓或其它包。桌面菜单安装与 Git 动态配置分开：菜单安装器只注册入口；用户点击后才进入配置确认。操作步骤、支持范围、路径优先级及恢复边界见[包 README](../README.md)。
 
@@ -40,7 +42,7 @@
 
 ## 二、<span id="dependencies">依赖与执行边界</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-使用系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 5.1 Desktop 和 .NET Framework 编译 C# 桥接，菜单安装无须 MSVC。业务配置要求已有健康的 [**Git for Windows**](https://gitforwindows.org/)；HTTP 预检优先复用该安装或系统的 [**curl**](https://curl.se/docs/manpage.html)，没有工具时交回原始 Git，不联网安装依赖。
+使用系统 [**Windows PowerShell**](https://learn.microsoft.com/powershell/scripting/windows-powershell/overview) 5.1 Desktop 和 .NET Framework 编译 C# 桥接，菜单安装无须 MSVC。安装动态入口前自动检查 [**Git for Windows**](https://gitforwindows.org/)；HTTP 预检优先复用该安装或系统的 [**curl**](https://curl.se/docs/manpage.html)，没有工具时交回原始 Git，不联网安装依赖。
 
 `Policy.ps1/Policy.ps1` 不是人工使用入口，不应手工拼接编码参数。安装、检查或恢复请运行上层 [ConfigureGit.cmd](../ConfigureGit.cmd/ConfigureGit.cmd)。系统代理只读取；代理变量和命令行配置仅传给当次业务子进程。原生 Git 的原始错误不写进脱敏审计。
 

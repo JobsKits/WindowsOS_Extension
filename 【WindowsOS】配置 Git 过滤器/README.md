@@ -20,7 +20,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：23（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：24（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+业务首次调用 Git 前，运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败则停止本项。
 
 在资源管理器中右键单选文件夹，点击 **🧰 配置 Git 过滤器**。
 
@@ -34,7 +36,7 @@ Windows 11 可先点「显示更多选项」。核对真实目标和过滤规则
 | 已建仓的工作树根目录，包括使用 `.git` 文件的工作树 | 只配置本仓 Git 过滤器，核对精确文档路径、工作区标签和有效行数，保留已有暂存内容。新增受控文档后可再次运行 |
 | 指向目录的 `.lnk` 快捷方式 | 使用真实目标。普通文件、多选、驱动器根目录、目录重解析点、`.git` 元数据及其内部路径不提供入口 |
 
-- Windows 10 或 11 需要系统 Windows PowerShell 5.1，以及 [**Visual Studio Build Tools**](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 的 C++ 桌面开发组件、Windows SDK 和与资源管理器架构相符的 MSVC。使用菜单前请安装 [**Git**](https://git-scm.com/) 与 [**Node.js**](https://nodejs.org/)，使 `git` 和 `node` 可从 `PATH` 运行。
+- Windows 10 或 11 需要系统 Windows PowerShell 5.1，以及 [**Visual Studio Build Tools**](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 的 C++ 桌面开发组件、Windows SDK 和与资源管理器架构相符的 MSVC。请安装 [**Node.js**](https://nodejs.org/)，使 `node` 可从 `PATH` 运行。
 - 双击 [Manage.cmd](./Manage.cmd) 打开本项管理面板，或在总面板勾选「🧰 配置 Git 过滤器」。初始空选，按下安装／更新或卸载按钮才会操作。确认前可关闭窗口。面板只管理菜单，安装时不会配置仓库。
 - 默认安装到当前用户的 `%LOCALAPPDATA%\Jobs\WindowsExtension\extensions\git-filter`，也可选择包内 `work\WindowsExtension` 路线。管理日志在面板查看。生成的是本包的 `JobsGitFilterContextMenu.dll`，缺编译工具时在注册前停止。
 - 卸载只撤销本包菜单和 COM 注册，保留日志、备份、项目内的文件与已配置的仓库过滤器。迁移源码时复制[整个功能目录](./Scripts/README.md)，不要只复制启动器。

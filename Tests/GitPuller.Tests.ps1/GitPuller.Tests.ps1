@@ -368,6 +368,7 @@ try {
     Import-Module (Join-Path $standalone 'Scripts/Common.psm1') -DisableNameChecking
     $script:git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
     $module = Import-Module (Join-Path $standalone 'Scripts/Action.psm1') -PassThru -DisableNameChecking
+    & $module { function script:Invoke-JobsWindowsGitHealth { } }
 
     $ordinary = Join-Path $temporary 'ordinary'
     [void][IO.Directory]::CreateDirectory($ordinary)

@@ -35,6 +35,7 @@ function Convert-JobsReleaseLayoutRelativePath {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
 function Assert-JobsRunnerDirectory {
@@ -373,7 +374,8 @@ function Confirm-JobsScriptStart {
 function Invoke-JobsFeature {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Target)
-    if (-not (Confirm-JobsScriptStart @('Flutter 项目体检', '用项目 SDK 查询版本并执行 flutter doctor -v。可能联网更新 SDK 缓存，不安装依赖。'))) { return }
+    if (-not (Confirm-JobsScriptStart @('Flutter 项目体检', '用项目 SDK 查询版本并执行 flutter doctor -v。检查并按需安装或升级 Git，可能联网更新 SDK 缓存。'))) { return }
+    Invoke-JobsWindowsGitHealth
     Invoke-JobsFlutterDoctorAction -Target (Resolve-JobsTarget $Target)
 }
 Export-ModuleMember -Function Invoke-JobsFeature

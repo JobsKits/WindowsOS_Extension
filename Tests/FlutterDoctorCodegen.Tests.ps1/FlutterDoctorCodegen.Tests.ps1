@@ -440,6 +440,8 @@ ffigen:
     [IO.File]::WriteAllText($pubspec, "dependencies: {flutter: {sdk: flutter}}`ndev_dependencies: {build_runner: any, flutter_launcher_icons: any}`n")
     Assert-Flutter (@(& $codegen { param($Path) Get-JobsCodegenPlan $Path } $project).Count -eq 1) 'flow 依赖可识别，icons 缺配置跳过'
     & $codegen {
+        function script:Invoke-JobsWindowsGitHealth { $script:GitChecks++ }
+        $script:GitChecks = 0
         function script:Read-JobsCodegenConsent { return $false }
         function script:Get-JobsCodegenRequiredSdk { param($Project) $script:RequiredSdkCalls++; return Get-JobsFlutterSdk $Project }
         function script:Get-JobsCodegenProtobufTools { throw 'HARD_DENY_UNPLANNED_PROTOBUF' }
@@ -452,6 +454,7 @@ ffigen:
     Assert-Flutter (@(& $codegen { $script:Calls }).Count -eq 0 -and (& $codegen {$script:RequiredSdkCalls}) -eq 0) '取消发生在SDK必要获取及pub get之前'
     & $codegen { function script:Read-JobsCodegenConsent { return $true }; function script:Read-JobsCodegenDeleteConsent { return $false } }
     & $codegen { param($Path) Invoke-JobsFlutterCodegenAction $Path } $project
+    Assert-Flutter ((& $codegen { $script:GitChecks }) -eq 1) '只在确认后体检 Git'
     $calls = @(& $codegen { $script:Calls })
     Assert-Flutter ($calls.Count -eq 3 -and ($calls[0].Arguments -join ' ') -ceq '--version' -and ($calls[1].Arguments -join ' ') -ceq 'pub get') '确认后先补齐SDK、获取依赖再生成'
     Assert-Flutter ($calls[2].Arguments -notcontains '--delete-conflicting-outputs') '未明确同意不追加冲突删除参数'

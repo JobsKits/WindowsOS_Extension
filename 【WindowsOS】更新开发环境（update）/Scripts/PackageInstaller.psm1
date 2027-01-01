@@ -427,7 +427,7 @@ function New-JobsPackageRelease {
     # 只发布更新菜单本身。安装时缺少更新脚本必须失败，不能发布空入口。
     $files = @('Extension.json', 'Scripts/Common.psm1', 'Scripts/Action.psm1', 'Scripts/Invoke.ps1',
         'Scripts/Manage.ps1', 'Scripts/ManagementWorker.ps1', 'Scripts/SelectionPanel.psm1',
-        'Scripts/PackageInstaller.psm1', 'Scripts/Update.ps1')
+        'Scripts/PackageInstaller.psm1', 'Scripts/GitHealth.psm1', 'Scripts/Update.ps1')
     foreach ($name in @('Manage.cmd', 'Manage.vbs', 'README.md')) {
         if (Test-Path -LiteralPath (Resolve-JobsScriptLayoutPath (Join-Path $package $name)) -PathType Leaf) { $files += $name }
     }

@@ -87,6 +87,7 @@ try {
     Invoke-FixtureGit $root @('init','-q')
     Invoke-FixtureGit $root @('init','--bare','-q',$bare)
     $module = Import-Module $modulePath -PassThru -Force -DisableNameChecking
+    & $module { function script:Invoke-JobsWindowsGitHealth { } }
     & $module {
         function script:Start-Process { param($FilePath) $script:opened += $FilePath }
         function script:Clear-JobsGitPendingKeys {}

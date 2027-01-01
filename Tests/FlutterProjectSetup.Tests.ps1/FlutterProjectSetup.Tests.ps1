@@ -274,6 +274,7 @@ $tempBase = if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { [
 $temp = Join-Path $tempBase ('jobs-flutter-setup-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temp)
 $module = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+& $module { function script:Invoke-JobsWindowsGitHealth { } }
 try {
     $caseName = 'Jobs_Setup_Env_' + [guid]::NewGuid().ToString('N')
     [Environment]::SetEnvironmentVariable($caseName, 'original', 'Process')

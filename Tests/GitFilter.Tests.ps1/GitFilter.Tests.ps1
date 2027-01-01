@@ -63,6 +63,7 @@ try {
     $release = Join-Path $root '发布 [过滤器]'
     New-JobsPackageRelease -PackagePath $package -Destination $release | Out-Null
     $module = Import-Module (Join-Path $release 'Scripts/Action.psm1') -PassThru -Force -DisableNameChecking
+    & $module { function script:Invoke-JobsWindowsGitHealth { } }
     & $module { function script:Read-Host { [Console]::ReadLine() } }
     Invoke-FixtureGit $root @('init','-q')
     $parentConfig = (Get-FileHash -LiteralPath (Join-Path $root '.git/config')).Hash

@@ -306,6 +306,8 @@ $registeredPackageFolders = @{}
 $different = @()
 # 总面板的 Installer.psm1 支持多叶包状态；单功能基础模板保持独立。
 $panelSource = Join-Path $root 'Infrastructure/SelectionPanel.psm1'
+$gitSource = Join-Path $root 'Infrastructure/GitHealth.psm1'
+$gitHash = (Get-FileHash -LiteralPath $gitSource).Hash
 $shortcutSource = Join-Path $root 'Infrastructure/ShortcutTarget.h'
 $shortcutHash = (Get-FileHash -LiteralPath $shortcutSource).Hash
 foreach ($relative in @('管理面板/Scripts/SelectionPanel.psm1')) {
@@ -355,6 +357,8 @@ foreach ($package in $packages) {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,SelectionPanel.psm1') { throw '「仅创建GitHub远程仓库」只覆盖原生菜单安装器和面板词库。' }
         } elseif ($package.Id -ceq 'open-readme' -and $package.Name -ceq 'JobsReadmeOpener') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,SelectionPanel.psm1') { throw '打开 README.md 只覆盖原生菜单安装器和面板词库。' }
+        } elseif ($package.Id -ceq 'project-website' -and $package.Name -ceq 'JobsProjectWebsite') {
+            if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1') { throw '打开项目官网只覆盖原生菜单安装器、选择入口和面板词库。' }
         } elseif ($package.Id -ceq 'mermaid-export' -and $package.Name -ceq 'JobsMermaidExporter') {
             if (($overrides -join ',') -cne 'PackageInstaller.psm1,Invoke.ps1,SelectionPanel.psm1') { throw 'Mermaid 只覆盖菜单安装、桌面与文档入口和面板词库。' }
         } elseif ($package.Id -ceq 'file-volumes' -and $package.Name -ceq 'JobsFileVolumes') {
@@ -382,6 +386,19 @@ $managementFolders = @(Get-ChildItem -LiteralPath $root -Directory | Where-Objec
 })
 foreach ($folder in $managementFolders) {
     $scripts = Join-Path $folder.FullName 'Scripts'
+    # 包内 Action 可单独发布，旧版 Flutter、聚合内核及运行器嵌套副本同样要检查。
+    foreach ($actionSource in Get-ChildItem -LiteralPath $scripts -Recurse -File -Filter 'Action.psm1') {
+        $indirect = $actionSource.DirectoryName -eq $scripts -and $folder.Name -in @(
+            '【WindowsOS】更新开发环境（update）','【WindowsOS】前端开发相关辅助工具','【WindowsOS】配置 Git 动态代理'
+        )
+        if (-not $indirect -and -not (Select-String -LiteralPath $actionSource.FullName -SimpleMatch 'GitHealth.psm1' -Quiet)) { continue }
+        $destination = Join-Path $actionSource.DirectoryName 'GitHealth.psm1'
+        if ($Write) { Copy-Item -LiteralPath $gitSource -Destination $destination -Force }
+        if (-not (Test-Path -LiteralPath $destination -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $destination).Hash -ne $gitHash) {
+            $different += $destination.Substring($root.Length + 1)
+        }
+    }
     foreach ($menuSource in Get-ChildItem -LiteralPath $scripts -Recurse -File -Filter 'ContextMenu.cpp') {
         if (-not (Select-String -LiteralPath $menuSource.FullName -SimpleMatch '#include "ShortcutTarget.h"' -Quiet)) {
             continue

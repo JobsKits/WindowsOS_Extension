@@ -21,9 +21,11 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：17（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：18（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-在 [**Windows**](https://www.microsoft.com/windows) 桌面空白处右键，选择「🔄 更新开发环境（update）」即可更新指定的已安装开发工具。点击后会立即检查并执行符合条件的升级，可能联网、下载、写入软件目录或触发安装器授权。
+回车确认后，独立于 WinGet 版本锁定，运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败计入汇总，继续处理其它工具。
+
+在 [**Windows**](https://www.microsoft.com/windows) 桌面空白处右键，选择「🔄 更新开发环境（update）」后按回车，先体检 Git，再检查指定的已安装开发工具，可能联网、下载、写入软件目录或触发安装器授权。
 
 ## 一、<span id="install">添加或移除菜单</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -34,7 +36,7 @@
 
 ## 二、<span id="scope">更新范围与进度</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-[执行脚本](./Scripts/Update.ps1/README.md) 按已安装清单和允许的 ID 更新 [**WinGet**](https://learn.microsoft.com/windows/package-manager/winget/) 开发工具，以及已安装的 [**npm**](https://docs.npmjs.com/cli/commands/npm-update) 全局工具。尊重锁定，不主动提权或代接受协议。npm 保留显式配置。自动选源时，只有明确识别为中国大陆才会探测大陆镜像。境外和地区未知时只用官方源，低速时降低并发。终端支持颜色时退出码 `0` 显示绿色，非零显示红色，日志始终为纯文本。不运行 Windows Update。
+[执行脚本](./Scripts/Update.ps1/README.md) 按已安装清单和允许的 ID 更新 [**WinGet**](https://learn.microsoft.com/windows/package-manager/winget/) 开发工具，以及已安装的 [**npm**](https://docs.npmjs.com/cli/commands/npm-update) 全局工具。WinGet 尊重锁定，不主动提权或代接受协议。npm 保留显式配置。自动选源时，只有明确识别为中国大陆才会探测大陆镜像。境外和地区未知时只用官方源，低速时降低并发。终端支持颜色时退出码 `0` 显示绿色，非零显示红色，日志始终为纯文本。不运行 Windows Update。
 
 终端在同一行刷新工具报告的下载量或百分比，行尾 `| / - \` 轮换。无可信总量时不估算百分比。警告、错误和结果单独展示。按 `Ctrl+C` 停止后续操作，已完成的升级保留。
 

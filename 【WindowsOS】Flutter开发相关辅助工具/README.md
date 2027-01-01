@@ -32,7 +32,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：283（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：284（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+执行依赖 Git 的 Flutter 或 SDK 操作前，运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败则停止本项。
 
 `JobsFlutterTools` 是 Flutter 工程右键菜单的统一入口。
 
@@ -80,7 +82,7 @@
 
 - **Flutter 选择**：主线平台首项推荐 [FVM](https://fvm.app/)，复用当前工程 SDK 或进入已有安装 / 切换流程；该流程结束后输入 `CONTINUE` 才继续使用实际项目 SDK，取消不会默默进入下游。系统模式复用 PATH 中的普通 Flutter、手动指定 SDK 根目录，或从 [Flutter 官方归档](https://docs.flutter.dev/install/archive) 选择 Stable 版并校验官方元数据 SHA-256、解压到当前用户缓存。系统模式只绑定本工具本次流程及工程配置，不改计算机全局 PATH、不删除原 `.fvmrc`。两个模式均检查 Flutter 与同源 Dart。
 - **Java 选择**：仅 Android / 独立 Gradle 和 Java 管理动作需要该选择。纯 Web / Windows 桌面跳过 JDK；OpenHarmony 使用实际匹配 DevEco 的 Java 并显示检测版本。首项推荐原生 [JEnv-for-Windows](https://github.com/FelixSelter/JEnv-for-Windows)，它与 macOS 的 [jenv.be](https://www.jenv.be/) 为不同实现。也可复用系统 JDK、手动指定目录，或选择 [Temurin](https://adoptium.net/) 主版本 17 / 21 / 25 / 27 / 26 / 11 / 8，按本机 x64 / ARM64 获取官方 API 元数据与 ZIP 并校验 SHA-256。系统中只有 JRE、java/javac 主版本不一致，或选择与工程 Gradle/AGP 不兼容时停止，不擅自升级工程版本。
-- **jEnv 安装与绑定**：有健康 Git 时从作者仓库首次克隆到用户缓存，显示并记录提交，后续复用同一缓存；源码改动或 origin 不符时停止。直接调用上游 `add` / `local` 模块写入其原生 `APPDATA` 下 `JEnv/jenv.config.json`，保留 global 和其它项目映射并先备份；避开主脚本会修改全局 PATH 的初始化，不安装全局 shim。缺 Git 时经确认复用本包 WinGet 依赖安装与复检；取消则停止，或返回选择系统 Java。后续在其它终端使用 jEnv 时仍须按上游说明自行初始化；本工具直接为 Gradle 子进程绑定 JDK。
+- **jEnv 安装与绑定**：有健康 Git 时从作者仓库首次克隆到用户缓存，显示并记录提交，后续复用同一缓存；源码改动或 origin 不符时停止。直接调用上游 `add` / `local` 模块写入其原生 `APPDATA` 下 `JEnv/jenv.config.json`，保留 global 和其它项目映射并先备份；避开主脚本会修改全局 PATH 的初始化，不安装全局 shim。首次克隆前自动体检 Git，失败则停止。后续在其它终端使用 jEnv 时仍须按上游说明自行初始化；本工具直接为 Gradle 子进程绑定 JDK。
 - **Java 生效范围**：所选完整 JDK 通过本次进程 `JAVA_HOME`、PATH 和 `GRADLE_OPTS` 的 `org.gradle.java.home` 传给 Wrapper 与构建插件，结束后精确恢复未设置 / 空值 / 原值。工程已有 `android/gradle/gradle-daemon-jvm.properties` 时停止要求核对，它优先于常规 Java 环境。不会运行全局 `flutter config --jdk-dir`。
 
 [Gradle](https://docs.gradle.org/current/userguide/gradle_wrapper.html) 版本始终取 `android/gradle/wrapper/gradle-wrapper.properties` 的固定 `distributionUrl`，不依据 Java 自动升级 Gradle 或 AGP。优先使用项目 `distributionSha256Sum`；没有时从官方 `.sha256` 获取可信摘要。默认自动选路，大陆出口优先腾讯分发。可手选仅官方或官方失败后回退到腾讯分发和阿里云插件镜像。镜像 ZIP 仍用项目或官方摘要核验。连接与无数据读取设单次时限，网络失败后持续自动重试并轮换来源；传输有进度时持续进行，没有总时长和次数上限。支持来源校验后的续传，失败或取消保留临时文件；不用 `-k`、不改系统代理或持久镜像。
@@ -354,7 +356,7 @@ Windows 终端的 SDK 对照信息在官方 API 超时后依次查询官方存�
 
 Harmony Flutter 是适配分支，普通 Flutter 安装并不会自动带来 Harmony 构建能力。“安装/切换Flutter@OpenHarmony SDK”从 [CPF-Flutter 适配仓库](https://gitcode.com/CPF-Flutter/flutter_flutter) 读取带 `ohos` 的正式或预发布 tag（兼容 `v` 前缀），稳定 tag 优先、同组按基础版本倒序，以 fzf 单选；Esc／Ctrl+C 取消，← 返回版本列表并保留查询。最终选中明确执行项后按空格继续。显示完整来源、tag、不可变 commit 和缓存位置，不默认安装浮动最新版。原生 SDK 选择器仍使用原生 Flutter 发布清单。
 
-OpenHarmony SDK 下载到当前用户本地应用数据中的 `JobsFlutter/fvm/harmony/versions/custom_jobs_ohos_<commit>`，仅复用来源、commit 及源码状态相符的缓存；冲突目录和已有源码改动会阻断，不覆盖。克隆使用完整 Git 历史，所选 tag 在选择期间改变、与分支同名或缺少 `build hap` 能力时停止。缺 Git/FVM/fzf 时沿用原生选版入口的健康检查与分别确认安装；FVM 独立 ZIP 核对官方 SHA-256。
+OpenHarmony SDK 下载到当前用户本地应用数据中的 `JobsFlutter/fvm/harmony/versions/custom_jobs_ohos_<commit>`，仅复用来源、commit 及源码状态相符的缓存；冲突目录和已有源码改动会阻断，不覆盖。克隆使用完整 Git 历史，所选 tag 在选择期间改变、与分支同名或缺少 `build hap` 能力时停止。Git 自动体检，缺 FVM/fzf 时沿用原生选版入口的分别确认安装；FVM 独立 ZIP 核对官方 SHA-256。
 
 FVM 在私有影子项目中执行 `use custom_jobs_ohos_<commit> --skip-setup --skip-pub-get`，初始化并检查实际 Flutter commit、`build hap --help`，随后才发布真实项目的 `.fvmrc` 与 `.fvm/flutter_sdk` 绝对目录联接。保留已有额外配置、flavors、IDE、ignore、源码与其它 `.fvm` 元数据，不运行 pub get、不生成 `ohos/`、不安装 DevEco、不运行打包。`.fvmrc` 的 `cachePath` / `flutterUrl` 指向所选隔离缓存与适配来源；使用其它 flavors 前也要核对其版本是否在该来源可用。不会设置 FVM 全局 fork 或 global，不改用户/系统 PATH、`JAVA_HOME` 或全局 Flutter 配置。
 
@@ -473,7 +475,7 @@ Android 名称以英文字母或数字开头，可含下划线、点和连字符
 <!-- /JOBS_SOURCE_SCRIPT_PACKAGES -->
 **键盘选择依赖：** 仅实际进入多项选择或最终执行确认时准备 fzf；健康路径、版本和真实选项探针通过就复用。缺失或损坏时沿当前流程调用当前用户 WinGet 安装／修复并刷新本进程 PATH；App Installer 缺失时仅打开一次官方界面并等待本流程复检，许可与系统权限由本人处理。网络失败持续重试至成功或 Ctrl+C；明确权限、磁盘、许可、版本阻塞停止。选择器不继承用户执行选项。↑／↓／Tab 导航，← 返回上一层，Esc／Ctrl+C 取消。未进入选择、单一可复用目标、只读检查和管理 GUI 不因此安装依赖。
 
-**代码生成必需依赖：** 计划与确认前只读，取消不准备 SDK 或生成工具。明确同意后复用所选项目 Flutter 与同源 Dart；精确 FVM 版本缺失时，Git／FVM 按需准备，FVM 官方独立 ZIP 核对发布摘要，在私有影子项目获取该版本并复检来源、缓存和真实配置 SHA，不执行 `fvm use` 或改写项目绑定。健康 custom SDK 保留；缺 SDK 又没有精确版本、未知 fork／channel 或来源冲突时要求先明确配置，不猜测任意最新版。只有计划确实包含 Protobuf 才准备当前用户 `Google.Protobuf` 和所选 Dart 的私有 `PUB_CACHE` 中的 `protoc_plugin`，通过明确 `--plugin` 路径及子进程环境使用，不覆盖全局插件／缓存。原生许可、系统权限仍由本人处理；网络失败沿当前流程重试，确定阻塞停止。Doctor 仍为只读检查，不因此安装工具。
+**代码生成必需依赖：** 计划与确认前只读，取消不准备 SDK 或生成工具。明确同意后复用所选项目 Flutter 与同源 Dart；精确 FVM 版本缺失时，Git／FVM 按需准备，FVM 官方独立 ZIP 核对发布摘要，在私有影子项目获取该版本并复检来源、缓存和真实配置 SHA，不执行 `fvm use` 或改写项目绑定。健康 custom SDK 保留；缺 SDK 又没有精确版本、未知 fork／channel 或来源冲突时要求先明确配置，不猜测任意最新版。只有计划确实包含 Protobuf 才准备当前用户 `Google.Protobuf` 和所选 Dart 的私有 `PUB_CACHE` 中的 `protoc_plugin`，通过明确 `--plugin` 路径及子进程环境使用，不覆盖全局插件／缓存。原生许可、系统权限仍由本人处理；网络失败沿当前流程重试，确定阻塞停止。除 Git 体检外，Doctor 仍为只读检查，不因此安装工具。
 
 **必要 WinGet 分支：** 只有已经进入安装／修复且本人通过原有确认的流程才准备 App Installer／WinGet；工具健康、只读或取消时不获取。一键配置的 Web 目标不安装浏览器。缺失时只打开一次官方界面并在当前流程复检，不要求重开菜单；命令不再传自动接受协议或禁用交互旗标，许可和权限由本人处理。暂时网络失败沿本次流程退避，间隔封顶 30 秒，Ctrl+C 停止；取消／重启请求及确定的权限、许可、版本和包阻塞直接返回。成功后刷新本进程 PATH 并运行原必要工具复检，不持久化修改 PATH。
 

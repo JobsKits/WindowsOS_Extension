@@ -284,6 +284,7 @@ $scripts=Join-Path $package 'Scripts'
 [void][IO.Directory]::CreateDirectory((Join-Path $project 'lib'))
 [IO.File]::WriteAllText((Join-Path $project 'package.json'),'{}')
 $module=Import-Module (Join-Path $scripts 'ProjectSetup.psm1') -PassThru -DisableNameChecking
+& $module { function script:Invoke-JobsWindowsGitHealth { } }
 try {
     $shapes=@(
         @('gradle','android',(Join-Path $temp 'gradle/caches/modules-2'),'modules-2'),

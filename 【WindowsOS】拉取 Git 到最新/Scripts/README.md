@@ -19,7 +19,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：30（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：31（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[GitHealth.psm1](./GitHealth.psm1) 随本包部署。依赖 Git 的执行分支调用 `Invoke-JobsWindowsGitHealth` 检查官方版本，按需安装或升级，复检通过后继续。
 
 本目录随 [JobsGitPuller](../README.md) 整包独立分发。安装使用包根 [`Manage.cmd`](../Manage.cmd)，卸载使用 [`Manage.cmd`](../Manage.cmd)；已安装右键菜单直接启动本包 `Invoke.ps1/Invoke.ps1`。
 
@@ -37,7 +39,7 @@
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、依赖与运行保护 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-业务依赖 [**Git for Windows**](https://git-scm.com/download/win)，不自动下载或安装依赖。仅当前进程清除 Git 工作树重定向变量、关闭隐藏的终端密码输入并使用 C locale 识别错误；退出恢复原环境，不改代理、全局 Git 配置或系统环境。
+拉取前先体检 [**Git for Windows**](https://git-scm.com/download/win)。仅当前进程清除 Git 工作树重定向变量、关闭隐藏的终端密码输入并使用 C locale 识别错误；退出恢复原环境，不改代理、全局 Git 配置或系统环境。
 
 普通目录静默返回；本地有改动时空行确认，网络失败不进入快照。自动恢复仅管理父仓的 HEAD、index、工作文件和快照内未跟踪文件；子模块、忽略文件、嵌套仓库和外部并发变化按[包说明的边界](../README.md#三保护日志与人工恢复)处理。终端会打印恢复引用与仓库元数据中的恢复记录位置，日志另存于本包当前用户数据目录。
 

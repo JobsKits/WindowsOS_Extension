@@ -6,6 +6,7 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 
 function Write-JobsActionLine {
     param([string]$Text, [ValidateSet('Red','Green','Url')][string]$Style = 'Green', [switch]$Prompt)
@@ -402,14 +403,15 @@ function Invoke-JobsFeature {
     if ([string]::IsNullOrWhiteSpace($title) -or $title -match '[\p{Cc}\p{Zl}\p{Zp}]') { $title = '🪆 加入父仓库' }
     Write-JobsActionLine $title
     Write-JobsActionLine '将当前仓库作为子模块加入最近的父仓，暂存 .gitmodules 和当前提交。条件允许时归集子仓 Git 元数据。'
-    Write-JobsActionLine '保留未提交内容，不联网、不提交、不推送。Ctrl+C 取消。'
+    Write-JobsActionLine '先联网检查 Git 版本，按需安装或升级。登记保留未提交内容，不访问仓库远端、不提交、不推送。Ctrl+C 取消。'
     Write-JobsActionLine ('操作日志保存在 ' + (Join-Path (Get-JobsInstallRoot) 'logs'))
     $directory = Get-PlainEntry (Resolve-JobsTarget -Target $Target)
     if (-not $directory.PSIsContainer -or -not $directory.Parent -or $directory.FullName -match '(?:^|[\\/])\.git(?:[\\/]|$)|[\p{Cc}\p{Zl}\p{Zp}]') {
         throw '请选择有效 Git 工作树根文件夹。'
     }
+    Invoke-JobsWindowsGitHealth
     $script:Git = Find-JobsExecutable -Name 'git.exe' -Candidates @('git')
-    if (-not $script:Git) { throw '请先安装 Git for Windows。' }
+    if (-not $script:Git) { throw 'Git 体检后无法定位 git.exe，已停止。' }
 
     $saved = @{}
     try {

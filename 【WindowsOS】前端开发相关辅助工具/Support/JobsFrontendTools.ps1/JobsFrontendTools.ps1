@@ -1740,7 +1740,12 @@ function Assert-CleanTree {
 function Clear-GeneratedDirectories {
     $paths = @(Get-GeneratedDirectories)
     if (-not $paths.Count) { Write-Step '没有找到当前工程的可清理构建产物。'; return }
+    if (-not $Plan) {
+        Import-Module (Join-Path (Split-Path -Parent $script:SupportRoot) 'Scripts/GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
+        Invoke-JobsWindowsGitHealth
+    }
     $git = Find-Tool @('git.exe', 'git')
+    if (-not $git -and -not $Plan) { throw 'Git 复检失败，未清理任何文件。' }
     if ($git) {
         Push-Location -LiteralPath $script:Root
         try {

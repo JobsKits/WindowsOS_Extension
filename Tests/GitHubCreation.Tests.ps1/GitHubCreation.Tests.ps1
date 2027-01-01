@@ -97,6 +97,7 @@ try {
     foreach ($folder in @('【WindowsOS】仅创建GitHub远程仓库','【WindowsOS】创建GitHub仓库并同步')) {
         $sync = $folder.EndsWith('同步')
         $module = Import-Module (Join-Path $source ($folder + '/Scripts/Action.psm1')) -PassThru -Force -DisableNameChecking
+        & $module { function script:Invoke-JobsWindowsGitHealth { } }
         & $module {
             param($GitPath, $Sync)
             $script:gitPath = $GitPath

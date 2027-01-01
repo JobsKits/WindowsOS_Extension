@@ -381,7 +381,7 @@ try {
         if ($package.Id -in @('flutter-package', 'flutter-doctor', 'flutter-codegen', 'git-rollback')) { $expected = 5 }
         if ($package.Id -in @('android-simulator-create', 'android-simulator-repair', 'harmony-simulator-create', 'harmony-simulator-repair')) { $expected = 3 }
         if ($package.Id -in @('run-authorize', 'run-authorization-revoke', 'file-content-viewer', 'file-hash', 'file-volumes')) { $expected = 2 }
-        if ($package.Id -in @('command-shortcut-create', 'frontend-tools', 'language-tools') -or $gitMenuClasses.ContainsKey($package.Id)) { $expected = 3 }
+        if ($package.Id -in @('command-shortcut-create', 'frontend-tools', 'language-tools', 'project-website') -or $gitMenuClasses.ContainsKey($package.Id)) { $expected = 3 }
         if ($package.Id -in @('file-visibility', 'permanent-delete')) { $expected = 3 }
         if ($package.Id -eq 'mermaid-export') { $expected = 2 }
         if ($package.Id -eq 'hidden-files-toggle') { $expected = 2 }
@@ -447,8 +447,8 @@ try {
                 Assert-Architecture ($item.Key.EndsWith('Jobs.WindowsExtension.' + $package.Id) -or $item.Key.EndsWith('CLSID\{239D7884-83C5-4D66-AB0C-14A2667DCD61}') -or $item.Key.EndsWith('CLSID\{64A7C5BE-E031-4E89-A2D7-75C3F62B1AC9}') -or $item.Key.EndsWith('CLSID\{A41E939F-64E7-49DD-85FA-81F9B8CFD5E2}') -or $item.Key.EndsWith('CLSID\{DD71AE09-8A16-4B08-9868-5A40A9F39F63}')) '原生 COM 只注册本包处理器及 CLSID'
                 continue
             }
-            if ($gitMenuClasses.ContainsKey($package.Id)) {
-                $clsid = $gitMenuClasses[$package.Id]
+            if ($gitMenuClasses.ContainsKey($package.Id) -or $package.Id -ceq 'project-website') {
+                $clsid = if ($package.Id -ceq 'project-website') { '{48F0B1A1-D5D6-4200-8A8B-84B4C4948C64}' } else { $gitMenuClasses[$package.Id] }
                 if ($item.Key -ceq ('Software\Classes\CLSID\' + $clsid)) {
                     Assert-Architecture ($item.InProcServer -ceq (Join-Path $release ('bin/' + $package.Name + 'ContextMenu.dll'))) ($package.Id + ' 处理器来自本包发行目录')
                 } else {
@@ -607,13 +607,14 @@ try {
                 Assert-Architecture ($operation.Count -eq 1 -and $operation[0].Mode -ceq $mode -and $operation[0].Id -ceq $package.Id) ($package.Id + ' 独立管理 ' + $mode)
             }
         }
-        if ($package.Id -ceq 'open-readme') {
-            foreach ($name in @('ReadmeTarget.h','ReadmeRuntime.h','ShortcutTarget.h','ContextMenu.cpp','ContextMenu.def','Build.ps1')) {
-                Assert-Architecture ([IO.File]::Exists((Join-Path $release ('Scripts/' + $name)))) ('README 独立包保留原生构建文件 ' + $name)
+        if ($package.Id -cin @('open-readme','project-website')) {
+            $prefix = if ($package.Id -ceq 'project-website') { 'Website' } else { 'Readme' }
+            foreach ($name in @(($prefix + 'Target.h'),($prefix + 'Runtime.h'),'ShortcutTarget.h','ContextMenu.cpp','ContextMenu.def','Build.ps1')) {
+                Assert-Architecture ([IO.File]::Exists((Join-Path $release ('Scripts/' + $name)))) ($prefix + ' 独立包保留原生构建文件 ' + $name)
             }
             foreach ($mode in @('Install','Uninstall')) {
-                $operation = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @('open-readme') -Installed @('open-readme') -Mode $mode)
-                Assert-Architecture ($operation.Count -eq 1 -and $operation[0].Mode -ceq $mode -and $operation[0].Id -ceq 'open-readme') ('README 独立管理 ' + $mode)
+                $operation = @(Get-JobsPackageOperationPlan -Packages $packages -Selected @($package.Id) -Installed @($package.Id) -Mode $mode)
+                Assert-Architecture ($operation.Count -eq 1 -and $operation[0].Mode -ceq $mode -and $operation[0].Id -ceq $package.Id) ($prefix + ' 独立管理 ' + $mode)
             }
         }
         if ($package.Id -ceq 'environment-update') {

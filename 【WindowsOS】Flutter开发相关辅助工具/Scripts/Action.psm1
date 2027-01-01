@@ -173,6 +173,7 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 
 function Get-JobsToolsFvm {
     param([string]$Project)
@@ -421,6 +422,10 @@ function Invoke-JobsDoctor {
                 return $dart
             }
             $env:JOBS_FLUTTER_DOCTOR_CONFIRMED = '1'
+        } elseif ($Action -notin @('ios-doctor','macos-doctor','linux-doctor')) {
+            if (-not (Confirm-JobsScriptStart @('Flutter 项目体检', '检查 Git for Windows，按需安装或升级，再运行 Flutter 诊断。'))) { return }
+            Invoke-JobsWindowsGitHealth
+            $env:JOBS_FLUTTER_DOCTOR_CONFIRMED = '1'
         }
         & $dart (Join-Path $PSScriptRoot 'FlutterProjectTools.dart') $Action $Project
         if ($LASTEXITCODE -ne 0) { throw ('Flutter 体检失败，退出码：'+$LASTEXITCODE) }
@@ -470,6 +475,7 @@ function Invoke-JobsFeature {
     }
     if ($intro -and -not (Confirm-JobsScriptStart @($menuTitle, $intro))) { return }
     if ($Action.StartsWith('upgrade-', [StringComparison]::Ordinal)) {
+        Invoke-JobsWindowsGitHealth
         $group = if ($Action -ceq 'upgrade-dependencies') { 'all' } else { $Action.Substring('upgrade-'.Length) }
         return (Invoke-JobsDependencyUpgrade -Project $project -Group $group)
     }
@@ -530,6 +536,7 @@ function Invoke-JobsFeature {
         if ($LASTEXITCODE -ne 0) { throw ('Dart 导入修复失败，退出码 ' + $LASTEXITCODE) }
         return
     }
+    if ($Action -eq 'maintenance' -or $Action -clike 'maint-*') { Invoke-JobsWindowsGitHealth }
     if ($Action -ne 'sdk-manage') { $sdk = Get-JobsToolsFvm $project }
     if ($Action -in @('repair-imports','repair-namespace','maintenance') -or $Action -clike 'maint-*') {
         & $sdk.Dart (Join-Path $PSScriptRoot 'FlutterProjectTools.dart') $Action $project

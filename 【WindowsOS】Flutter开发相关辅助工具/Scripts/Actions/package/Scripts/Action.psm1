@@ -517,6 +517,7 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
 function Assert-JobsPackagerDirectory {
@@ -1089,6 +1090,7 @@ function Invoke-JobsFlutterHarmonyAction {
     [void][IO.Directory]::CreateDirectory($logDirectory)
     $script:PackagerLog = Join-Path $logDirectory ('harmony-' + (Get-Date -Format 'yyyy-MM-dd-HH-mm-ss') + '-' + [guid]::NewGuid().ToString('N') + '.log')
     Write-JobsPackagerMessage ('日志：' + $script:PackagerLog)
+    Invoke-JobsWindowsGitHealth
     Invoke-JobsPackagerHarmonyBuild -Project $Target -Type 'all' -Mode 'release' -Flavor '' -FlutterSdk ''
     Write-JobsPackagerMessage '鸿蒙 HAP + APP 打包完成；两种产物均已检查，未签名产物需要先完成签名才能安装。' -Success
 }
@@ -1129,6 +1131,7 @@ function Invoke-JobsFlutterPackageAction {
             $confirmation = Select-JobsFzfItems ('确认构建 ' + $choice + '（按空格确认）') @('构建并写入所选工程') -Child -ConfirmWithSpace
             if ($confirmation.Action -ceq 'back') { continue }
             if ($confirmation.Action -cne 'selected') { Write-JobsPackagerMessage '已取消，没有开始打包。'; return }
+            Invoke-JobsWindowsGitHealth
             if ($platform -ceq 'OpenHarmony') {
                 $type = switch -CaseSensitive ($choice) { 'HAP' { 'hap' } 'APP' { 'app' } 'HAP + APP' { 'all' } default { throw '无效鸿蒙产物。' } }
                 Invoke-JobsPackagerHarmonyBuild -Project $Target -Type $type

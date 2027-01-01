@@ -312,6 +312,7 @@ try {
     $bundledHelper = [regex]::Match([IO.File]::ReadAllText($bundled), $helperPattern).Value
     Assert-Harmony ($originalHelper.Length -gt 0 -and $originalHelper -ceq $bundledHelper) '独立打包内核与聚合副本的首屏等待、快捷与通用入口保持一致'
     $worker = Import-Module $bundled -PassThru -DisableNameChecking -Force
+    & $worker { function script:Invoke-JobsWindowsGitHealth { } }
     & $worker {
         $script:Calls = @()
         $script:IntroInput = [IO.StringReader]::new('')
@@ -400,7 +401,7 @@ try {
     $scripts = Join-Path $dispatch 'Scripts'
     $packageScripts = Join-Path $scripts 'Actions/package/Scripts'
     [void][IO.Directory]::CreateDirectory($packageScripts)
-    foreach ($name in @('Action.psm1', 'Common.psm1')) { Copy-Item -LiteralPath (Join-Path $root ('【WindowsOS】Flutter开发相关辅助工具/Scripts/' + $name)) -Destination $scripts }
+    foreach ($name in @('Action.psm1', 'Common.psm1', 'GitHealth.psm1')) { Copy-Item -LiteralPath (Join-Path $root ('【WindowsOS】Flutter开发相关辅助工具/Scripts/' + $name)) -Destination $scripts }
     Copy-Item -LiteralPath (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Extension.json') -Destination $dispatch
     $stub = @'
 function Invoke-JobsFlutterHarmonyAction {

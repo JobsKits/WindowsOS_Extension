@@ -230,6 +230,8 @@ $panelTextData = @'
   "选择 origin 的分支，推送同名本地分支并设置上游。": ["選擇 origin 的分支，推送同名本機分支並設定上游。", "Choose a branch on origin, push the local branch of the same name and set its upstream."],
   "📖 打开 README.md": ["📖 開啟 README.md", "📖 Open README.md"],
   "用默认应用打开文件夹直属的 README.md，不搜索子文件夹。": ["用預設應用程式開啟資料夾直屬的 README.md，不搜尋子資料夾。", "Open README.md in this folder with the default app, without searching subfolders."],
+  "🏠 打开项目官网": ["🏠 開啟專案官網", "🏠 Open project website"],
+  "仅在文件夹直属「官网」或「.官网」时显示。默认打开本地首页，也可选择 GitHub Pages。": ["僅在資料夾直屬「官网」或「.官网」時顯示。預設開啟本機首頁，也可選擇 GitHub Pages。", "Shown only for folders containing 官网 or .官网. Open the local homepage by default or choose GitHub Pages."],
   "🧜 导出 Mermaid 图": ["🧜 匯出 Mermaid 圖","🧜 Export Mermaid diagrams"],
   "从桌面选择来源，或直接导出所选 .md 文档中的图。": ["從桌面選擇來源，或直接匯出所選 .md 文件中的圖。","Choose a source from the desktop or export diagrams directly from a selected .md file."],
   "📄 用终端查看文件内容" : [
@@ -1279,6 +1281,8 @@ $panelExtendedJson = @'
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "origin གྱི་ཡན་ལག་འདེམས། མིང་གཅིག་པའི་རང་སའི་ཡན་ལག་གཏོང་ཞིང་ཡར་རྒྱུན་སྒྲིག",
     "📖 Open README.md": "📖 README.md ཁ་ཕྱེ།",
     "Open README.md in this folder with the default app, without searching subfolders.": "སྔོན་སྒྲིག་བཀོལ་ཆས་ཀྱིས་ཡིག་སྣོད་འདིའི་ README.md ཁ་ཕྱེ། ཡན་ལག་ཡིག་སྣོད་ནང་མི་འཚོལ།",
+    "🏠 Open project website": "🏠 ལས་གཞིའི་དྲ་ཚིགས་ཁ་ཕྱེ།",
+    "Shown only for folders containing 官网 or .官网. Open the local homepage by default or choose GitHub Pages.": "官网 ཡང་ན་ .官网 ཡོད་དུས་མ་གཏོགས་མི་སྟོན། ས་གནས་ཀྱི་མདུན་ངོས་ཁ་ཕྱེ་བའམ་ GitHub Pages འདེམས་ཆོག",
     "🧜 Export Mermaid diagrams": "🧜 Mermaid རི་མོ་ཕྱིར་འདྲེན།",
     "Choose a source from the desktop or export diagrams directly from a selected .md file.": "ཅོག་ངོས་ནས་ཁུངས་འདེམས་པའམ། བདམས་པའི་ .md ཡིག་ཆ་ནས་རི་མོ་ཐད་ཀར་ཕྱིར་འདྲེན།",
     "📄 View file in terminal": "📄 མཐའ་སྣེ་ནང་ཡིག་ཆ་ལྟ་བ།",
@@ -1756,6 +1760,8 @@ $panelExtendedJson = @'
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "origin のブランチを選び、同名のローカルブランチをプッシュして上流を設定します。",
     "📖 Open README.md": "📖 README.md を開く",
     "Open README.md in this folder with the default app, without searching subfolders.": "このフォルダー直下の README.md を既定のアプリで開きます。サブフォルダーは検索しません。",
+    "🏠 Open project website": "🏠 プロジェクトの公式サイトを開く",
+    "Shown only for folders containing 官网 or .官网. Open the local homepage by default or choose GitHub Pages.": "直下に「官网」または「.官网」があるフォルダーで表示します。既定のローカル版か GitHub Pages を選択できます。",
     "🧜 Export Mermaid diagrams": "🧜 Mermaid 図を書き出す",
     "Choose a source from the desktop or export diagrams directly from a selected .md file.": "デスクトップで入力元を選ぶか、選択した .md ファイルから図を直接書き出します。",
     "📄 View file in terminal": "📄 ターミナルでファイルを表示",
@@ -2233,6 +2239,8 @@ $panelExtendedJson = @'
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Choisir une branche sur origin, pousser la branche locale du même nom et définir son suivi.",
     "📖 Open README.md": "📖 Ouvrir README.md",
     "Open README.md in this folder with the default app, without searching subfolders.": "Ouvrir le fichier README.md de ce dossier avec l’application par défaut, sans parcourir les sous-dossiers.",
+    "🏠 Open project website": "🏠 Ouvrir le site du projet",
+    "Shown only for folders containing 官网 or .官网. Open the local homepage by default or choose GitHub Pages.": "Visible si le dossier contient directement 官网 ou .官网. Ouvrez la page locale par défaut ou choisissez GitHub Pages.",
     "🧜 Export Mermaid diagrams": "🧜 Exporter les diagrammes Mermaid",
     "Choose a source from the desktop or export diagrams directly from a selected .md file.": "Choisissez une source depuis le bureau ou exportez directement les diagrammes du fichier .md sélectionné.",
     "📄 View file in terminal": "📄 Afficher le fichier dans le terminal",
@@ -2710,6 +2718,8 @@ $panelExtendedJson = @'
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Elige una rama de origin, sube la rama local del mismo nombre y establece el seguimiento.",
     "📖 Open README.md": "📖 Abrir README.md",
     "Open README.md in this folder with the default app, without searching subfolders.": "Abrir el README.md de esta carpeta con la aplicación predeterminada, sin buscar en subcarpetas.",
+    "🏠 Open project website": "🏠 Abrir el sitio del proyecto",
+    "Shown only for folders containing 官网 or .官网. Open the local homepage by default or choose GitHub Pages.": "Solo se muestra en carpetas que contienen 官网 o .官网. Abre la página local por defecto o permite elegir GitHub Pages.",
     "🧜 Export Mermaid diagrams": "🧜 Exportar diagramas de Mermaid",
     "Choose a source from the desktop or export diagrams directly from a selected .md file.": "Elige el origen desde el escritorio o exporta directamente los diagramas del archivo .md seleccionado.",
     "📄 View file in terminal": "📄 Ver archivo en el terminal",
@@ -3187,6 +3197,8 @@ $panelExtendedJson = @'
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Branch auf origin auswählen, den gleichnamigen lokalen Branch pushen und den Upstream festlegen.",
     "📖 Open README.md": "📖 README.md öffnen",
     "Open README.md in this folder with the default app, without searching subfolders.": "README.md direkt in diesem Ordner mit der Standard-App öffnen, ohne Unterordner zu durchsuchen.",
+    "🏠 Open project website": "🏠 Projektwebsite öffnen",
+    "Shown only for folders containing 官网 or .官网. Open the local homepage by default or choose GitHub Pages.": "Nur für Ordner mit direktem Unterordner 官网 oder .官网. Lokale Startseite als Standard oder GitHub Pages auswählen.",
     "🧜 Export Mermaid diagrams": "🧜 Mermaid-Diagramme exportieren",
     "Choose a source from the desktop or export diagrams directly from a selected .md file.": "Quelle über den Desktop auswählen oder Diagramme direkt aus der ausgewählten .md-Datei exportieren.",
     "📄 View file in terminal": "📄 Datei im Terminal anzeigen",
@@ -3664,6 +3676,8 @@ $panelExtendedJson = @'
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "Выберите ветку на origin, отправьте одноимённую локальную ветку и настройте отслеживание.",
     "📖 Open README.md": "📖 Открыть README.md",
     "Open README.md in this folder with the default app, without searching subfolders.": "Открыть README.md из этой папки в приложении по умолчанию без поиска во вложенных папках.",
+    "🏠 Open project website": "🏠 Открыть сайт проекта",
+    "Shown only for folders containing 官网 or .官网. Open the local homepage by default or choose GitHub Pages.": "Только для папок с вложенной папкой 官网 или .官网. Выберите локальную страницу по умолчанию или GitHub Pages.",
     "🧜 Export Mermaid diagrams": "🧜 Экспорт диаграмм Mermaid",
     "Choose a source from the desktop or export diagrams directly from a selected .md file.": "Выберите источник на рабочем столе или экспортируйте диаграммы прямо из выбранного файла .md.",
     "📄 View file in terminal": "📄 Просмотреть файл в терминале",
@@ -4141,6 +4155,8 @@ $panelExtendedJson = @'
     "Choose a branch on origin, push the local branch of the same name and set its upstream.": "origin에서 브랜치를 선택하고 같은 이름의 로컬 브랜치를 푸시한 다음 업스트림을 설정합니다.",
     "📖 Open README.md": "📖 README.md 열기",
     "Open README.md in this folder with the default app, without searching subfolders.": "하위 폴더를 검색하지 않고 현재 폴더의 README.md를 기본 앱으로 엽니다.",
+    "🏠 Open project website": "🏠 프로젝트 웹사이트 열기",
+    "Shown only for folders containing 官网 or .官网. Open the local homepage by default or choose GitHub Pages.": "바로 아래에 官网 또는 .官网 폴더가 있을 때만 표시합니다. 기본 로컬 홈페이지나 GitHub Pages를 선택합니다.",
     "🧜 Export Mermaid diagrams": "🧜 Mermaid 다이어그램 내보내기",
     "Choose a source from the desktop or export diagrams directly from a selected .md file.": "바탕 화면에서 원본을 선택하거나 선택한 .md 파일에서 다이어그램을 바로 내보냅니다.",
     "📄 View file in terminal": "📄 터미널에서 파일 보기",
@@ -6689,7 +6705,7 @@ $script:FeatureIconKinds = @{
     'git-proxy-configure'='Network'; 'git-rollback'='Undo'; 'git-push'='Up'; 'git-add-to-parent'='Layers'; 'git-pull-latest'='Down'
     'open-git-remote'='Globe'; 'copy-git-remote'='Link'; 'copy-path'='Copy'; 'open-terminal'='Console'
     'open-visual-studio'='Code'; 'open-deveco'='Code'; 'open-vscode'='Edit'; 'open-android-studio'='Compass'
-    'open-readme'='Book'; 'file-content-viewer'='File'; 'file-visibility'='Hide'; 'hidden-files-toggle'='Eye'
+    'open-readme'='Book'; 'project-website'='Globe'; 'file-content-viewer'='File'; 'file-visibility'='Hide'; 'hidden-files-toggle'='Eye'
     'file-hash'='Hash'; 'file-volumes'='Layers'; 'mermaid-export'='Diagram'; 'codegraph-bootstrap'='Diagram'
     'run-authorize'='Add'; 'run-authorization-revoke'='Remove'; 'disk-space-info'='Disk'
     'permanent-delete'='Trash'; 'clean-build-artifacts'='Broom'; 'environment-update'='Refresh'
@@ -7042,7 +7058,7 @@ function Get-JobsOrderedPanelChecks {
     param([object[]]$Checks, [string]$Prefix, [string[]]$Saved)
     $defaults = @(
         'command-shortcut-create','git-init','github-create','github-init-push','git-filter','android-simulator-create','harmony-simulator-create'
-        'open-readme','open-visual-studio','open-android-studio','open-vscode','open-terminal','file-content-viewer','open-git-remote'
+        'open-readme','project-website','open-visual-studio','open-android-studio','open-vscode','open-terminal','file-content-viewer','open-git-remote'
         'copy-path','copy-git-remote','git-pull-latest','git-add','git-add-commit','git-add-commit-push','git-empty-commit-push','git-push','git-add-to-parent','git-rollback','git-proxy-configure'
         'file-visibility','hidden-files-toggle','file-hash','mermaid-export','run-authorize','run-authorization-revoke','file-volumes'
         'environment-update','codegraph-bootstrap','android-simulator-repair','harmony-simulator-repair','disk-space-info','clean-build-artifacts','permanent-delete'

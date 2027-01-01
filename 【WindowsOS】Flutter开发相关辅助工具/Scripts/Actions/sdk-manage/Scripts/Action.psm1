@@ -675,6 +675,7 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 
 # 将版本管理诊断安全写入当前展示流与纯文本日志。
@@ -965,10 +966,10 @@ function Update-JobsFvmSessionPath {
     $paths += @((Join-Path $env:LOCALAPPDATA 'Microsoft/WinGet/Links'), (Join-Path $env:LOCALAPPDATA 'Programs/Git/cmd'))
     $env:PATH = (@($paths | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique) -join [IO.Path]::PathSeparator)
 }
-# 保留原单次确认，只获取所需Git或Chrome并在当前流程复检。
+# 保留原单次确认，只获取所需Chrome并在当前流程复检。
 function Install-JobsWingetTool {
     param([string]$Id,[string]$Directory)
-    if($Id-notin@('Git.Git','Google.Chrome')){throw ('未声明的必需工具：'+$Id)}
+    if($Id-cne'Google.Chrome'){throw ('未声明的必需工具：'+$Id)}
     Write-JobsFvmMessage "安装来源：WinGet 官方 winget 源；包：$Id；范围：当前用户。仅本次必要分支获取，许可沿原生安装器。"
     $question = "缺少必需组件 $Id；回车安装，任意字符取消整个流程"
     $answer = if ($env:JOBS_SETUP_SESSION -and (Get-Command Invoke-JobsSetupDecision -CommandType Function -ErrorAction SilentlyContinue)) {
@@ -979,19 +980,12 @@ function Install-JobsWingetTool {
     [void](Invoke-JobsNativeWingetRetry $winget @('install','--id',$Id,'--exact','--source','winget','--scope','user','--force','--interactive'))
     Update-JobsFvmSessionPath
     Update-JobsWingetNativePath
-    if($Id-ceq'Git.Git'){
-        $candidates=@()
-        if($env:LOCALAPPDATA){$candidates+=Join-Path $env:LOCALAPPDATA 'Programs/Git/cmd/git.exe'}
-        if($env:ProgramFiles){$candidates+=Join-Path $env:ProgramFiles 'Git/cmd/git.exe'}
-        if(-not(Find-JobsHealthyFvmTool 'git.exe' $candidates $Directory)){throw 'Git安装后实际版本复检失败，未继续下游。'}
-    }else{
-        $ready=$false
-        foreach($root in @($env:LOCALAPPDATA,$env:ProgramFiles,${env:ProgramFiles(x86)})){
-            if(-not$root){continue};$chrome=Join-Path $root 'Google/Chrome/Application/chrome.exe'
-            if([IO.File]::Exists($chrome)-and[Diagnostics.FileVersionInfo]::GetVersionInfo($chrome).FileVersion-match'^\d+\.'){$ready=$true;break}
-        }
-        if(-not$ready){throw 'Chrome安装后文件版本复检失败，未继续下游。'}
+    $ready=$false
+    foreach($root in @($env:LOCALAPPDATA,$env:ProgramFiles,${env:ProgramFiles(x86)})){
+        if(-not$root){continue};$chrome=Join-Path $root 'Google/Chrome/Application/chrome.exe'
+        if([IO.File]::Exists($chrome)-and[Diagnostics.FileVersionInfo]::GetVersionInfo($chrome).FileVersion-match'^\d+\.'){$ready=$true;break}
     }
+    if(-not$ready){throw 'Chrome安装后文件版本复检失败，未继续下游。'}
 }
 
 function Read-JobsFvmWebJson {
@@ -1059,13 +1053,9 @@ function Install-JobsStandaloneFvm {
 # 准备当前版本操作必需工具，健康安装复用并逐项复检。
 function Get-JobsFvmToolchain {
     param([string]$Directory, [string]$InspectionDirectory, [switch]$SkipSelector)
-    $gitCandidates = @((Join-Path $env:LOCALAPPDATA 'Programs/Git/cmd/git.exe'))
-    if ($env:ProgramFiles) { $gitCandidates += Join-Path $env:ProgramFiles 'Git/cmd/git.exe' }
-    $git = Find-JobsHealthyFvmTool 'git.exe' $gitCandidates $Directory
-    if (-not $git) { Install-JobsWingetTool 'Git.Git' $Directory; $git = Find-JobsHealthyFvmTool 'git.exe' $gitCandidates $Directory }
-    if (-not $git) { throw 'Git 安装后二次体检失败，已停止。' }
-    # 健康但原本不在 PATH 的 Git 必须让 FVM 子进程可见。
-    $env:PATH = (Split-Path -Parent $git) + [IO.Path]::PathSeparator + $env:PATH
+    Invoke-JobsWindowsGitHealth
+    $git = Find-JobsHealthyFvmTool 'git.exe' @() $Directory
+    if (-not $git) { throw 'Git 版本复检失败，未启动 FVM。' }
     $fzf = if (-not $SkipSelector) { Ensure-JobsFzf }
     $candidates = @('fvm.bat', 'fvm.cmd')
     $pointer = Join-Path (Get-JobsInstallRoot) 'tools/fvm-path.txt'

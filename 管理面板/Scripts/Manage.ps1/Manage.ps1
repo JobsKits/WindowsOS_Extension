@@ -23,6 +23,7 @@ MAINTENANCE_INDEX（菜单与安装的唯一维护入口）
 - 🌿 Git操作 → ⏫ 仅push：git-push -> JobsGitPusher。仅工作树根目录，读取 origin 的分支后推送同名本地分支。
 - 🌿 Git操作 → 🪆 加入父仓库：git-add-to-parent -> JobsGitParent。仅工作树根目录，加入最近父仓库，创建直属父仓库默认否。
 - 打开 README.md：open-readme -> JobsReadmeOpener。原生菜单核对单个文件夹或目录背景的直属 README.md，直接交给系统默认应用。
+- 打开项目官网：project-website -> JobsProjectWebsite。单选文件夹直属 官网 或 .官网 子目录时显示，默认打开本地首页，可选 GitHub Pages。
 - 查看文件：file-content-viewer -> JobsFileContentViewer；ContextMenu.cpp + FileViewerTarget.h 仅单个普通文件，Invoke.ps1 的可见控制台 -> Action.psm1 -> FileViewer.ps1 的阈值/编码确认与固定块只读输出。
 - 脚本快捷入口：command-shortcut-create -> JobsCommandShortcutCreator；目录 handler 复核同名 .cmd/.bat/.ps1 包，原生窗口确认名称后同级排他创建相对入口。
 - 文件指纹：file-hash -> JobsFileHasher；单个普通文件、新 PowerShell 控制台，SHA-256 流式计算并复制纯摘要。

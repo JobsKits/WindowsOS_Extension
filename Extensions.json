@@ -58,6 +58,10 @@
     "Id": "open-readme",
     "Name": "JobsReadmeOpener",
     "Folder": "【WindowsOS】打开 README.md"
+  },  {
+    "Id": "project-website",
+    "Name": "JobsProjectWebsite",
+    "Folder": "【WindowsOS】打开项目官网"
   },
   {
     "Id": "mermaid-export",

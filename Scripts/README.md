@@ -36,7 +36,7 @@
 | [ManagementWorker.ps1](../管理面板/Scripts/ManagementWorker.ps1/ManagementWorker.ps1) | 执行面板形成的逐包计划，流式输出日志和逐叶状态事件；单包失败后继续其它所选包，最后汇总结果。 | 内部隐藏后台入口，不直接双击；只调用选中包自己的安装器。 |
 | [Catalog.psm1](../管理面板/Scripts/Catalog.psm1) | 按组合清单的 `Folder` 定位独立源码目录，校验总清单与各包身份，生成操作计划，再调用各包自己的安装模块。 | 内部模块，由 `Manage.ps1/Manage.ps1` 导入；不直接执行右键业务。 |
 | [Installer.psm1](../管理面板/Scripts/Installer.psm1) | 按用途分组显示复选框，按字体与 DPI 测量全部计数、功能标题、状态及底部说明；宽度不足时减少列数或换行，保持文字完整且控件不重叠。功能内容可滚动，操作按钮始终可见，日志上沿可拖动调高；日志右键可复制 / 全选，支持 Ctrl+A / Ctrl+C。 | 界面与隐藏进程桥接模块；安装 / 卸载空选时禁用操作按钮与回车，点击后逐叶显示等待、执行中、成功、失败或未执行，实际注册仍由包安装器承担。 |
-| [Sync-PackageInfrastructure.ps1](./Sync-PackageInfrastructure.ps1/Sync-PackageInfrastructure.ps1) | 对照 `../Infrastructure/` 核对各包内嵌的六份通用模板，以及各管理目录的 `Manage.cmd` / `Manage.vbs` 启动模板。 | 默认只检查；显式传入 `-Write` 才覆盖对应模板副本。 |
+| [Sync-PackageInfrastructure.ps1](./Sync-PackageInfrastructure.ps1/Sync-PackageInfrastructure.ps1) | 对照 `../Infrastructure/` 核对各包内嵌的六份通用模板、[Git 体检模块](../Infrastructure/GitHealth.psm1)及其嵌套副本，以及各管理目录的 `Manage.cmd` / `Manage.vbs` 启动模板。 | 默认只检查；显式传入 `-Write` 才覆盖对应模板副本。 |
 | [MarkdownToc.mjs](./MarkdownToc.mjs) | 提供目录过滤器的同源码兼容入口。 | 正式过滤器统一从 `../.jobs-markdown-toc/` 运行，按[目录维护说明](#toc-maintenance)操作。 |
 
 安装、卸载、清理都按当前清单精确核对动作 ID。未知子项、大小写不符或已退役的 ID 会被拒绝。八个旧 Flutter 入口安装时转到统一包，并保留原有选择。旧包的卸载和清理保持独立。

@@ -28,7 +28,9 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：73（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：74（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+执行依赖 Git 的 Flutter 或 SDK 操作前，运行随包的[Git 体检](./Scripts/GitHealth.psm1)。缺失时安装，旧版升级到官方最新稳定版，安装器可能请求授权。无法联网查版时仅警告并复用可运行的 Git。安装或复检失败则停止本项。
 
 **右键功能：查看当前 Flutter SDK 版本。**
 

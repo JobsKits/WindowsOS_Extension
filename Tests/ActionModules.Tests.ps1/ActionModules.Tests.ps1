@@ -3,7 +3,7 @@
 # Created by Jobs on 2026年10月18日，星期日.
 
 [CmdletBinding()]
-param()
+param([string]$PackageId)
 # 源包装与已发布 flat 布局共用路径，兼容旧收据且不跟随包装目录链接。
 function Resolve-JobsScriptLayoutPath {
     param([Parameter(Mandatory=$true)][string]$Path)
@@ -323,13 +323,24 @@ try {
     Import-Module (Join-Path $sourceRoot '管理面板/Scripts/Catalog.psm1') -DisableNameChecking
     $packages = @(Get-JobsFeaturePackages -Root $sourceRoot)
     Assert-True ($packages.Count -eq $catalog.Count -and @($packages | Where-Object { $_.PSObject.Properties['CatalogError'] }).Count -eq 0) '清单登记功能包均有自己的源码'
+    if ($PackageId) {
+        $packages = @($packages | Where-Object Id -CEQ $PackageId)
+        Assert-True ($packages.Count -eq 1) ('选择已登记的单包：' + $PackageId)
+    }
     foreach ($package in $packages) {
         # 只复制当前功能的清单、模块和本包私有依赖；父目录没有安装器或其它功能可供回调。
         $standalone = Join-Path $testRoot $package.Name
         $scripts = Join-Path $standalone 'Scripts'
         [void][IO.Directory]::CreateDirectory($scripts)
         Copy-Item -LiteralPath (Join-Path $package.PackagePath 'Extension.json') -Destination $standalone
-        foreach ($name in @('Common.psm1', 'Action.psm1')) {
+        $needsGit = $package.Id -in @(
+            'open-git-remote','copy-git-remote','project-website','flutter-tools','git-init','github-init-push',
+            'git-filter','git-pull-latest','git-add','git-add-commit','git-add-commit-push','git-empty-commit-push',
+            'git-push','git-add-to-parent','git-rollback'
+        )
+        $importsToCopy = @('Common.psm1','Action.psm1')
+        if ($needsGit) { $importsToCopy += 'GitHealth.psm1' }
+        foreach ($name in $importsToCopy) {
             Copy-Item -LiteralPath (Join-Path $package.PackagePath ('Scripts/' + $name)) -Destination $scripts
         }
         if ($package.Name -in @('JobsAndroidSimulatorCreator', 'JobsHarmonySimulatorCreator')) {
@@ -383,6 +394,9 @@ try {
         if ($package.Name -eq 'JobsCommandShortcutCreator') {
             $expectedImports += "Import-Module (Join-Path `$PSScriptRoot 'SelectionPanel.psm1') -DisableNameChecking"
         }
+        if ($needsGit) {
+            $expectedImports += "Import-Module (Join-Path `$PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop"
+        }
         Assert-True ($imports.Count -eq $expectedImports.Count) ($package.Name + ' 只导入明确的本包私有依赖')
         for ($importIndex = 0; $importIndex -lt $expectedImports.Count; $importIndex++) {
             Assert-True ($imports[$importIndex].Extent.Text -ceq $expectedImports[$importIndex]) ($package.Name + ' 本包依赖路径：' + $importIndex)
@@ -396,6 +410,7 @@ try {
         # 模拟实际 Invoke：先导 Common，再导 Action；嵌套导入不能撤销入口的基础命令。
         $entryCommon = Import-Module (Join-Path $scripts 'Common.psm1') -PassThru -DisableNameChecking
         $module = Import-Module $actionPath -PassThru -DisableNameChecking
+        & $module { function script:Invoke-JobsWindowsGitHealth { } }
         try {
             Assert-True ($null -ne (Get-Command Get-JobsInstallRoot -ErrorAction SilentlyContinue)) ($package.Name + ' Action 导入保留入口 Common 命令')
             Assert-True ($module.ExportedCommands.Count -eq 1 -and $module.ExportedCommands.ContainsKey('Invoke-JobsFeature')) ($package.Name + ' 只暴露统一功能入口')
@@ -448,6 +463,82 @@ try {
                 $rejected = $false
                 try { & $module { param($Target) Invoke-JobsFeature -Target $Target } $testRoot } catch { $rejected = $true }
                 Assert-True $rejected 'Sourcetree 拒绝非 Git 目录；安装检测与传输由 SourcetreeOpener.Tests.ps1 覆盖'
+                continue
+            }
+            if ($manifest.Id -eq 'project-website') {
+                $folder = Join-Path $testRoot '官网项目 [中文] & 100%'
+                $hidden = Join-Path $folder '.官网/index.html'
+                $visible = Join-Path $folder '官网/index.html'
+                [void][IO.Directory]::CreateDirectory((Join-Path $folder 'docs/官网'))
+                [void][IO.Directory]::CreateDirectory((Join-Path $folder '官网'))
+                [IO.File]::WriteAllText((Join-Path $folder 'docs/官网/index.html'), 'nested')
+                $browser = Join-Path $folder 'Default HTTPS browser.exe'
+                [IO.File]::WriteAllText($browser, 'stub')
+                $invoke = {
+                    param($Path, $Answer, $Reachable)
+                    function Get-JobsHttpsBrowser { return Join-Path $Path 'Default HTTPS browser.exe' }
+                    $record = @{ Selected=0; Remotes=0; Probes=0; Opens=0; Destination='' }
+                    function Select-JobsWebsite { $record.Selected++; return $Answer }
+                    function Get-JobsRemoteAddresses {
+                        $record.Remotes++
+                        [pscustomobject]@{ Url='git@github.com:Example/Project.git'; Labels=@('origin/fetch'); RelativePath='' }
+                    }
+                    function Test-JobsPagesHome { $record.Probes++; return $Reachable }
+                    function Start-Process {
+                        param($FilePath, $ArgumentList, $ErrorAction)
+                        $record.BrowserArgument = $ArgumentList
+                        $record.Opens++
+                        $record.Destination = $FilePath
+                    }
+                    Invoke-JobsFeature -Target $Path
+                    return $record
+                }
+                $state = & $module $invoke $folder 0 $false
+                Assert-True ($state.Selected -eq 0 -and $state.Opens -eq 0) '空官网目录及嵌套首页不提示也不打开'
+                [IO.File]::WriteAllText($visible, 'public')
+                [void][IO.Directory]::CreateDirectory((Join-Path $folder '.官网'))
+                $state = & $module $invoke $folder 0 $false
+                Assert-True ($state.Destination -ceq $browser -and $state.BrowserArgument -ceq ('"' + $visible + '"') -and $state.Remotes -eq 0 -and $state.Probes -eq 0) '非 Git 目录能打开官网，不读取远端'
+                [IO.File]::WriteAllText($hidden, 'private')
+                $state = & $module $invoke $folder 0 $false
+                Assert-True ($state.Destination -ceq $browser -and $state.BrowserArgument -ceq ('"' + $hidden + '"') -and $state.Opens -eq 1) '默认 HTTPS 浏览器接收单个带引号的 .官网 首页路径'
+                [IO.File]::Delete($browser)
+                $rejected = $false
+                try { & $module $invoke $folder 0 $false } catch { $rejected = $_.Exception.Message.Contains('HTTPS') }
+                Assert-True $rejected '找不到 HTTPS 浏览器时拒绝回退到 HTML 关联程序'
+                $state = & $module $invoke $folder $null $false
+                Assert-True ($state.Opens -eq 0 -and $state.Remotes -eq 0) '取消时不打开、不联网'
+                $state = & $module $invoke $folder 1 $false
+                Assert-True ($state.Opens -eq 0 -and $state.Probes -eq 1) '远程官网不可用时不打开'
+                $state = & $module $invoke $folder 1 $true
+                Assert-True ($state.Destination -ceq 'https://example.github.io/Project/' -and $state.Opens -eq 1) '由 SSH 远程推导 Pages 地址'
+                [IO.File]::WriteAllText((Join-Path $folder 'README.md'), '[Pages 目标地址](https://example.github.io/Project/dev/)')
+                $state = & $module $invoke $folder 1 $true
+                Assert-True ($state.Destination -ceq 'https://example.github.io/Project/dev/') 'README 明示分支官网优先'
+                $url = & $module { Resolve-JobsPagesUrl @([pscustomobject]@{ Url='https://github.com.evil.test/user/project'; Labels=@('origin/fetch') }) '' }
+                Assert-True ($null -eq $url) '仅接受 GitHub 主机'
+                $resolve = {
+                    param($Relative, $Text)
+                    $remote = [pscustomobject]@{ Url='git@github.com:Example/Project.git'; Labels=@('origin/fetch') }
+                    Resolve-JobsPagesUrl @($remote) $Text $Relative
+                }
+                $site = 'https://example.github.io/Project/'
+                $pods = $site + 'byPods/JobsByPods/'
+                $component = $pods + 'Demo/'
+                $summary = "**[OC/JobsByPods · byPods 汇总官网]($pods)** [GitHub Pages]($pods) [查看官网](<$component>)"
+                Assert-True ((& $module $resolve '' "[**Project 官网**]($($site)portal/)") -ceq ($site + 'portal/')) '根项目明确标注 portal 时不推断站点根'
+                Assert-True ((& $module $resolve 'OS@Extension' "[**OS@Extension 官网**]($site)") -ceq $site) '同名目录可明示使用所属项目站点根'
+                Assert-True ((& $module $resolve 'JobsByPods' $summary) -ceq $pods) '组件汇总目录合并重复链接，忽略组件列表'
+                Assert-True ((& $module $resolve 'JobsByPods/Demo@Pods' "[组件官网]($component)") -ceq $component) '组件使用实际发布路径'
+                Assert-True ((& $module $resolve 'JobsModules' "[GitHub Pages](<$($site)JobsModules/>)") -ceq ($site + 'JobsModules/')) '接受 GitHub Pages 明示的模块目录'
+                foreach ($invalid in @('', "[项目官网]($site)", "[**Project 官网**]($site)", "[查看官网]($pods)",
+                        "[组件官网]($component)", "[GitHub Pages]($($site)../JobsByPods/)",
+                        '[GitHub Pages](https://other.github.io/Project/JobsByPods/)',
+                        '[GitHub Pages](https://example.github.io/Other/JobsByPods/)',
+                        "[GitHub Pages]($pods) [汇总官网]($($site)main/JobsByPods/)")) {
+                    Assert-True ($null -eq (& $module $resolve 'JobsByPods' $invalid)) ('子目录拒绝父仓、无关组件、跨仓、越界或歧义链接 ' + $invalid)
+                }
+                Assert-True ($null -eq (& $module $resolve '' '[项目官网](https://other.github.io/Project/)')) '根项目明示不同所有者时停止'
                 continue
             }
             if ($manifest.Id -eq 'open-readme') {
@@ -556,7 +647,10 @@ try {
                     $script:Captured = $Directory
                     return '已模拟过滤器配置。'
                 }
-                function script:Invoke-JobsGitAction { param($Directory) $script:Captured = $Directory }
+                function script:Invoke-JobsGitAction {
+                    param($Directory)
+                    $script:Captured = if ($Directory -is [IO.DirectoryInfo]) { $Directory.FullName } else { $Directory }
+                }
                 function script:Invoke-JobsProxyConfiguratorAction { param($Directory) $script:Captured = $Directory }
                 function script:Show-JobsCommandShortcutDialog { param($Target) $script:Captured = $Target }
                 Invoke-JobsFeature -Target ($Target + '|JobsPathEnd')

@@ -6,6 +6,7 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 
 function Write-JobsActionLine {
     param([string]$Text, [ValidateSet('Red','Green','Url')][string]$Style = 'Green', [switch]$Prompt)
@@ -85,9 +86,11 @@ function Invoke-JobsFeature {
         ('操作日志保存在 ' + (Join-Path (Get-JobsInstallRoot) 'logs'))
     )
     if (-not (Confirm-JobsScriptStart $intro)) { return }
+    Invoke-JobsWindowsGitHealth
     $git = Find-JobsExecutable -Name 'git.exe' -Candidates @('git')
     $node = Find-JobsExecutable -Name 'node.exe' -Candidates @('node')
-    if (-not $git -or -not $node) { throw '请安装 Git 和 Node.js 后重试。' }
+    if (-not $git) { throw 'Git 体检后无法定位 git.exe，已停止。' }
+    if (-not $node) { throw '请安装 Node.js 后重试。' }
     if ((Assert-JobsFilterTarget $directory) -ne $created) { throw '目标目录已改变，请重新选择。' }
 
     $saved = @{}

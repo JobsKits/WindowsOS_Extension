@@ -521,6 +521,7 @@ function Read-JobsEnterChoiceHost {
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'SdkDownloadOutput.ps1'))
 Import-Module (Join-Path $PSScriptRoot 'ProjectSetupProgress.psm1') -DisableNameChecking
 . (Resolve-JobsScriptLayoutPath (Join-Path $PSScriptRoot 'ProjectSetupRun.ps1'))
@@ -991,12 +992,7 @@ function Set-JobsSetupJenv {
     $source = 'https://github.com/FelixSelter/JEnv-for-Windows.git'
     if (-not [IO.Directory]::Exists($cache)) {
         $git = Find-JobsExecutable 'git.exe'
-        if (-not $git) {
-            $chain=Import-Module (Join-Path $PSScriptRoot 'Actions/sdk-manage/Scripts/Action.psm1') -PassThru -DisableNameChecking
-            & $chain { param($p) Install-JobsWingetTool 'Git.Git' $p } $Project
-            $git=Find-JobsExecutable 'git.exe'
-            if(-not $git){throw 'Git 安装后复检失败，未安装 jEnv。'}
-        }
+        if (-not $git) { throw 'Git 复检失败，未安装 jEnv。' }
         [void](Invoke-JobsSetupProcess $git @('--version') $Project)
         Write-JobsSetupMessage ('jEnv 来源：' + $source + '；用户安装位置：' + $cache)
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $cache))
@@ -1501,6 +1497,7 @@ function Invoke-JobsProjectSetupAction {
         $introAnswer = Invoke-JobsSetupDecision $prompt { Read-JobsEnterChoiceHost $prompt } overall
         if ($null -eq $introAnswer) { throw [OperationCanceledException]::new('输入已结束，未执行。') }
     } until ($introAnswer.Length -eq 0)
+    Invoke-JobsWindowsGitHealth
     if ($Action -ne 'project-setup' -or (-not $LiveSelection -and [string]::IsNullOrWhiteSpace($env:JOBS_SETUP_TARGETS))) {
         Invoke-JobsSetupTargetAction $Target $Action -Notices $Notices
         return

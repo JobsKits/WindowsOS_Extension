@@ -307,6 +307,7 @@ $project = Join-Path $temp '项目 空格 & $literal'
 [void][IO.Directory]::CreateDirectory((Join-Path $project 'lib'))
 [IO.File]::WriteAllText((Join-Path $project 'pubspec.yaml'),"name: fixture`ndependencies:`n  flutter:`n    sdk: flutter`n")
 $module = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -PassThru -DisableNameChecking
+& $module { function script:Invoke-JobsWindowsGitHealth { } }
 try {
     & $module {
         param($base)
@@ -582,6 +583,7 @@ try {
 
     # SDK 缺失/损坏复用真实管理模块的完成契约，外部安装过程换成测试函数。
     $fresh = Import-Module (Join-Path $root '【WindowsOS】Flutter开发相关辅助工具/Scripts/ProjectSetup.psm1') -Force -PassThru -DisableNameChecking
+    & $fresh { function script:Invoke-JobsWindowsGitHealth { } }
     $sdk = Join-Path $temp 'version-sdk'
     [void][IO.Directory]::CreateDirectory((Join-Path $sdk 'bin/cache/dart-sdk/bin'))
     foreach ($relative in @('bin/flutter.bat','bin/cache/dart-sdk/bin/dart.exe')) { [IO.File]::WriteAllText((Join-Path $sdk $relative),'fixture file, not executed') }

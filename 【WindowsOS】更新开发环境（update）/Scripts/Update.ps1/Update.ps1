@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 # JOBS_SOURCE_LAYOUT_ROOT_V1
 # Update.ps1 | Jobs Windows 开发环境更新
-# 只升级清单中已安装且允许升级的工具，不更改系统更新、信任、许可及锁定。
+# 先按官方稳定版补装或升级 Git，其他工具只升级已安装且允许升级的项。
 # 无参数运行。按 Ctrl+C 取消，日志保存在当前用户的临时目录。
 [CmdletBinding()]
 param()
@@ -262,7 +262,7 @@ function Stop-JobsTerminalStyle {
 
 
 $script:WingetIds = @(
-    'Git.Git', 'GitHub.GitLFS', 'GitHub.cli', 'Nushell.Nushell', 'OpenJS.NodeJS.LTS', 'OpenJS.NodeJS',
+    'GitHub.GitLFS', 'GitHub.cli', 'Nushell.Nushell', 'OpenJS.NodeJS.LTS', 'OpenJS.NodeJS',
     'GoLang.Go', 'Kitware.CMake', 'Microsoft.VisualStudioCode', '7zip.7zip', 'cURL.cURL', 'jqlang.jq',
     'junegunn.fzf', 'JesseDuffield.lazygit', 'astral-sh.uv', 'yt-dlp.yt-dlp', 'Gyan.FFmpeg', 'Task.Task',
     'Hugo.Hugo.Extended'
@@ -700,7 +700,7 @@ function Invoke-NpmUpdates([string]$Node, [string]$Cli) {
 
 function Confirm-EnvironmentUpdate([string]$Path) {
     Write-UpdateMessage '更新开发环境（update）' Title
-    Write-UpdateMessage '更新清单内已安装的 WinGet 开发工具和 npm 全局命令，保留锁定版本。' Intro
+    Write-UpdateMessage '先按官方稳定版补装或升级 Git for Windows。其他 WinGet 与 npm 工具仅更新已安装的清单项，保留锁定版本。' Intro
     Write-UpdateMessage '安装器可能请求授权。Ctrl+C 停止后续更新，已完成的升级不会回滚。' Intro
     Write-UpdateMessage "日志  $Path" Intro
     if ($Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected) {
@@ -717,6 +717,12 @@ function Confirm-EnvironmentUpdate([string]$Path) {
 
 function Invoke-EnvironmentUpdate {
     $script:Failed = $script:Updated = $script:Warnings = 0
+    try {
+        Write-UpdateMessage '检查 Git for Windows。'
+        Invoke-JobsWindowsGitHealth
+        Write-UpdateMessage 'Git 可用。以下更新计数仅包含 WinGet 和 npm。' Success
+    } catch [OperationCanceledException] { throw }
+    catch { Write-UpdateFailure $_.Exception.Message }
     $winget = Get-UpdateExecutable 'winget.exe'
     if ($winget) {
         try { Invoke-WingetUpdates $winget }
@@ -762,6 +768,8 @@ try {
     Confirm-EnvironmentUpdate $plannedLog
     $script:LogFile = $plannedLog
     [IO.File]::WriteAllText($script:LogFile, '', [Text.UTF8Encoding]::new($true))
+    $scripts = if ((Split-Path $PSScriptRoot -Leaf) -eq 'Update.ps1') { Split-Path $PSScriptRoot -Parent } else { $PSScriptRoot }
+    Import-Module (Join-Path $scripts 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
     $resultCode = Invoke-EnvironmentUpdate
 } catch [OperationCanceledException] {
     $resultCode = 130

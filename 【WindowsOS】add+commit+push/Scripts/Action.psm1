@@ -4,6 +4,7 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 
 function Write-JobsActionLine {
     param([string]$Text, [ValidateSet('Red','Green','Url')][string]$Style = 'Green', [switch]$Prompt)
@@ -415,8 +416,9 @@ function Confirm-JobsOpenRemote {
 }
 function Invoke-JobsGitAction {
     param([string]$Directory)
+    Invoke-JobsWindowsGitHealth
     $git = Find-JobsExecutable -Name 'git.exe' -Candidates @('git')
-    if (-not $git) { throw '请先安装 Git for Windows。' }
+    if (-not $git) { throw 'Git 体检后无法定位 git.exe，已停止。' }
     $Directory = Get-JobsGitRoot $git $Directory
     $title = $env:JOBS_CONTEXT_MENU_TITLE
     if (-not $title -or $title -match '[\p{Cc}\p{Zl}\p{Zp}]') { $title = '🚀 add+commit+push' }

@@ -78,6 +78,7 @@ try {
         $root = Split-Path -Parent (Invoke-FixtureGit $canonical @('rev-parse','--show-toplevel'))
     }
     $module = Import-Module $modulePath -PassThru -Force -DisableNameChecking
+    & $module { function script:Invoke-JobsWindowsGitHealth { } }
     $url = 'https://example.invalid/team/package.git'
     $child = New-Fixture '单仓 [1]/子组件 & !' $url
     $parent = Split-Path -Parent $child

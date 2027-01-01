@@ -20,7 +20,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：33（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：34（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[GitHealth.psm1](./GitHealth.psm1) 随本包部署。依赖 Git 的执行分支调用 `Invoke-JobsWindowsGitHealth` 检查官方版本，按需安装或升级，复检通过后继续。
 
 负责“Flutter 安装依赖（pub get）。”的业务与独立包安装基础设施。用户使用上一级 Manage.cmd 的安装 / 更新或卸载面板，运行条件与菜单对象见 [功能 README](../README.md)。
 

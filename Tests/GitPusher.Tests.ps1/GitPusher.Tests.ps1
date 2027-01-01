@@ -88,6 +88,7 @@ try {
     Invoke-FixtureGit $work @('add','README.md')
     Invoke-FixtureGit $work @('commit','-q','-m','fixture')
     $module = Import-Module $modulePath -PassThru -Force -DisableNameChecking
+    & $module { function script:Invoke-JobsWindowsGitHealth { } }
     Assert-Push ([bool](& $module { Ensure-JobsFzf -CheckOnly })) '真实 fzf 版本和单选兼容性'
     & $module {
         function script:Start-Process { param($FilePath) $script:opened += $FilePath }

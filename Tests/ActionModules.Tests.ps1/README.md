@@ -19,7 +19,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：16（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：17（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 Git 操作使用单包执行替身，核对目标转交及命名，读取和配置工具均不接触用户仓库。完整流程参见 [Git 操作测试](../GitOperations.Tests.ps1/README.md)。
 
@@ -29,6 +29,7 @@ ActionModules.Tests.ps1 WindowsOS@Extension
 
 ## 一、<span id="entry">入口与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
+- 运行 `pwsh -NoProfile -File ./ActionModules.Tests.ps1 -PackageId project-website`，仅验证官网包的本地首页、默认 HTTPS 浏览器参数及缺失处理、取消选择、仓库根与子目录的链接归属、地址冲突和响应门禁，不启动浏览器或联网。省略 `-PackageId` 时测试全部登记包。
 - 文件夹与真正脚本完整同名，整体复制时保留上级功能目录的资源与模块；本内部脚本包不等于脱离功能目录后的独立软件。
 - 当前项目最低系统目标为 Windows 10 64 位（x64）；解释器、宿主与 SDK 依赖继续服从脚本原有要求，跨端运行结果另行验证。VBS 使用系统 WScript，CMD 使用系统命令解释器，PowerShell 入口延续原宿主和版本约束。
 - 交互入口沿用原自述、确认与取消；后台 worker／source 模块沿用调用方已确认的请求，不因为包装增加重复等待。取消、空选、EOF 和失败按原业务协议处理。

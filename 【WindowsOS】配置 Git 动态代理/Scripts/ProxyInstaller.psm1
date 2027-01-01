@@ -2,6 +2,7 @@
 # Created by Jobs on 2026年10月22日，星期四.
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -DisableNameChecking -ErrorAction Stop
 $script:ProxyOwner='Jobs.GitDynamicProxy.v1'
 # Separate runtime from menu releases, so menu updates do not replace live Git.
 function Get-JobsProxyPaths {
@@ -85,6 +86,13 @@ function Get-JobsProxySourceHash {
 function Find-JobsProxyRealGit {
     param([string]$Runtime)
     $candidates=@(Get-Command git.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })
+    # 体检已验证当前入口。若它是本包的转发器，优先沿用它的真实路径，避免选到 PATH 中另一份旧 Git。
+    if ($candidates.Count -gt 0 -and $candidates[0] -ieq (Join-Path $Runtime 'git.exe')) {
+        $pointer=Join-Path $Runtime 'real-git.path'
+        if ([IO.File]::Exists($pointer)) {
+            $candidates=@([IO.File]::ReadAllText($pointer).Trim()) + $candidates
+        }
+    }
     foreach ($base in @($env:ProgramFiles,([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')),$env:LOCALAPPDATA)) {
         if ($base) { $candidates += Join-Path $base 'Git/cmd/git.exe'; $candidates += Join-Path $base 'Programs/Git/cmd/git.exe' }
     }
@@ -94,7 +102,7 @@ function Find-JobsProxyRealGit {
         $version=(& $candidate --version 2>$null | Out-String).Trim()
         if ($LASTEXITCODE -eq 0 -and $version -match '^git version ') { return [IO.Path]::GetFullPath($candidate) }
     }
-    throw '未找到健康的 Git for Windows；请先安装 Git，再运行配置。'
+    throw 'Git 体检后未找到动态入口以外的健康 Git，停止配置。'
 }
 # Framework CodeDOM builds a true console EXE that GUI clients can select.
 function Build-JobsProxyShim {
@@ -219,9 +227,15 @@ function Install-JobsGitProxy {
     $previous=Get-JobsProxyEffectiveState (Read-JobsProxyActive $paths); $hash=Get-JobsProxySourceHash
     if ($previous -and -not $previous.Restored) {
         Assert-JobsProxyCurrent $paths $previous
-        if ($previous.SourceHash -ceq $hash) { Write-Host '当前版本及配置已完整安装，无需重复修改。'; return $previous }
     } elseif ((Get-JobsProxyRuntimeFiles $paths.Bin).Count) { throw '存在未知同名运行态，停止覆盖。' }
+    # 仅在显式安装时体检。升级可能改变真实 Git 路径，不能仅按代理源码判断。
+    Invoke-JobsWindowsGitHealth
     $real=Find-JobsProxyRealGit $paths.Bin
+    if ($previous -and -not $previous.Restored -and $previous.SourceHash -ceq $hash -and
+        [IO.File]::ReadAllText((Join-Path $paths.Bin 'real-git.path')).Trim() -ieq $real) {
+        Write-Host '当前版本及配置已完整安装，无需重复修改。'
+        return $previous
+    }
     New-JobsProxyPrivateDirectory $paths.Root
     New-JobsProxyPrivateDirectory $paths.Snapshots
     $number=[DateTime]::UtcNow.ToString('yyyyMMddTHHmmss')+'-'+[guid]::NewGuid().ToString('N')
@@ -229,7 +243,8 @@ function Install-JobsGitProxy {
     try {
         New-JobsProxyStage $stage $real $hash
         $beforePath=Read-JobsProxyUserPath
-        $afterPath=@{Exists=$true;Kind=$beforePath.Kind;Value=($paths.Bin+';'+[string]$beforePath.Value)}
+        $afterPath=if ($previous -and -not $previous.Restored) { $beforePath }
+                   else { @{Exists=$true;Kind=$beforePath.Kind;Value=($paths.Bin+';'+[string]$beforePath.Value)} }
         $state=@{Owner=$script:ProxyOwner;Snapshot=$number;Restored=$false;SourceHash=$hash;BeforePath=$beforePath;AfterPath=$afterPath;
             BeforeFiles=(Get-JobsProxyRuntimeFiles $paths.Bin);AfterFiles=(Get-JobsProxyRuntimeFiles $stage);Previous=$previous}
         $state | Export-Clixml -LiteralPath (Join-Path $paths.Snapshots ($number+'.clixml')) -Depth 12

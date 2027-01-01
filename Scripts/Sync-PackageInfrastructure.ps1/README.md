@@ -35,7 +35,7 @@
 
 [Mermaid 导出](<../../【WindowsOS】导出 Mermaid 图/README.md>)在清单中明确覆盖 `PackageInstaller.psm1`、`Invoke.ps1` 和 `SelectionPanel.psm1`。同步保留其两处菜单、文档可选参数以及本包的十语言词库。
 
-Sync-PackageInfrastructure.ps1 | WindowsOS@Extension 基础设施副本检查 默认只验证；-Write 更新包内六份通用机制及 GUI 转交入口，不覆盖 Action 或功能清单。
+Sync-PackageInfrastructure.ps1 | WindowsOS@Extension 基础设施副本检查 默认只验证；-Write 更新包内六份通用机制、依赖 Git 的包及 Flutter 内层动作使用的[体检模块](../../Infrastructure/GitHealth.psm1)和 GUI 转交入口，不覆盖 Action 或功能清单。
 
 - 文件夹与真正脚本完整同名，整体复制时保留上级功能目录的资源与模块；本内部脚本包不等于脱离功能目录后的独立软件。
 - 当前项目最低系统目标为 Windows 10 64 位（x64）；解释器、宿主与 SDK 依赖继续服从脚本原有要求，跨端运行结果另行验证。VBS 使用系统 WScript，CMD 使用系统命令解释器，PowerShell 入口延续原宿主和版本约束。
